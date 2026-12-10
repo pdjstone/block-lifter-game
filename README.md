@@ -17,6 +17,20 @@ Open `index.html` in a browser. It is a single self-contained file.
 | Z | Undo |
 | Hold X (2 s) | Reset level |
 
+## Level designer
+
+Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
+
+Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
+
+Level text format (JSON):
+
+```
+{"v":1, "bot":[x,y,dir], "cells":{"x,y":[codes bottom→top]}, "ramps":[[x,y,dir]], "pads":[[x,y,symbol?,dir?]]}
+```
+
+Directions are 0 N, 1 E, 2 S, 3 W. Cell codes: `w` wall, `c` crate, `aN` arrow crate, `bN` double-arrow crate, `lN` lower ramp piece, `hN` upper ramp piece (N = direction). A fixed ramp `[x,y,dir]` names its lower cell, and the upper cell is next to it in `dir`. Pad symbols are `arrow` or `bar`.
+
 ## Design notes
 
 See [docs/mechanics.md](docs/mechanics.md) for the agreed movement, rotation and lifting rules.

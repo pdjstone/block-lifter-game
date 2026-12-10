@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forklift bot prototype</title>
-<meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Similar to sokoban-style block puzzles.">
+<meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Includes a built-in level designer for placing walls, crates, ramps, pads and the start point, with copyable level text. Similar to sokoban-style block puzzles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -36,6 +36,12 @@ button.hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 button.hold.on{background-size:100% 100%;transition:background-size 2s linear}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.seg button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 .note{margin:0 0 4px;color:var(--mut);font-size:14px}
+body.editing .play-only,body:not(.editing) .edit-only{display:none}
+#modeBtn{margin-left:auto;padding:4px 18px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.tools button{min-height:40px;font-size:13px;text-align:left;padding:4px 10px}
+.tools button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
+textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f4f3ef,#15181d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 8px;resize:vertical}
+body.editing .fig{cursor:crosshair}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -48,11 +54,25 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1>Lifter bot test floor</h1><p>Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.</p></header>
+<header><h1>Lifter bot test floor</h1><p id="sub">Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.</p><button id="modeBtn" class="hot">Edit level</button></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="msg"></div></div>
   <aside>
-    <div class="card">
+    <div class="card edit-only">
+      <h2>Level designer</h2>
+      <div class="tools" id="tools"></div>
+      <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
+      <p class="note">Click a cell to place on top of it. Right-click, or use Erase, to remove the top item. The white arrow on the board shows which way things will face.</p>
+      <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
+    </div>
+    <div class="card edit-only">
+      <h2>Save and share</h2>
+      <p class="note">Your level saves in this browser as you edit. Copy the text to keep it or send it, and paste a level here to load it.</p>
+      <textarea id="lvlText" rows="5" spellcheck="false" aria-label="Level data"></textarea>
+      <div class="seg"><button id="copyBtn">Copy</button><button id="loadBtn">Load pasted level</button></div>
+      <button id="sampleBtn" style="width:100%">Restore sample level</button>
+    </div>
+    <div class="card play-only">
       <h2>Drive</h2>
       <div class="pad">
         <button data-a="lift" id="liftBtn">Raise<kbd>R / F</kbd></button><button data-a="fwd">Forward<kbd>W / ↑</kbd></button><button id="resetBtn" class="hold">Reset<kbd>hold 2s · X</kbd></button>
@@ -65,7 +85,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="seg"><button data-a="camL">⟲ Rotate<kbd>Q</kbd></button><button data-a="camR">Rotate ⟳<kbd>E</kbd></button></div>
       <label><input type="checkbox" id="fade" checked> Fade blocks hiding the bot</label>
     </div>
-    <div class="card">
+    <div class="card play-only">
       <div class="stat"><span>Fork level</span><span class="pips" id="pips"><i></i><i></i></span></div>
       <div class="stat"><span>Carrying</span><b id="carry">Nothing</b></div>
       <div class="stat"><span>Moves</span><b id="moves">0</b></div>
@@ -73,7 +93,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <label><input type="checkbox" id="strict" checked> Strict corner check</label>
       <label><input type="checkbox" id="preview" checked> Show turn sweep</label>
     </div>
-    <div class="card">
+    <div class="card play-only">
       <h2>Rules being tested</h2>
       <ul>
         <li><b>Turning with a load</b> pivots on the bot. The destination cell and the diagonal corner it sweeps through must be lower than the fork.</li>
@@ -105,22 +125,40 @@ const LEVEL={bot:[1,8,0],
 let S,hist,vis,anim=null,pending=null,flash=null,bump=null;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),fig=document.getElementById('fig'),msgEl=document.getElementById('msg');
 const $=id=>document.getElementById(id);
-const padSet=new Set(LEVEL.pads.map(p=>p[0]+','+p[1]));
-const PADS=new Map(LEVEL.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
+// Level format: {v:1, bot:[x,y,dir], cells:{"x,y":[codes bottom→top]}, ramps:[[x,y,dir]], pads:[[x,y,symbol?,dir?]]}
+// codes: w wall · c crate · aN arrow crate · bN double-arrow crate · lN lower ramp piece · hN upper ramp piece (N = 0 N,1 E,2 S,3 W)
+function fromLegacy(L){
+  const cells={},add=(x,y,c)=>(cells[x+','+y]||(cells[x+','+y]=[])).push(c);
+  for(const[x,y,h]of L.walls)for(let i=0;i<h;i++)add(x,y,'w');
+  for(const[x,y,sy,r]of L.crates)add(x,y,sy?{arrow:'a',bar:'b',lo:'l',hi:'h'}[sy]+(r||0):'c');
+  return{v:1,bot:[...L.bot],cells,ramps:L.ramps.map(r=>[...r]),pads:L.pads.map(p=>[...p])};
+}
+const decode=c=>c==='w'?'w':c==='c'?{s:null,r:0,ramp:null}:{s:{a:'arrow',b:'bar'}[c[0]]||null,r:+c[1],ramp:{l:'lo',h:'hi'}[c[0]]||null};
+const validCode=c=>c==='w'||c==='c'||/^[abhl][0-3]$/.test(c);
+const LSKEY='lifterbot.level.v1';
+let level=fromLegacy(LEVEL);
+try{const t=localStorage.getItem(LSKEY);if(t)level=JSON.parse(t)}catch(e){}
+let padSet,PADS;
 const isCrate=t=>typeof t==='object';
 function padOK(x,y){const pad=PADS.get(x+','+y),st=S.g[y][x];let b=0;while(st[b]==='w')b++;const c=st[b];
   if(!pad||!isCrate(c))return false;if(!pad.s)return true;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
 const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
-const RAMP=[...Array(N)].map(()=>Array(N).fill(null));
+let RAMP;
 
 function fresh(){
   const g=[...Array(N)].map(()=>[...Array(N)].map(()=>[]));
-  for(const[x,y,h]of LEVEL.walls)for(let i=0;i<h;i++)g[y][x].push('w');
-  for(const[x,y,sy,r]of LEVEL.crates){const rp=sy==='lo'||sy==='hi';g[y][x].push({s:rp?null:sy||null,r:r||0,ramp:rp?sy:null})}
-  return{x:LEVEL.bot[0],y:LEVEL.bot[1],z:0,d:LEVEL.bot[2],ang:LEVEL.bot[2]*90-90,fork:0,held:false,g,moves:0};
+  for(const k in level.cells){const[x,y]=k.split(',').map(Number);if(inb(x,y))g[y][x]=level.cells[k].map(decode)}
+  const[bx,by,bd]=level.bot;
+  return{x:bx,y:by,z:g[by][bx].length,d:bd,ang:bd*90-90,fork:0,held:false,g,moves:0};
 }
-{const g=fresh().g;for(const[x,y,r]of LEVEL.ramps){const b=g[y][x].length;RAMP[y][x]={r,part:0,b};RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}}
-function reset(){S=fresh();hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud()}
+function reset(){
+  S=fresh();
+  RAMP=[...Array(N)].map(()=>Array(N).fill(null));
+  for(const[x,y,r]of level.ramps){const b=S.g[y][x].length;RAMP[y][x]={r,part:0,b};if(inb(x+DX[r],y+DY[r]))RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}
+  padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
+  PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
+  hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
+}
 const top=(x,y)=>S.g[y][x].length;
 // height a carried load must clear: ramps count at their low edge, so loads glide along them
 const loadH=(x,y)=>{if(!inb(x,y))return 0;const R=rampAt(x,y);return R?R.b+R.part*.5:top(x,y)};
@@ -312,10 +350,13 @@ function draw(now){
   L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,lz-bz)});
   if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.45,by+uy-.45,lz+.04,.9,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
   const ov=[];
-  if($('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
+  if(!editing&&$('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
     for(const cell of[c.dest,c.corner])if(inb(...cell)){const off=cell===c.corner&&!$('strict').checked;ov.push({cell,col:off?'rgba(255,255,255,.12)':bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
-  for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=RR?RR.b+RR.part*.5+.5:top(x,y);L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>tileOverlay(x,y,z+.01,o.col)})}
+  if(editing&&hover){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
+    for(const cell of cells)if(inb(...cell))ov.push({cell,col:tool==='erase'?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hover})}
+  for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=RR?RR.b+RR.part*.5+.5:top(x,y);
+    L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
   L.sort((p,q)=>p.k-q.k||p.z-q.z).forEach(d=>d.f());
   requestAnimationFrame(draw);
 }
@@ -339,11 +380,11 @@ function drawForks(cx,cy,z,ux,uy,fz){
   ctx.lineWidth=1;
 }
 const KEYS={ArrowUp:'fwd',w:'fwd',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',r:'lift',f:'lift',' ':'grab',z:'undo',q:'camL',e:'camR'};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.key===' ')return;const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();run(a)}});
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(editing){edKey(e);return}const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();run(a)}});
 document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.a)));
 // reset needs a 2 second hold (button or X key)
 const rb=$('resetBtn');let holdT=null;
-const holdStart=()=>{if(holdT)return;rb.classList.add('on');say('Keep holding to reset…');holdT=setTimeout(()=>{holdT=null;rb.classList.remove('on');reset();say('Level reset.')},2000)};
+const holdStart=()=>{if(holdT||editing)return;rb.classList.add('on');say('Keep holding to reset…');holdT=setTimeout(()=>{holdT=null;rb.classList.remove('on');reset();say('Level reset.')},2000)};
 const holdStop=()=>{if(!holdT)return;clearTimeout(holdT);holdT=null;rb.classList.remove('on');say('')};
 rb.addEventListener('pointerdown',e=>{e.preventDefault();holdStart()});
 for(const ev of['pointerup','pointerleave','pointercancel'])rb.addEventListener(ev,holdStop);
@@ -351,8 +392,103 @@ rb.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='x'&&!e.metaKey&&!e.ctrlKey)holdStart()});
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='x')holdStop()});
 addEventListener('blur',holdStop);
+// ---- level designer ----
+const TOOLS=[['wall','Wall'],['crate','Crate'],['arrow','Arrow crate'],['bar','Double-arrow crate'],['lo','Ramp crate, lower'],['hi','Ramp crate, upper'],
+  ['ramp','Fixed ramp'],['bot','Bot start'],['pad','Pad'],['padA','Arrow pad'],['padB','Double-arrow pad'],['spin','Rotate item'],['erase','Erase']];
+const DIRTOOLS=['arrow','bar','lo','hi','ramp','bot','padA','padB'];
+let editing=false,tool='wall',edDir=0,hover=null,edHist=[];
+$('tools').innerHTML=TOOLS.map(([id,n])=>`<button data-tool="${id}">${n}</button>`).join('');
+function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t))}
+function setDir(d){edDir=(d+4)%4;$('dirBtn').firstChild.textContent='Facing '+'NESW'[edDir]}
+function saveLevel(){try{localStorage.setItem(LSKEY,JSON.stringify(level))}catch(e){}$('lvlText').value=JSON.stringify(level)}
+function commit(){saveLevel();reset()}
+function rampIndexAt(x,y){return level.ramps.findIndex(([rx,ry,r])=>(rx===x&&ry===y)||(rx+DX[r]===x&&ry+DY[r]===y))}
+function applyTool(x,y,erase){
+  const t=erase?'erase':tool,k=x+','+y,cells=level.cells,st=cells[k]||[],before=JSON.stringify(level);
+  const ri=rampIndexAt(x,y),tc=st[st.length-1],sloped=!!tc&&/^[lh]/.test(tc),botHere=level.bot[0]===x&&level.bot[1]===y;
+  let err=null;
+  if(['wall','crate','arrow','bar','lo','hi'].includes(t)){
+    err=ri>=0?"Fixed ramps can't have things on top":sloped?"Can't stack on a sloped top":botHere?'The bot starts here. Move it first':st.length>=4?'Stacks go up to 4 high':null;
+    if(!err){st.push(t==='wall'?'w':t==='crate'?'c':{arrow:'a',bar:'b',lo:'l',hi:'h'}[t]+edDir);cells[k]=st}
+  }else if(t==='ramp'){
+    const ux=x+DX[edDir],uy=y+DY[edDir],st2=cells[ux+','+uy]||[],t2=st2[st2.length-1];
+    if(!inb(ux,uy))err='The upper half would be off the board';
+    else if(ri>=0||rampIndexAt(ux,uy)>=0)err='Another ramp is in the way';
+    else if(st2.length!==st.length)err='Both ramp cells need the same stack height';
+    else if(sloped||(t2&&/^[lh]/.test(t2)))err="Can't put a ramp on a sloped top";
+    else if(botHere||(level.bot[0]===ux&&level.bot[1]===uy))err='The bot starts there. Move it first';
+    else level.ramps.push([x,y,edDir]);
+  }else if(t.startsWith('pad')){
+    level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);level.pads.push(t==='pad'?[x,y]:[x,y,t==='padA'?'arrow':'bar',edDir]);
+  }else if(t==='bot'){
+    if(ri>=0||sloped)err='The bot has to start on flat ground';else level.bot=[x,y,edDir];
+  }else if(t==='spin'){
+    const pad=level.pads.find(p=>p[0]===x&&p[1]===y&&p[2]);
+    if(tc&&tc.length===2)st[st.length-1]=tc[0]+(+tc[1]+1)%4;
+    else if(ri>=0){const r=level.ramps[ri];level.ramps.splice(ri,1);const nd=(r[2]+1)%4,ux=r[0]+DX[nd],uy=r[1]+DY[nd];
+      if(inb(ux,uy)&&rampIndexAt(ux,uy)<0&&(cells[ux+','+uy]||[]).length===(cells[r[0]+','+r[1]]||[]).length)level.ramps.push([r[0],r[1],nd]);else{level.ramps.splice(ri,0,r);err="No room to turn that ramp"}}
+    else if(pad)pad[3]=(pad[3]+1)%4;
+    else if(botHere)level.bot[2]=(level.bot[2]+1)%4;
+    else err='Nothing here to rotate';
+  }else if(t==='erase'){
+    if(ri>=0)level.ramps.splice(ri,1);
+    else if(st.length){st.pop();if(!st.length)delete cells[k]}
+    else{const n=level.pads.length;level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);if(n===level.pads.length)err='Nothing to erase'}
+  }
+  if(err){say(err,true);flash={cells:[[x,y]],t0:performance.now()};return}
+  edHist.push(before);commit();
+}
+// find the cell under the pointer: nearest column whose top face contains the point
+function pick(e){
+  const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=-1e9;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const h=(cx,cy)=>surfaceAt(Math.min(cx,x+.9999),Math.min(cy,y+.9999));
+    const q=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].map(([a,b])=>P(a,b,h(a,b)));
+    let pos=0,neg=0;for(let i=0;i<4;i++){const[a,b]=[q[i],q[(i+1)%4]],c=(b[0]-a[0])*(my-a[1])-(b[1]-a[1])*(mx-a[0]);if(c>0)pos++;else if(c<0)neg++}
+    if((pos&&neg)||pos+neg<3)continue;const d=D(x+.5,y+.5)+surfaceAt(x+.5,y+.5)*.01;if(d>bd){bd=d;best=[x,y]}
+  }
+  return best;
+}
+function setMode(ed){
+  editing=ed;document.body.classList.toggle('editing',ed);hover=null;anim=null;pending=null;
+  $('modeBtn').textContent=ed?'Play this level':'Edit level';
+  $('sub').textContent=ed?'Build a level. Each change is checked against the same rules the game uses.':'Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.';
+  reset();saveLevel();say(ed?'Pick a tool and click the board.':'Testing your level. Edit level takes you back.');
+}
+function edKey(e){
+  const k=e.key.toLowerCase();if(e.metaKey||e.ctrlKey)return;
+  if(k==='r'){setDir(edDir+1);e.preventDefault()}
+  else if(k==='z'){$('edUndo').click();e.preventDefault()}
+  else if(k==='q'||k==='e'){run(k==='q'?'camL':'camR');e.preventDefault()}
+}
+fig.addEventListener('pointermove',e=>{if(editing)hover=pick(e)});
+fig.addEventListener('pointerleave',()=>hover=null);
+fig.addEventListener('click',e=>{if(!editing)return;const c=pick(e);if(c)applyTool(...c,false)});
+fig.addEventListener('contextmenu',e=>{if(!editing)return;e.preventDefault();const c=pick(e);if(c)applyTool(...c,true)});
+document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
+$('dirBtn').addEventListener('click',()=>setDir(edDir+1));
+$('edUndo').addEventListener('click',()=>{if(edHist.length){level=JSON.parse(edHist.pop());commit();say('Undone.')}else say('Nothing to undo',true)});
+$('modeBtn').addEventListener('click',()=>setMode(!editing));
+$('testBtn').addEventListener('click',()=>setMode(false));
+let clearArm=0;
+$('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
+  if(performance.now()-clearArm>3000){clearArm=performance.now();b.textContent='Click again to clear';setTimeout(()=>b.textContent='Clear board',3000);return}
+  edHist.push(JSON.stringify(level));level={v:1,bot:[0,N-1,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
+$('sampleBtn').addEventListener('click',()=>{edHist.push(JSON.stringify(level));level=fromLegacy(LEVEL);commit();say('Sample level restored.')});
+$('copyBtn').addEventListener('click',async()=>{$('lvlText').select();try{await navigator.clipboard.writeText($('lvlText').value);say('Level copied.')}catch(e){say('Select the text and copy it yourself.',true)}});
+$('loadBtn').addEventListener('click',()=>{
+  let L;try{L=JSON.parse($('lvlText').value)}catch(e){say("That isn't valid level text",true);return}
+  const okXY=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&inb(x,y);
+  const ok=L&&Array.isArray(L.bot)&&okXY(L.bot[0],L.bot[1])&&L.cells&&typeof L.cells==='object'&&Array.isArray(L.ramps)&&Array.isArray(L.pads)
+    &&Object.entries(L.cells).every(([k,v])=>Array.isArray(v)&&v.every(validCode)&&okXY(...k.split(',').map(Number)))
+    &&L.ramps.every(r=>okXY(r[0],r[1])&&[0,1,2,3].includes(r[2]))&&L.pads.every(p=>okXY(p[0],p[1]));
+  if(!ok){say('That level text is missing parts or has bad values',true);return}
+  L.bot[2]=[0,1,2,3].includes(L.bot[2])?L.bot[2]:0;
+  edHist.push(JSON.stringify(level));level=L;commit();say('Level loaded.');
+});
+setTool('wall');setDir(0);
 const ro=new ResizeObserver(size);ro.observe(fig);
-reset();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
+reset();saveLevel();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
 }
 </script>
 </body>
