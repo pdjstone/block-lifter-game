@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Forklift bot prototype</title>
-<meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Includes a built-in level designer for placing walls, crates, ramps, pads and the start point, with copyable level text. Similar to sokoban-style block puzzles.">
+<meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Includes a built-in level designer for laying floor tiles in any shape and placing walls, crates, ramps, pads and the start point, with copyable level text. Similar to sokoban-style block puzzles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -112,7 +112,8 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </main>
 <script>
 {
-const N=10,MAXF=1,DX=[0,1,0,-1],DY=[-1,0,1,0];
+const N=10,MAXSIZE=20,MAXF=1,DX=[0,1,0,-1],DY=[-1,0,1,0];
+let GW=N,GH=N,FLOOR=null; // board size and set of floor tiles ("x,y"); null = every cell
 // walls [x,y,height]; ramps [x,y,uphillDir] give the LOWER cell, the upper cell is next to it uphill
 const deck=(x0,x1,y0,y1)=>{const o=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)o.push([x,y,1]);return o};
 const LEVEL={bot:[1,8,0],
@@ -142,19 +143,22 @@ let padSet,PADS;
 const isCrate=t=>typeof t==='object';
 function padOK(x,y){const pad=PADS.get(x+','+y),st=S.g[y][x];let b=0;while(st[b]==='w')b++;const c=st[b];
   if(!pad||!isCrate(c))return false;if(!pad.s)return true;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
-const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const ing=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH;
+const inb=(x,y)=>ing(x,y)&&(!FLOOR||FLOOR.has(x+','+y)); // on a floor tile; holes count as the edge
+function floorSetOf(L){const w=L.w||N,h=L.h||N,f=new Set();for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!L.floor||(L.floor[y]||'')[x]==='#')f.add(x+','+y);return f}
 let RAMP;
 
 function fresh(){
-  const g=[...Array(N)].map(()=>[...Array(N)].map(()=>[]));
+  GW=level.w||N;GH=level.h||N;FLOOR=level.floor?floorSetOf(level):null;
+  const g=[...Array(GH)].map(()=>[...Array(GW)].map(()=>[]));
   for(const k in level.cells){const[x,y]=k.split(',').map(Number);if(inb(x,y))g[y][x]=level.cells[k].map(decode)}
   const[bx,by,bd]=level.bot;
   return{x:bx,y:by,z:g[by][bx].length,d:bd,ang:bd*90-90,fork:0,held:false,g,moves:0};
 }
 function reset(){
   S=fresh();
-  RAMP=[...Array(N)].map(()=>Array(N).fill(null));
-  for(const[x,y,r]of level.ramps){const b=S.g[y][x].length;RAMP[y][x]={r,part:0,b};if(inb(x+DX[r],y+DY[r]))RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}
+  RAMP=[...Array(GH)].map(()=>Array(GW).fill(null));
+  for(const[x,y,r]of level.ramps){if(!ing(x,y))continue;const b=S.g[y][x].length;RAMP[y][x]={r,part:0,b};if(ing(x+DX[r],y+DY[r]))RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
   PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
   hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
@@ -185,7 +189,7 @@ function rampAt(x,y){
 // A ramp is two pieces (lower then upper) with the same direction and base. Ramps can chain; the bot only stops on flat ground.
 function path(m){
   const steps=[];let x=S.x,y=S.y,z=S.z;
-  for(let guard=0;guard<N*2;guard++){
+  for(let guard=0;guard<80;guard++){
     const nx=x+DX[m],ny=y+DY[m],on=steps.length>0;
     if(!inb(nx,ny))return{why:on?'That ramp leads off the floor':'Edge of the floor',cells:[[nx,ny]]};
     const R=rampAt(nx,ny);
@@ -278,11 +282,11 @@ function setCam(i,rot,hs){const c=CAMS[i];if(hs==null)hs=camI===i&&rot!==camRot?
 }
 function fit(){
   const yr=cam.yaw*Math.PI/180,pr=cam.pitch*Math.PI/180;ca=Math.cos(yr);sa=Math.sin(yr);sp=Math.sin(pr);cp=Math.cos(pr);
-  const R=(N*Math.SQRT2+2)/2;const zc=cp*cam.hs;SC=Math.min((W-24)/(2*R),(Hh-30)/(2*R*sp+3.2*zc));TW=SC*Math.SQRT2;
+  const R=(Math.hypot(GW,GH)+2)/2;const zc=cp*cam.hs;SC=Math.min((W-24)/(2*R),(Hh-30)/(2*R*sp+3.2*zc));TW=SC*Math.SQRT2;
   OX=W/2;OY=Hh/2+3.2*zc*SC/2;
 }
-const P=(x,y,z)=>{const cx=x-N/2,cy=y-N/2;return[OX+(cx*ca-cy*sa)*SC,OY+(cx*sa+cy*ca)*SC*sp-z*SC*cp*cam.hs]};
-const D=(x,y)=>(x-N/2)*sa+(y-N/2)*ca; // larger = nearer the camera
+const P=(x,y,z)=>{const cx=x-GW/2,cy=y-GH/2;return[OX+(cx*ca-cy*sa)*SC,OY+(cx*sa+cy*ca)*SC*sp-z*SC*cp*cam.hs]};
+const D=(x,y)=>(x-GW/2)*sa+(y-GH/2)*ca; // larger = nearer the camera
 function poly(pts,fill,stroke){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
 // box with a (possibly sloped) top: draws only the sides that face the camera
 function prism(x0,y0,x1,y1,zb,h,col,edge){
@@ -328,8 +332,13 @@ function draw(now){
   fit();
   if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){anim=null;if(pending){const p=pending;pending=null;run(p)}}}
   const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
-  prism(0,0,N,N,-.25,()=>0,dark?['#353b47','#262b34','#1c2028']:['#5c6676','#4a5260','#3a414d']);
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++)tileOverlay(x,y,0,(x+y)%2?(dark?'#353b47':'#5c6676'):(dark?'#3b424f':'#636d7e'));
+  // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
+  const FT=[];for(let y=-1;y<=GH;y++)for(let x=-1;x<=GW;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
+  const slab=dark?['#353b47','#262b34','#1c2028']:['#5c6676','#4a5260','#3a414d'];
+  for(const[x,y]of FT){
+    if(inb(x,y))prism(x,y,x+1,y+1,-.25,()=>0,[(x+y)%2?slab[0]:(dark?'#3b424f':'#636d7e'),slab[1],slab[2]]);
+    else if(editing){ctx.setLineDash([4,4]);poly([P(x,y,0),P(x+1,y,0),P(x+1,y+1,0),P(x,y+1,0)],null,dark?'rgba(255,255,255,.18)':'rgba(0,0,0,.18)');ctx.setLineDash([])}
+  }
   const L=[];
   const sh=bump?Math.max(0,1-(now-bump.t0)/260):0;if(bump&&!sh)bump=null;
   const a=(vis.ang+(bump?bump.spin*Math.sin(sh*Math.PI)*8:0))*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a);
@@ -339,7 +348,8 @@ function draw(now){
   // fade blocks that sit between the camera and the bot
   const hides=(x,y,ztop)=>fade&&ztop>bz+.05&&D(x+.5,y+.5)>bd+.3&&Math.abs(P(x+.5,y+.5,0)[0]-bs[0])<SC*1.15;
   const faded=(on,fn)=>on?()=>{ctx.globalAlpha=.28;fn();ctx.globalAlpha=1}:fn;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
+    if(!inb(x,y))continue;
     const st=S.g[y][x],k=D(x+.5,y+.5);let base=0;while(st[base]==='w')base++;
     st.forEach((t,z)=>L.push({k,z,f:faded(hides(x,y,z+1),()=>t==='w'?cube(x,y,z,1,WALL):crate(x,y,z,1,z===base&&padOK(x,y),t))}));
     if(RAMP[y][x])L.push({k,z:RAMP[y][x].b,f:faded(hides(x,y,RAMP[y][x].b+1),()=>ramp(x,y,RAMP[y][x]))});
@@ -354,8 +364,8 @@ function draw(now){
     for(const cell of[c.dest,c.corner])if(inb(...cell)){const off=cell===c.corner&&!$('strict').checked;ov.push({cell,col:off?'rgba(255,255,255,.12)':bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
   if(editing&&hover){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
-    for(const cell of cells)if(inb(...cell))ov.push({cell,col:tool==='erase'?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hover})}
-  for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=RR?RR.b+RR.part*.5+.5:top(x,y);
+    for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hover})}
+  for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=!inb(x,y)?0:RR?RR.b+RR.part*.5+.5:top(x,y);
     L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
   L.sort((p,q)=>p.k-q.k||p.z-q.z).forEach(d=>d.f());
   requestAnimationFrame(draw);
@@ -393,7 +403,7 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='x'&&!e.metaKey&&!e.ctrl
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='x')holdStop()});
 addEventListener('blur',holdStop);
 // ---- level designer ----
-const TOOLS=[['wall','Wall'],['crate','Crate'],['arrow','Arrow crate'],['bar','Double-arrow crate'],['lo','Ramp crate, lower'],['hi','Ramp crate, upper'],
+const TOOLS=[['floor','Floor tile'],['wall','Wall'],['crate','Crate'],['arrow','Arrow crate'],['bar','Double-arrow crate'],['lo','Ramp crate, lower'],['hi','Ramp crate, upper'],
   ['ramp','Fixed ramp'],['bot','Bot start'],['pad','Pad'],['padA','Arrow pad'],['padB','Double-arrow pad'],['spin','Rotate item'],['erase','Erase']];
 const DIRTOOLS=['arrow','bar','lo','hi','ramp','bot','padA','padB'];
 let editing=false,tool='wall',edDir=0,hover=null,edHist=[];
@@ -430,6 +440,14 @@ function applyTool(x,y,erase){
     else if(pad)pad[3]=(pad[3]+1)%4;
     else if(botHere)level.bot[2]=(level.bot[2]+1)%4;
     else err='Nothing here to rotate';
+  }else if(t==='floor'){
+    const f=floorSetOf(level),key=x+','+y;
+    if(f.has(key)){
+      if(st.length||ri>=0||botHere||level.pads.some(p=>p[0]===x&&p[1]===y))err='Clear this cell before removing its floor';
+      else if(f.size===1)err="That's the last floor tile";
+      else f.delete(key);
+    }else f.add(key);
+    if(!err)err=setFloor(level,f);
   }else if(t==='erase'){
     if(ri>=0)level.ramps.splice(ri,1);
     else if(st.length){st.pop();if(!st.length)delete cells[k]}
@@ -438,10 +456,22 @@ function applyTool(x,y,erase){
   if(err){say(err,true);flash={cells:[[x,y]],t0:performance.now()};return}
   edHist.push(before);commit();
 }
+// store a floor set: crop to its bounding box and shift every coordinate so the corner is 0,0
+function setFloor(L,f){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const k of f){const[x,y]=k.split(',').map(Number);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+  const w=x1-x0+1,h=y1-y0+1;if(w>MAXSIZE||h>MAXSIZE)return'Levels can be up to '+MAXSIZE+' tiles across';
+  const cells={};for(const k in L.cells){const[x,y]=k.split(',').map(Number);cells[(x-x0)+','+(y-y0)]=L.cells[k]}
+  L.cells=cells;L.ramps=L.ramps.map(([x,y,r])=>[x-x0,y-y0,r]);L.pads=L.pads.map(([x,y,...r])=>[x-x0,y-y0,...r]);L.bot=[L.bot[0]-x0,L.bot[1]-y0,L.bot[2]];
+  L.w=w;L.h=h;const rows=[];let full=true;
+  for(let y=0;y<h;y++){let r='';for(let x=0;x<w;x++){const on=f.has((x+x0)+','+(y+y0));r+=on?'#':'.';if(!on)full=false}rows.push(r)}
+  if(full)delete L.floor;else L.floor=rows;return null;
+}
 // find the cell under the pointer: nearest column whose top face contains the point
 function pick(e){
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=-1e9;
-  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const ghosts=editing&&tool==='floor';
+  for(let y=-1;y<=GH;y++)for(let x=-1;x<=GW;x++){
+    if(!inb(x,y)&&!ghosts)continue;
     const h=(cx,cy)=>surfaceAt(Math.min(cx,x+.9999),Math.min(cy,y+.9999));
     const q=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].map(([a,b])=>P(a,b,h(a,b)));
     let pos=0,neg=0;for(let i=0;i<4;i++){const[a,b]=[q[i],q[(i+1)%4]],c=(b[0]-a[0])*(my-a[1])-(b[1]-a[1])*(mx-a[0]);if(c>0)pos++;else if(c<0)neg++}
@@ -473,13 +503,15 @@ $('testBtn').addEventListener('click',()=>setMode(false));
 let clearArm=0;
 $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
   if(performance.now()-clearArm>3000){clearArm=performance.now();b.textContent='Click again to clear';setTimeout(()=>b.textContent='Clear board',3000);return}
-  edHist.push(JSON.stringify(level));level={v:1,bot:[0,N-1,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
+  edHist.push(JSON.stringify(level));level={v:1,w:N,h:N,bot:[0,N-1,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
 $('sampleBtn').addEventListener('click',()=>{edHist.push(JSON.stringify(level));level=fromLegacy(LEVEL);commit();say('Sample level restored.')});
 $('copyBtn').addEventListener('click',async()=>{$('lvlText').select();try{await navigator.clipboard.writeText($('lvlText').value);say('Level copied.')}catch(e){say('Select the text and copy it yourself.',true)}});
 $('loadBtn').addEventListener('click',()=>{
   let L;try{L=JSON.parse($('lvlText').value)}catch(e){say("That isn't valid level text",true);return}
-  const okXY=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&inb(x,y);
-  const ok=L&&Array.isArray(L.bot)&&okXY(L.bot[0],L.bot[1])&&L.cells&&typeof L.cells==='object'&&Array.isArray(L.ramps)&&Array.isArray(L.pads)
+  const w=L&&L.w!=null?L.w:N,h=L&&L.h!=null?L.h:N,okWH=Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=MAXSIZE&&h<=MAXSIZE;
+  const okXY=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<w&&y<h;
+  const okFloor=!L||L.floor==null||(Array.isArray(L.floor)&&L.floor.length===h&&L.floor.every(r=>typeof r==='string'&&r.length===w&&/^[#.]*$/.test(r)));
+  const ok=okWH&&okFloor&&L&&Array.isArray(L.bot)&&okXY(L.bot[0],L.bot[1])&&L.cells&&typeof L.cells==='object'&&Array.isArray(L.ramps)&&Array.isArray(L.pads)
     &&Object.entries(L.cells).every(([k,v])=>Array.isArray(v)&&v.every(validCode)&&okXY(...k.split(',').map(Number)))
     &&L.ramps.every(r=>okXY(r[0],r[1])&&[0,1,2,3].includes(r[2]))&&L.pads.every(p=>okXY(p[0],p[1]));
   if(!ok){say('That level text is missing parts or has bad values',true);return}

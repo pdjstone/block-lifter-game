@@ -26,8 +26,10 @@ Levels save in the browser as you edit. Copy the level text to keep or share it,
 Level text format (JSON):
 
 ```
-{"v":1, "bot":[x,y,dir], "cells":{"x,y":[codes bottom→top]}, "ramps":[[x,y,dir]], "pads":[[x,y,symbol?,dir?]]}
+{"v":1, "w":W, "h":H, "floor":["##.#", ...], "bot":[x,y,dir], "cells":{"x,y":[codes bottom→top]}, "ramps":[[x,y,dir]], "pads":[[x,y,symbol?,dir?]]}
 ```
+
+`w`/`h` give the board size (default 10, up to 20). `floor` has one row per y, with `#` for a floor tile and `.` for a hole, and is left out when every cell has a floor. Holes act like the edge of the board: the bot can't drive there and nothing can be put down there, but a carried crate can hang over them. The Floor tile tool adds tiles, including just outside the current board, and removes empty ones. The board crops itself to fit.
 
 Directions are 0 N, 1 E, 2 S, 3 W. Cell codes: `w` wall, `c` crate, `aN` arrow crate, `bN` double-arrow crate, `lN` lower ramp piece, `hN` upper ramp piece (N = direction). A fixed ramp `[x,y,dir]` names its lower cell, and the upper cell is next to it in `dir`. Pad symbols are `arrow` or `bar`.
 
