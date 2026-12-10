@@ -444,7 +444,7 @@ function applyTool(x,y,erase){
   }else if(t==='floor'){
     const f=floorSetOf(level),key=x+','+y;
     if(f.has(key)){
-      if(st.length||ri>=0||botHere||level.pads.some(p=>p[0]===x&&p[1]===y))err='Clear this cell before removing its floor';
+      if(st.length||ri>=0||botHere)err='Clear this cell before removing its floor';
       else if(f.size===1)err="That's the last floor tile";
       else f.delete(key);
     }else f.add(key);
@@ -462,7 +462,7 @@ function setFloor(L,f){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const k of f){const[x,y]=k.split(',').map(Number);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
   const w=x1-x0+1,h=y1-y0+1;if(w>MAXSIZE||h>MAXSIZE)return'Levels can be up to '+MAXSIZE+' tiles across';
   const cells={};for(const k in L.cells){const[x,y]=k.split(',').map(Number);cells[(x-x0)+','+(y-y0)]=L.cells[k]}
-  L.cells=cells;L.ramps=L.ramps.map(([x,y,r])=>[x-x0,y-y0,r]);L.pads=L.pads.map(([x,y,...r])=>[x-x0,y-y0,...r]);L.bot=[L.bot[0]-x0,L.bot[1]-y0,L.bot[2]];
+  L.cells=cells;L.ramps=L.ramps.map(([x,y,r])=>[x-x0,y-y0,r]);L.pads=L.pads.filter(([x,y])=>f.has(x+','+y)).map(([x,y,...r])=>[x-x0,y-y0,...r]); // a pad goes with its tileL.bot=[L.bot[0]-x0,L.bot[1]-y0,L.bot[2]];
   L.w=w;L.h=h;const rows=[];let full=true;
   for(let y=0;y<h;y++){let r='';for(let x=0;x<w;x++){const on=f.has((x+x0)+','+(y+y0));r+=on?'#':'.';if(!on)full=false}rows.push(r)}
   if(full)delete L.floor;else L.floor=rows;return null;
@@ -497,7 +497,7 @@ const GHOSTM=4;let paint=null;
 fig.addEventListener('pointerdown',e=>{if(!editing||tool!=='floor'||e.button!==0)return;const c=pick(e);if(!c)return;
   paint={mode:inb(...c)?'erase':'add',cells:new Set([c.join()])};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
 fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
-  const f=floorSetOf(level),busy=new Set(Object.keys(level.cells).concat(level.pads.map(q=>q[0]+','+q[1]),[level.bot[0]+','+level.bot[1]]));
+  const f=floorSetOf(level),busy=new Set(Object.keys(level.cells).concat([level.bot[0]+','+level.bot[1]]));
   for(const r of level.ramps){busy.add(r[0]+','+r[1]);busy.add((r[0]+DX[r[2]])+','+(r[1]+DY[r[2]]))}
   let kept=0;for(const k of p.cells){if(p.mode==='add')f.add(k);else if(busy.has(k))kept++;else if(f.size>1)f.delete(k)}
   const before=JSON.stringify(level),err=setFloor(level,f);
