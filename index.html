@@ -41,7 +41,7 @@ body.editing .play-only,body:not(.editing) .edit-only{display:none}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.tools button{min-height:40px;font-size:13px;text-align:left;padding:4px 10px}
 .tools button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f4f3ef,#15181d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 8px;resize:vertical}
-body.editing .fig{cursor:crosshair}
+body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -495,7 +495,7 @@ function edKey(e){
 // floor tool: press and drag to paint. Starting on an empty cell adds tiles, starting on a floor tile removes them.
 const GHOSTM=4;let paint=null;
 fig.addEventListener('pointerdown',e=>{if(!editing||tool!=='floor'||e.button!==0)return;const c=pick(e);if(!c)return;
-  paint={mode:inb(...c)?'erase':'add',cells:new Set([c.join()])};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
+  e.preventDefault();paint={mode:inb(...c)?'erase':'add',cells:new Set([c.join()])};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
 fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
   const f=floorSetOf(level),busy=new Set(Object.keys(level.cells).concat([level.bot[0]+','+level.bot[1]]));
   for(const r of level.ramps){busy.add(r[0]+','+r[1]);busy.add((r[0]+DX[r[2]])+','+(r[1]+DY[r[2]]))}
@@ -505,6 +505,9 @@ fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
   edHist.push(before);commit();if(kept)say(kept+(kept>1?' tiles were':' tile was')+' kept because something sits on '+(kept>1?'them':'it'),true);
 });
 fig.addEventListener('pointercancel',()=>paint=null);
+// stop the page scrolling or selecting text while painting
+for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(editing&&tool==='floor')e.preventDefault()},{passive:false});
+fig.addEventListener('selectstart',e=>{if(editing)e.preventDefault()});
 fig.addEventListener('pointermove',e=>{if(!editing)return;hover=pick(e);
   if(paint&&hover&&(paint.mode==='add')!==inb(...hover))paint.cells.add(hover.join())});
 fig.addEventListener('pointerleave',()=>hover=null);
