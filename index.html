@@ -62,7 +62,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <h2>Level designer</h2>
       <div class="tools" id="tools"></div>
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
-      <p class="note">Click a cell to place on top of it. Right-click, or use Erase, to remove the top item. The white arrow on the board shows which way things will face.</p>
+      <p class="note">Click a cell to place on top of it. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face.</p>
       <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
     </div>
     <div class="card edit-only">
@@ -333,7 +333,7 @@ function draw(now){
   if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){anim=null;if(pending){const p=pending;pending=null;run(p)}}}
   const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
   // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
-  const FT=[];for(let y=-1;y<=GH;y++)for(let x=-1;x<=GW;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
+  const M=editing&&tool==='floor'?GHOSTM:editing?1:0,FT=[];for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
   const slab=dark?['#353b47','#262b34','#1c2028']:['#5c6676','#4a5260','#3a414d'];
   for(const[x,y]of FT){
     if(inb(x,y))prism(x,y,x+1,y+1,-.25,()=>0,[(x+y)%2?slab[0]:(dark?'#3b424f':'#636d7e'),slab[1],slab[2]]);
@@ -363,7 +363,8 @@ function draw(now){
   if(!editing&&$('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
     for(const cell of[c.dest,c.corner])if(inb(...cell)){const off=cell===c.corner&&!$('strict').checked;ov.push({cell,col:off?'rgba(255,255,255,.12)':bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
-  if(editing&&hover){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
+  if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
+  if(editing&&hover&&!paint){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
     for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hover})}
   for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=!inb(x,y)?0:RR?RR.b+RR.part*.5+.5:top(x,y);
     L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
@@ -469,8 +470,8 @@ function setFloor(L,f){
 // find the cell under the pointer: nearest column whose top face contains the point
 function pick(e){
   const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let best=null,bd=-1e9;
-  const ghosts=editing&&tool==='floor';
-  for(let y=-1;y<=GH;y++)for(let x=-1;x<=GW;x++){
+  const ghosts=editing&&tool==='floor',M=ghosts?GHOSTM:0;
+  for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++){
     if(!inb(x,y)&&!ghosts)continue;
     const h=(cx,cy)=>surfaceAt(Math.min(cx,x+.9999),Math.min(cy,y+.9999));
     const q=[[x,y],[x+1,y],[x+1,y+1],[x,y+1]].map(([a,b])=>P(a,b,h(a,b)));
@@ -491,9 +492,23 @@ function edKey(e){
   else if(k==='z'){$('edUndo').click();e.preventDefault()}
   else if(k==='q'||k==='e'){run(k==='q'?'camL':'camR');e.preventDefault()}
 }
-fig.addEventListener('pointermove',e=>{if(editing)hover=pick(e)});
+// floor tool: press and drag to paint. Starting on an empty cell adds tiles, starting on a floor tile removes them.
+const GHOSTM=4;let paint=null;
+fig.addEventListener('pointerdown',e=>{if(!editing||tool!=='floor'||e.button!==0)return;const c=pick(e);if(!c)return;
+  paint={mode:inb(...c)?'erase':'add',cells:new Set([c.join()])};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
+fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
+  const f=floorSetOf(level),busy=new Set(Object.keys(level.cells).concat(level.pads.map(q=>q[0]+','+q[1]),[level.bot[0]+','+level.bot[1]]));
+  for(const r of level.ramps){busy.add(r[0]+','+r[1]);busy.add((r[0]+DX[r[2]])+','+(r[1]+DY[r[2]]))}
+  let kept=0;for(const k of p.cells){if(p.mode==='add')f.add(k);else if(busy.has(k))kept++;else if(f.size>1)f.delete(k)}
+  const before=JSON.stringify(level),err=setFloor(level,f);
+  if(err){level=JSON.parse(before);say(err,true);return}
+  edHist.push(before);commit();if(kept)say(kept+(kept>1?' tiles were':' tile was')+' kept because something sits on '+(kept>1?'them':'it'),true);
+});
+fig.addEventListener('pointercancel',()=>paint=null);
+fig.addEventListener('pointermove',e=>{if(!editing)return;hover=pick(e);
+  if(paint&&hover&&(paint.mode==='add')!==inb(...hover))paint.cells.add(hover.join())});
 fig.addEventListener('pointerleave',()=>hover=null);
-fig.addEventListener('click',e=>{if(!editing)return;const c=pick(e);if(c)applyTool(...c,false)});
+fig.addEventListener('click',e=>{if(!editing||tool==='floor')return;const c=pick(e);if(c)applyTool(...c,false)});
 fig.addEventListener('contextmenu',e=>{if(!editing)return;e.preventDefault();const c=pick(e);if(c)applyTool(...c,true)});
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
 $('dirBtn').addEventListener('click',()=>setDir(edDir+1));
