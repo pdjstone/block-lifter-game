@@ -1,0 +1,38 @@
+# Mechanics
+
+Agreed rules for the prototype (December 2026).
+
+## Field and bot
+- Isometric 3D grid, about 10×10.
+- The bot moves forward/back and turns 90°. It picks up the block in front of it; bot plus held block occupy 2 cells.
+
+## Rotating while holding
+- The load pivots about the bot: the bot stays put and the block swings to the new side.
+- Collision is strict: the destination cell **and** the swept diagonal corner cell must be clear. A blocked turn is a no-op with a bump.
+
+## Lifting
+- Forks raise a carried block only 1 level (levels 0 and 1, relative to the bot's height). A raised block clears obstacles one level higher.
+- Raise/lower is a single toggle. "Put down" auto-lowers a raised load first if that lets it land.
+- Pick the top crate of a stack when the fork level matches its base. Drop only onto a stack exactly at load level (no dropping from above).
+- A carried block may overhang the edge of the field, but can't be put down off the edge.
+
+## Terrain and ramps
+- The bot drives on any flat top at its level, including crates, so crates can bridge gaps.
+- Ramps: 2:1 slope; a basic ramp is 2 cells long and rises 1. No stopping on a slope: one move goes from the bottom landing to the top landing. Straight on only.
+- Carrying a load up or down a ramp never needs raise/lower; the load follows the slope.
+- Fixed ramps are terrain; crates can't be placed on them.
+
+## Crate orientation and pads
+- Crates track rotation, which changes only by turning while carrying.
+- Some crates and pads carry a top symbol. A symbol pad needs the matching crate. Symmetrical symbols accept 180°; others need the exact orientation. Plain pads take any crate.
+
+## Movable ramp crates (experimental)
+- Two pieces: a lower wedge (0→½) and an upper piece (½→1). Uphill direction = crate rotation.
+- Drivable only when lower and upper line up (same direction, same base) with flat ground or another ramp at the end. Ramps can chain.
+- Nothing can be stacked on a sloped top.
+
+## Camera
+- 2:1 isometric projection, blocks drawn at 70% height, with 90° camera rotation (Q/E).
+
+## Design principle
+- Avoid player busy-work.

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forklift bot prototype</title>
+<meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Similar to sokoban-style block puzzles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a playtest bench, crisp and toy-like, rules readable at a glance
+   IDEA: a warehouse test floor seen from a gantry camera
+   PICTURE: the isometric field itself, large, with the bot, crates and swept-cell previews
+   COLOUR and TYPE: slate floor, safety-orange crates, white bot with cyan visor; Chakra Petch + Inter
+   LAYOUT: field left, control console right; stacks to field then console below 820px */
+:root{color-scheme:light dark;--bg:light-dark(#eceae4,#14161b);--ink:light-dark(#1b1d22,#e9eaee);--mut:light-dark(#5d626c,#9aa0ab);--panel:light-dark(#ffffff,#1e2128);--line:light-dark(#d6d3cb,#2d313a);--acc:#ff7a1a;--cy:#16c9bd}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1{font:600 clamp(28px,4vw,40px)/1.05 "Chakra Petch",sans-serif;margin:0;text-wrap:balance}
+header{padding:20px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+header p{margin:0;color:var(--mut)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10px max(4vw,16px) 32px;max-width:1360px}
+.fig{position:relative;min-height:420px;aspect-ratio:1.45;background:radial-gradient(ellipse at 50% 40%,light-dark(#f7f6f2,#20242c),var(--bg) 75%);border-radius:14px;outline:none}
+.fig:focus-visible{box-shadow:0 0 0 3px var(--cy)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+#msg{position:absolute;left:14px;bottom:12px;right:14px;font-weight:600;font-size:15px;pointer-events:none}
+#msg.bad{color:#e5484d}
+aside{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font:600 17px/1.2 "Chakra Petch",sans-serif;margin:0 0 8px}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:600 14px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:light-dark(#f4f3ef,#272b33);color:var(--ink);cursor:pointer;padding:4px 6px}
+button:hover{border-color:var(--cy)}button:focus-visible{outline:3px solid var(--cy);outline-offset:1px}
+button.hold{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;background-image:linear-gradient(#e5484d55,#e5484d55);background-repeat:no-repeat;background-size:0% 100%}
+button.hold.on{background-size:100% 100%;transition:background-size 2s linear}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.seg button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
+.note{margin:0 0 4px;color:var(--mut);font-size:14px}
+button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
+kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.pips{display:flex;gap:5px}.pips i{width:22px;height:10px;border-radius:3px;background:var(--line)}.pips i.on{background:var(--cy)}
+label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--cy)}
+ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li b{color:var(--ink)}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.fig{min-height:300px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Lifter bot test floor</h1><p>Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.</p></header>
+<main>
+  <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="msg"></div></div>
+  <aside>
+    <div class="card">
+      <h2>Drive</h2>
+      <div class="pad">
+        <button data-a="lift" id="liftBtn">Raise<kbd>R / F</kbd></button><button data-a="fwd">Forward<kbd>W / ↑</kbd></button><button id="resetBtn" class="hold">Reset<kbd>hold 2s · X</kbd></button>
+        <button data-a="left">Turn left<kbd>A / ←</kbd></button><button data-a="grab" class="hot" id="grabBtn">Pick up<kbd>Space</kbd></button><button data-a="right">Turn right<kbd>D / →</kbd></button>
+        <button data-a="undo">Undo<kbd>Z</kbd></button><button data-a="back">Back<kbd>S / ↓</kbd></button><span></span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Camera</h2>
+      <div class="seg"><button data-a="camL">⟲ Rotate<kbd>Q</kbd></button><button data-a="camR">Rotate ⟳<kbd>E</kbd></button></div>
+      <label><input type="checkbox" id="fade" checked> Fade blocks hiding the bot</label>
+    </div>
+    <div class="card">
+      <div class="stat"><span>Fork level</span><span class="pips" id="pips"><i></i><i></i></span></div>
+      <div class="stat"><span>Carrying</span><b id="carry">Nothing</b></div>
+      <div class="stat"><span>Moves</span><b id="moves">0</b></div>
+      <div class="stat"><span>Crates on pads</span><b id="pads">0 / 4</b></div>
+      <label><input type="checkbox" id="strict" checked> Strict corner check</label>
+      <label><input type="checkbox" id="preview" checked> Show turn sweep</label>
+    </div>
+    <div class="card">
+      <h2>Rules being tested</h2>
+      <ul>
+        <li><b>Turning with a load</b> pivots on the bot. The destination cell and the diagonal corner it sweeps through must be lower than the fork.</li>
+        <li><b>Forks</b> have two levels, 0 and 1, measured from the bot. A raised load passes over anything one block higher than the bot.</li>
+        <li><b>Pick up</b> the top crate of the stack in front when the fork is level with its base.</li>
+        <li><b>Raise/Lower</b> is one toggle. <b>Put down</b> lowers a raised load first if that lets it land. Loads never drop from above, and you can't lower into a stack.</li>
+        <li><b>Symbols:</b> a crate keeps its rotation, and turning while carrying rotates it. A symbol pad needs the matching crate. An arrow must face the pad's way exactly, and a double arrow can face either way along it. Plain pads take any crate.</li>
+        <li><b>Ramp crates</b> have sloped tops, as a lower piece and an upper piece. Line them up facing the same way to make a drivable ramp, with flat ground or another ramp at the top. You can't stack on a sloped top.</li>
+        <li>A carried load can hang over the edge of the floor, but can't be put down there.</li>
+        <li><b>Ramps</b> climb one level over two cells. One move takes the bot from bottom to top, straight on only. A carried load follows the slope with no fork change.</li>
+        <li>The bot drives on any flat top at its own level, crates included, so a crate can bridge a gap. Ledges and walls block it. Grey walls and ramps can't be lifted.</li>
+        <li>Try it first: drive forward, pick up, then turn right. It's blocked until you raise.</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+<script>
+{
+const N=10,MAXF=1,DX=[0,1,0,-1],DY=[-1,0,1,0];
+// walls [x,y,height]; ramps [x,y,uphillDir] give the LOWER cell, the upper cell is next to it uphill
+const deck=(x0,x1,y0,y1)=>{const o=[];for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)o.push([x,y,1]);return o};
+const LEVEL={bot:[1,8,0],
+  walls:[...deck(6,9,0,3),...deck(6,9,5,6),[3,2,2],[3,3,2],[3,4,2],[2,6,1]],
+  ramps:[[4,1,1]],
+  // crates [x,y,symbol,rot] and pads [x,y,symbol,rot]; rot 0=N 1=E 2=S 3=W. 'arrow' needs exact rot, 'bar' matches rot or rot+180
+  // symbol 'lo'/'hi' = movable ramp piece, rot = uphill direction
+  crates:[[1,6,'arrow',0],[4,7,'bar',1],[5,8,'arrow',2],[8,2],[1,3],[1,3],[2,9,'lo',0],[4,9,'hi',2]],
+  pads:[[0,0],[9,9,'bar',0],[8,6,'arrow',1],[6,8,'arrow',0]]};
+let S,hist,vis,anim=null,pending=null,flash=null,bump=null;
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),fig=document.getElementById('fig'),msgEl=document.getElementById('msg');
+const $=id=>document.getElementById(id);
+const padSet=new Set(LEVEL.pads.map(p=>p[0]+','+p[1]));
+const PADS=new Map(LEVEL.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
+const isCrate=t=>typeof t==='object';
+function padOK(x,y){const pad=PADS.get(x+','+y),st=S.g[y][x];let b=0;while(st[b]==='w')b++;const c=st[b];
+  if(!pad||!isCrate(c))return false;if(!pad.s)return true;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
+const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N;
+const RAMP=[...Array(N)].map(()=>Array(N).fill(null));
+
+function fresh(){
+  const g=[...Array(N)].map(()=>[...Array(N)].map(()=>[]));
+  for(const[x,y,h]of LEVEL.walls)for(let i=0;i<h;i++)g[y][x].push('w');
+  for(const[x,y,sy,r]of LEVEL.crates){const rp=sy==='lo'||sy==='hi';g[y][x].push({s:rp?null:sy||null,r:r||0,ramp:rp?sy:null})}
+  return{x:LEVEL.bot[0],y:LEVEL.bot[1],z:0,d:LEVEL.bot[2],ang:LEVEL.bot[2]*90-90,fork:0,held:false,g,moves:0};
+}
+{const g=fresh().g;for(const[x,y,r]of LEVEL.ramps){const b=g[y][x].length;RAMP[y][x]={r,part:0,b};RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}}
+function reset(){S=fresh();hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud()}
+const top=(x,y)=>S.g[y][x].length;
+// height a carried load must clear: ramps count at their low edge, so loads glide along them
+const loadH=(x,y)=>{if(!inb(x,y))return 0;const R=rampAt(x,y);return R?R.b+R.part*.5:top(x,y)};
+const standable=(x,y,z)=>inb(x,y)&&!rampAt(x,y)&&top(x,y)===z;
+function surfaceAt(px,py){
+  const x=Math.floor(px),y=Math.floor(py);if(!inb(x,y))return 0;const R=rampAt(x,y);if(!R)return top(x,y);
+  const fx=px-x,fy=py-y,t=[1-fy,fx,fy,1-fx][R.r];return R.b+R.part*.5+.5*Math.max(0,Math.min(1,t));
+}
+function say(t,bad){msgEl.textContent=t;msgEl.className=bad?'bad':''}
+
+function turnCells(s){const nd=(S.d+s+4)%4;return{dest:[S.x+DX[nd],S.y+DY[nd]],corner:[S.x+DX[S.d]+DX[nd],S.y+DY[S.d]+DY[nd]]}}
+function turnBlockers(s){
+  const c=turnCells(s),list=[c.dest];if($('strict').checked)list.push(c.corner);
+  return list.filter(([x,y])=>loadH(x,y)>S.z+S.fork);
+}
+// cells the bot passes through for a move in direction m, each with the bot's height there; or a blocker
+// a crate on top of a stack can be a ramp piece: 'lo' (wedge, 0 to 1/2) or 'hi' (block, 1/2 to 1); r is its uphill direction
+function rampAt(x,y){
+  if(!inb(x,y))return null;if(RAMP[y][x])return RAMP[y][x];
+  const st=S.g[y][x],t=st[st.length-1];
+  return isCrate(t)&&t.ramp?{r:t.r,part:t.ramp==='hi'?1:0,b:st.length-1,crate:true}:null;
+}
+// cells the bot passes through for a move in direction m, each with the bot's height there; or a blocker.
+// A ramp is two pieces (lower then upper) with the same direction and base. Ramps can chain; the bot only stops on flat ground.
+function path(m){
+  const steps=[];let x=S.x,y=S.y,z=S.z;
+  for(let guard=0;guard<N*2;guard++){
+    const nx=x+DX[m],ny=y+DY[m],on=steps.length>0;
+    if(!inb(nx,ny))return{why:on?'That ramp leads off the floor':'Edge of the floor',cells:[[nx,ny]]};
+    const R=rampAt(nx,ny);
+    if(!R){
+      if(!standable(nx,ny,z))return{why:on?'Nowhere to land at the end of the ramp':top(nx,ny)>z?'Too high to drive onto':"Can't drive off a ledge",cells:[[nx,ny]]};
+      steps.push([nx,ny,z]);return{steps};
+    }
+    const up=R.r===m&&R.part===0&&R.b===z,down=R.r===(m+2)%4&&R.part===1&&R.b+1===z;
+    if(!up&&!down)return{why:on?'The ramps at the end don\'t line up':R.crate?'That ramp piece faces the wrong way or sits at the wrong height':'Ramps are only driven straight up or down',cells:[[nx,ny]]};
+    const ax=nx+DX[m],ay=ny+DY[m],R2=rampAt(ax,ay);
+    if(!R2||R2.r!==R.r||R2.b!==R.b||R2.part!==1-R.part)return{why:'A ramp needs a lower and an upper piece lined up',cells:[[nx,ny],[ax,ay]]};
+    // on a ramp cell the bot counts at the cell's high edge
+    steps.push([nx,ny,up?R.b+.5:R.b+1],[ax,ay,up?R.b+1:R.b+.5]);
+    x=ax;y=ay;z=up?R.b+1:R.b;
+  }
+  return{why:'Ramp loop',cells:[]};
+}
+function act(a){
+  const fx=S.x+DX[S.d],fy=S.y+DY[S.d];
+  if(a==='fwd'||a==='back'){
+    const k=a==='fwd'?1:-1,p=path(k===1?S.d:(S.d+2)%4);
+    if(!p.steps)return{...p,dir:k};
+    if(S.held)for(const[x,y,h]of p.steps){const lx=x+DX[S.d],ly=y+DY[S.d];if(loadH(lx,ly)>h+S.fork)return{why:'Load would hit that. Raise the forks?',cells:[[lx,ly]],dir:k}}
+    const e=p.steps[p.steps.length-1];S.x=e[0];S.y=e[1];S.z=e[2];return null;
+  }
+  if(a==='left'||a==='right'){
+    const s=a==='right'?1:-1;
+    if(S.held){const b=turnBlockers(s);if(b.length)return{why:'Turn blocked. Clear the swept cells or raise the load.',cells:b,dir:0,spin:s}}
+    S.d=(S.d+s+4)%4;S.ang+=s*90;if(S.held)S.held.r=(S.held.r+s+4)%4;return null;
+  }
+  if(a==='lift')return act(S.fork?'lower':'raise');
+  if(a==='raise'){if(S.fork>=MAXF)return{why:'Forks at the top',cells:[]};S.fork++;return null}
+  if(a==='lower'){
+    if(S.fork<=0)return{why:'Forks at the bottom',cells:[]};
+    if(S.held&&S.z+S.fork-1<loadH(fx,fy))return{why:'The load is resting on that',cells:[[fx,fy]]};
+    S.fork--;return null;
+  }
+  if(a==='grab'){
+    if(!inb(fx,fy))return{why:S.held?"Can't put it down off the edge":'Nothing in front',cells:[]};
+    if(RAMP[fy][fx])return{why:S.held?"Can't put crates on a ramp":'Fixed ramps can\'t be lifted',cells:[[fx,fy]]};
+    if(S.held&&rampAt(fx,fy))return{why:"Can't stack on a sloped top",cells:[[fx,fy]]};
+    const st=S.g[fy][fx],h=st.length,lvl=S.z+S.fork;
+    if(S.held){
+      if(h<lvl&&S.fork&&h===lvl-1)S.fork--; // put down lowers the load first when that lets it land
+      else if(h<lvl)return{why:"Too high up to put it down there",cells:[[fx,fy]]};
+      st.push(S.held);S.held=false;return null;
+    }
+    if(!h||h<=S.z&&!isCrate(st[h-1]))return{why:'Nothing to pick up',cells:[[fx,fy]]};
+    if(!isCrate(st[h-1]))return{why:"Walls can't be lifted",cells:[[fx,fy]]};
+    const need=h-1-S.z;
+    if(need<0||need>MAXF)return{why:'That crate is out of reach',cells:[[fx,fy]]};
+    if(S.fork!==need)return{why:(S.fork<need?'Raise':'Lower')+' the forks to reach that crate',cells:[[fx,fy]]};
+    S.held=st.pop();return null;
+  }
+}
+function run(a){
+  if(a==='camL'||a==='camR'){setCam(camI,camRot+(a==='camR'?1:-1));return}
+  if(a==='reset'){reset();return}
+  if(a==='undo'){if(hist.length){S=hist.pop();anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};say('');hud()}return}
+  if(anim){pending=a;return}
+  const snap=JSON.stringify(S),r=act(a);
+  if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
+  const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
+  hist.push(old);S.moves++;say('');
+  anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
+}
+function hud(){
+  [...$('pips').children].forEach((p,i)=>p.classList.toggle('on',i<=S.fork));
+  $('carry').textContent=S.held?(S.held.ramp?(S.held.ramp==='lo'?'Lower':'Upper')+' ramp piece':S.held.s?S.held.s+' crate':'Crate')+' at fork level '+S.fork:'Nothing';
+  $('moves').textContent=S.moves;
+  $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
+  $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
+  let n=0;for(const p of padSet){const[x,y]=p.split(',').map(Number);if(padOK(x,y))n++}
+  $('pads').textContent=n+' / '+padSet.size;
+}
+
+// ---- rendering ----
+// camera: yaw turns the board, pitch is the tilt above the ground (90 = straight down)
+// hs scales block height on screen (1 = true proportions for that tilt)
+const CAMS=[{id:'iso',name:'2:1 isometric, 70% height',yaw:45,pitch:30,hs:.7}];
+let camI=0,camRot=0,cam={yaw:45,pitch:30,hs:1},camTo={...cam},camAnim=null;
+let SC,TW,OX,OY,W,Hh,ca,sa,sp,cp;
+function size(){
+  const r=fig.getBoundingClientRect(),dpr=devicePixelRatio||1;W=r.width;Hh=r.height;
+  cv.width=W*dpr;cv.height=Hh*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+function setCam(i,rot,hs){const c=CAMS[i];if(hs==null)hs=camI===i&&rot!==camRot?camTo.hs:c.hs;camI=i;camRot=rot;
+  camTo={yaw:c.yaw+90*rot,pitch:c.pitch,hs};camAnim={from:{...cam},to:camTo,t0:performance.now()};
+  document.querySelectorAll('[data-ci]').forEach(b=>b.classList.toggle('on',+b.dataset.ci===i));
+}
+function fit(){
+  const yr=cam.yaw*Math.PI/180,pr=cam.pitch*Math.PI/180;ca=Math.cos(yr);sa=Math.sin(yr);sp=Math.sin(pr);cp=Math.cos(pr);
+  const R=(N*Math.SQRT2+2)/2;const zc=cp*cam.hs;SC=Math.min((W-24)/(2*R),(Hh-30)/(2*R*sp+3.2*zc));TW=SC*Math.SQRT2;
+  OX=W/2;OY=Hh/2+3.2*zc*SC/2;
+}
+const P=(x,y,z)=>{const cx=x-N/2,cy=y-N/2;return[OX+(cx*ca-cy*sa)*SC,OY+(cx*sa+cy*ca)*SC*sp-z*SC*cp*cam.hs]};
+const D=(x,y)=>(x-N/2)*sa+(y-N/2)*ca; // larger = nearer the camera
+function poly(pts,fill,stroke){ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();if(fill){ctx.fillStyle=fill;ctx.fill()}if(stroke){ctx.strokeStyle=stroke;ctx.stroke()}}
+// box with a (possibly sloped) top: draws only the sides that face the camera
+function prism(x0,y0,x1,y1,zb,h,col,edge){
+  for(const[a,b,nx,ny]of[[[x1,y0],[x1,y1],1,0],[[x1,y1],[x0,y1],0,1],[[x0,y1],[x0,y0],-1,0],[[x0,y0],[x1,y0],0,-1]]){
+    if(nx*sa+ny*ca<=1e-6)continue;
+    poly([P(a[0],a[1],zb),P(b[0],b[1],zb),P(b[0],b[1],h(...b)),P(a[0],a[1],h(...a))],nx*ca-ny*sa<0?col[1]:col[2]);
+  }
+  poly([P(x0,y0,h(x0,y0)),P(x1,y0,h(x1,y0)),P(x1,y1,h(x1,y1)),P(x0,y1,h(x0,y1))],col[0],edge);
+}
+const cube=(x,y,z,s,col)=>prism(x,y,x+s,y+s,z,()=>z+s,col,'rgba(0,0,0,.18)');
+const CRATE=['#ffa057','#e8670f','#c4540a'],CRATE_ON=['#ffd36b','#e8a20f','#c4860a'],WALL=['#b9c0c8','#8e969f','#737b84'],RAMPC=['#dfe5ea','#9aa3ad','#7d868f'];
+const SYM={arrow:[[.32,0],[0,.22],[0,.09],[-.3,.09],[-.3,-.09],[0,-.09],[0,-.22]],bar:[[.34,0],[.12,.2],[.12,.08],[-.12,.08],[-.12,.2],[-.34,0],[-.12,-.2],[-.12,-.08],[.12,-.08],[.12,-.2]]};
+// draw a symbol flat at height z, centred on (cx,cy), pointing at angle deg (0 deg = +x)
+function sym(cx,cy,z,kind,deg,sc,fill,stroke){const a=deg*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
+  poly(SYM[kind].map(([u,v])=>P(cx+(u*dx-v*dy)*sc,cy+(u*dy+v*dx)*sc,z)),fill,stroke)}
+function rampCrate(x,y,z,s,c,deg){
+  const a=deg*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),cx=x+s/2,cy=y+s/2,lo=c.ramp==='lo'?0:.5;
+  const hf=(px,py)=>z+s*(lo+.5*Math.max(0,Math.min(1,((px-cx)*dx+(py-cy)*dy)/s+.5)));
+  prism(x,y,x+s,y+s,z,hf,CRATE,'rgba(0,0,0,.2)');
+  ctx.strokeStyle='#7a3300';ctx.lineWidth=Math.max(1.5,TW*.03);
+  for(const t of[-.2,.15]){const mx=cx+dx*t*s,my=cy+dy*t*s,q=[[mx-dy*.34*s-dx*.12*s,my+dx*.34*s-dy*.12*s],[mx,my],[mx+dy*.34*s-dx*.12*s,my-dx*.34*s-dy*.12*s]];
+    ctx.beginPath();q.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](...P(p[0],p[1],hf(p[0],p[1])+.01)));ctx.stroke()}
+  ctx.lineWidth=1;
+}
+function crate(x,y,z,s,on,c,deg){
+  if(c&&c.ramp){rampCrate(x,y,z,s,c,deg??c.r*90-90);return}
+  const col=on?CRATE_ON:CRATE;cube(x,y,z,s,col);
+  const m=s*0.2;poly([P(x+m,y+m,z+s),P(x+s-m,y+m,z+s),P(x+s-m,y+s-m,z+s),P(x+m,y+s-m,z+s)],null,'rgba(80,30,0,.35)');
+  if(c&&c.s)sym(x+s/2,y+s/2,z+s+.005,c.s,deg??c.r*90-90,s,'#2a1606');
+}
+function ramp(x,y,R){
+  const h=(cx,cy)=>surfaceAt(Math.min(cx,x+.9999),Math.min(cy,y+.9999)),b=R.b;
+  prism(x,y,x+1,y+1,b,h,RAMPC,'rgba(0,0,0,.2)');
+  ctx.strokeStyle='#ff7a1a';ctx.lineWidth=Math.max(1.5,TW*.035);
+  for(const s of[.25,.5,.75]){const ew=R.r%2===1,a=ew?[x+s,y+.12]:[x+.12,y+s],c=ew?[x+s,y+.88]:[x+.88,y+s];
+    ctx.beginPath();ctx.moveTo(...P(a[0],a[1],h(...a)+.01));ctx.lineTo(...P(c[0],c[1],h(...c)+.01));ctx.stroke()}
+  ctx.lineWidth=1;
+}
+function tileOverlay(x,y,z,col){poly([P(x,y,z),P(x+1,y,z),P(x+1,y+1,z),P(x,y+1,z)],col)}
+function draw(now){
+  ctx.clearRect(0,0,W,Hh);
+  if(camAnim){const t=Math.min(1,(now-camAnim.t0)/380),e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in cam)cam[k]=camAnim.from[k]+(camAnim.to[k]-camAnim.from[k])*e;if(t>=1)camAnim=null}
+  fit();
+  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){anim=null;if(pending){const p=pending;pending=null;run(p)}}}
+  const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  prism(0,0,N,N,-.25,()=>0,dark?['#353b47','#262b34','#1c2028']:['#5c6676','#4a5260','#3a414d']);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++)tileOverlay(x,y,0,(x+y)%2?(dark?'#353b47':'#5c6676'):(dark?'#3b424f':'#636d7e'));
+  const L=[];
+  const sh=bump?Math.max(0,1-(now-bump.t0)/260):0;if(bump&&!sh)bump=null;
+  const a=(vis.ang+(bump?bump.spin*Math.sin(sh*Math.PI)*8:0))*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a);
+  const jig=bump?bump.dir*Math.sin(sh*Math.PI*2)*.06:0;
+  const bx=vis.x+.5+ux*jig,by=vis.y+.5+uy*jig,bz=surfaceAt(bx,by),fz=vis.fork;
+  const lz=Math.max(bz+fz,surfaceAt(bx+ux,by+uy)),bd=D(bx,by),bs=P(bx,by,bz),fade=$('fade').checked;
+  // fade blocks that sit between the camera and the bot
+  const hides=(x,y,ztop)=>fade&&ztop>bz+.05&&D(x+.5,y+.5)>bd+.3&&Math.abs(P(x+.5,y+.5,0)[0]-bs[0])<SC*1.15;
+  const faded=(on,fn)=>on?()=>{ctx.globalAlpha=.28;fn();ctx.globalAlpha=1}:fn;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const st=S.g[y][x],k=D(x+.5,y+.5);let base=0;while(st[base]==='w')base++;
+    st.forEach((t,z)=>L.push({k,z,f:faded(hides(x,y,z+1),()=>t==='w'?cube(x,y,z,1,WALL):crate(x,y,z,1,z===base&&padOK(x,y),t))}));
+    if(RAMP[y][x])L.push({k,z:RAMP[y][x].b,f:faded(hides(x,y,RAMP[y][x].b+1),()=>ramp(x,y,RAMP[y][x]))});
+    if(padSet.has(x+','+y))L.push({k,z:base-.02,f:()=>{const ring=[];for(let i=0;i<24;i++){const t=i/24*Math.PI*2;ring.push(P(x+.5+Math.cos(t)*.38,y+.5+Math.sin(t)*.38,base))}
+      ctx.lineWidth=2.5;poly(ring,null,'#ffd36b');ctx.lineWidth=1;const pd=PADS.get(x+','+y);if(pd.s)sym(x+.5,y+.5,base+.005,pd.s,pd.r*90-90,.8,'rgba(255,211,107,.85)')}});
+  }
+  L.push({k:bd,z:bz+.001,f:()=>drawBot(bx,by,bz,ux,uy)});
+  L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,lz-bz)});
+  if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.45,by+uy-.45,lz+.04,.9,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
+  const ov=[];
+  if($('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
+    for(const cell of[c.dest,c.corner])if(inb(...cell)){const off=cell===c.corner&&!$('strict').checked;ov.push({cell,col:off?'rgba(255,255,255,.12)':bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
+  if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
+  for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=RR?RR.b+RR.part*.5+.5:top(x,y);L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>tileOverlay(x,y,z+.01,o.col)})}
+  L.sort((p,q)=>p.k-q.k||p.z-q.z).forEach(d=>d.f());
+  requestAnimationFrame(draw);
+}
+function drawBot(cx,cy,z,ux,uy){
+  const r=.36,h=.62,b=P(cx,cy,z),t=P(cx,cy,z+h),rx=r*SC,ry=r*SC*sp;
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(b[0],b[1]+2,rx*1.08,ry*1.08,0,0,7);ctx.fill();
+  const g=ctx.createLinearGradient(b[0]-rx,0,b[0]+rx,0);g.addColorStop(0,'#f4f6f8');g.addColorStop(1,'#a9b2bc');
+  ctx.fillStyle=g;ctx.fillRect(b[0]-rx,t[1],rx*2,b[1]-t[1]);ctx.beginPath();ctx.ellipse(b[0],b[1],rx,ry,0,0,Math.PI);ctx.fill();
+  ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
+  ctx.fillStyle='#16c9bd';ctx.fillRect(b[0]-rx,b[1]-(b[1]-t[1])*.45,rx*2,3);
+  const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
+  ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
+}
+function drawForks(cx,cy,z,ux,uy,fz){
+  const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(.95,fz+.75);
+  ctx.lineCap='round';ctx.strokeStyle='#2b3038';ctx.lineWidth=Math.max(2,TW*.05);
+  for(const s of[-.24,.24]){ctx.beginPath();ctx.moveTo(...P(mx+px*s,my+py*s,z));ctx.lineTo(...P(mx+px*s,my+py*s,z+top));ctx.stroke()}
+  ctx.strokeStyle='#16c9bd';ctx.beginPath();ctx.moveTo(...P(mx-px*.27,my-py*.27,z+fz+.08));ctx.lineTo(...P(mx+px*.27,my+py*.27,z+fz+.08));ctx.stroke();
+  ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
+  for(const s of[-.2,.2]){ctx.beginPath();ctx.moveTo(...P(mx+px*s,my+py*s,z+fz));ctx.lineTo(...P(mx+px*s+ux*.85,my+py*s+uy*.85,z+fz));ctx.stroke()}
+  ctx.lineWidth=1;
+}
+const KEYS={ArrowUp:'fwd',w:'fwd',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',r:'lift',f:'lift',' ':'grab',z:'undo',q:'camL',e:'camR'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'&&e.key===' ')return;const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();run(a)}});
+document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.a)));
+// reset needs a 2 second hold (button or X key)
+const rb=$('resetBtn');let holdT=null;
+const holdStart=()=>{if(holdT)return;rb.classList.add('on');say('Keep holding to reset…');holdT=setTimeout(()=>{holdT=null;rb.classList.remove('on');reset();say('Level reset.')},2000)};
+const holdStop=()=>{if(!holdT)return;clearTimeout(holdT);holdT=null;rb.classList.remove('on');say('')};
+rb.addEventListener('pointerdown',e=>{e.preventDefault();holdStart()});
+for(const ev of['pointerup','pointerleave','pointercancel'])rb.addEventListener(ev,holdStop);
+rb.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='x'&&!e.metaKey&&!e.ctrlKey)holdStart()});
+addEventListener('keyup',e=>{if(e.key.toLowerCase()==='x')holdStop()});
+addEventListener('blur',holdStop);
+const ro=new ResizeObserver(size);ro.observe(fig);
+reset();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
