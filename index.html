@@ -43,7 +43,7 @@ button.hold.on{background-size:100% 100%;transition:background-size 2s linear}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.seg button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 .note{margin:0 0 4px;color:var(--mut);font-size:14px}
 body.editing .play-only,body:not(.editing) .edit-only{display:none}
-#modeBtn{margin-left:auto;padding:4px 18px}
+#modeBtn{width:100%;padding:10px 18px}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.tools button{min-height:40px;font-size:13px;text-align:left;padding:4px 10px}
 .tools button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f4f3ef,#15181d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 8px;resize:vertical}
@@ -67,7 +67,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1>Lifter Bot</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p><button id="modeBtn" class="hot">Edit level</button></header>
+<header><h1>Lifter Bot</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span class="hm"><i id="mv">0</i> <span id="mvl">moves</span></span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
@@ -97,8 +97,9 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     <div class="card play-only" id="levelsCard">
       <h2>Levels</h2>
       <div class="lvls" id="lvls"></div>
-      <div class="seg"><button id="nextLvl">Next level</button><button id="copyLvl">Edit a copy</button></div>
+      <button id="nextLvl" style="width:100%">Next level</button>
     </div>
+    <button id="modeBtn">Edit level</button>
   </aside>
 </main>
 <script src="levels/levels.js"></script>
@@ -625,9 +626,9 @@ let src='mine',mine=level; // src: 'mine' (the editor's level) or a repo level i
 function bestKnown(){return typeof solution!=='undefined'&&solution?solutionCost:level.best||0}
 function lvlName(id){const i=REPO.findIndex(L=>L.id===id);return i<0?'My level':'Level '+(i+1)}
 function lvlButtons(){
-  $('lvls').innerHTML=[['mine','My level'],...REPO.map((L,i)=>[L.id,'Level '+(i+1)])].map(([id,n])=>`<button data-lvl="${id}" class="${id===src?'on':''}">${n}</button>`).join('');
+  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,'Level '+(i+1)]),['mine','My level']].map(([id,n])=>`<button data-lvl="${id}" class="${id===src?'on':''}">${n}</button>`).join('');
   document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>playLevel(b.dataset.lvl)));
-  const i=REPO.findIndex(L=>L.id===src);$('copyLvl').hidden=i<0;$('nextLvl').hidden=i<0||i>=REPO.length-1;
+  const i=REPO.findIndex(L=>L.id===src);$('nextLvl').hidden=i<0||i>=REPO.length-1;
 }
 function playLevel(id){
   stopPlayback();if(solver)stopSolve('');if(src==='mine')mine=level;
@@ -638,8 +639,6 @@ function playLevel(id){
 $('nextLvl').addEventListener('click',()=>{const i=REPO.findIndex(L=>L.id===src);if(i>=0&&i<REPO.length-1)playLevel(REPO[i+1].id)});
 $('nextBig').addEventListener('pointerdown',e=>e.stopPropagation());
 $('nextBig').addEventListener('click',()=>$('nextLvl').click());
-$('copyLvl').addEventListener('click',()=>{const name=lvlName(src),L=JSON.parse(JSON.stringify(level));delete L.id;delete L.best;
-  edHist.push(JSON.stringify(mine));src='mine';level=mine=L;lvlButtons();setMode(true);say('Editing a copy of '+name+'. Undo brings your previous level back.')});
 $('levelsCard').hidden=!REPO.length;lvlButtons();
 $('sampleBtn').addEventListener('click',()=>{edHist.push(JSON.stringify(level));level=fromLegacy(LEVEL);commit();say('Sample level restored.')});
 $('copyBtn').addEventListener('click',async()=>{$('lvlText').select();try{await navigator.clipboard.writeText($('lvlText').value);say('Level copied.')}catch(e){say('Select the text and copy it yourself.',true)}});
