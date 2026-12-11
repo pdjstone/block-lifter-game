@@ -43,6 +43,7 @@ body.editing .play-only,body:not(.editing) .edit-only{display:none}
 textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f4f3ef,#15181d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 8px;resize:vertical}
 body:not(.editing) .fig{cursor:grab}
 body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -64,6 +65,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="tools" id="tools"></div>
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
       <p class="note">Click a cell to place on top of it. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face.</p>
+      <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
       <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
     </div>
     <div class="card edit-only">
@@ -164,6 +166,7 @@ function reset(){
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
   PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
   hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
+  $('liftOpt').checked=!level.noLift;$('liftBtn').disabled=!!level.noLift;$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
 }
 const top=(x,y)=>S.g[y][x].length;
 // height a carried load must clear: ramps count at their low edge, so loads glide along them
@@ -222,6 +225,7 @@ function act(a){
     if(S.held){const b=turnBlockers(s);if(b.length)return{why:'Turn blocked. Clear the swept cells or raise the load.',cells:b,dir:0,spin:s}}
     S.d=(S.d+s+4)%4;S.ang+=s*90;if(S.held)S.held.r=(S.held.r+s+4)%4;return null;
   }
+  if((a==='lift'||a==='raise'||a==='lower')&&level.noLift)return{why:'Raise/Lower is turned off in this level',cells:[]};
   if(a==='lift')return act(S.fork?'lower':'raise');
   if(a==='raise'){if(S.fork>=MAXF)return{why:'Forks at the top',cells:[]};S.fork++;return null}
   if(a==='lower'){
@@ -243,7 +247,7 @@ function act(a){
     if(!isCrate(st[h-1]))return{why:"Walls can't be lifted",cells:[[fx,fy]]};
     const need=h-1-S.z;
     if(need<0||need>MAXF)return{why:'That crate is out of reach',cells:[[fx,fy]]};
-    if(S.fork!==need)return{why:(S.fork<need?'Raise':'Lower')+' the forks to reach that crate',cells:[[fx,fy]]};
+    if(S.fork!==need)return{why:level.noLift?'That crate is out of reach':(S.fork<need?'Raise':'Lower')+' the forks to reach that crate',cells:[[fx,fy]]};
     S.held=st.pop();return null;
   }
 }
@@ -527,6 +531,8 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',(
 $('dirBtn').addEventListener('click',()=>setDir(edDir+1));
 $('edUndo').addEventListener('click',()=>{if(edHist.length){level=JSON.parse(edHist.pop());commit();say('Undone.')}else say('Nothing to undo',true)});
 $('modeBtn').addEventListener('click',()=>setMode(!editing));
+$('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if(e.target.checked)delete level.noLift;else level.noLift=true;commit();
+  say(e.target.checked?'Raise/Lower is available in this level.':'Raise/Lower is turned off in this level.')});
 $('testBtn').addEventListener('click',()=>setMode(false));
 let clearArm=0;
 $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
