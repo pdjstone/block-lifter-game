@@ -180,7 +180,7 @@ function reset(){
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
   PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
   hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
-  $('liftOpt').checked=!level.noLift;$('liftBtn').disabled=!!level.noLift;$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
+  $('liftOpt').checked=!level.noLift;$('liftBtn').disabled=!!level.noLift;$('liftBtn').style.visibility=level.noLift?'hidden':'';$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
 }
 const top=(x,y)=>S.g[y][x].length;
 // height a carried load must clear: ramps count at their low edge, so loads glide along them
