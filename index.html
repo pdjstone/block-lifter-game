@@ -409,11 +409,6 @@ function drawBot(cx,cy,z,ux,uy){
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
   const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
-  // two cyan half-disc eyes on the front of the body, flat edge down and tilted lower towards the middle; squashed as they turn away, hidden round the back
-  const ul=Math.hypot(ux,uy)||1,fx=ux/ul,fy=uy/ul;
-  for(const s of[-1,1]){const th=.3*s,nx=fx*Math.cos(th)-fy*Math.sin(th),ny=fy*Math.cos(th)+fx*Math.sin(th),f=nx*sa+ny*ca;
-    if(f<.12)continue;const e=P(cx+nx*r,cy+ny*r,z+h*.66),ew=SC*.11*Math.max(f,.45),eh=SC*.1,tilt=e[0]<b[0]?.35:-.35;
-    ctx.fillStyle='#16c9bd';ctx.beginPath();ctx.ellipse(e[0],e[1],ew,eh,tilt,Math.PI,2*Math.PI);ctx.closePath();ctx.fill()}
 }
 function drawForks(cx,cy,z,ux,uy,fz){
   const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(1.2,fz+.75);
