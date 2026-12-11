@@ -341,9 +341,10 @@ function rampCrate(x,y,z,s,c,deg){
 }
 function crate(x,y,z,s,on,c,deg){
   if(c&&c.ramp){rampCrate(x,y,z,s,c,deg??c.r*90-90);return}
-  const col=on?CRATE_ON:CRATE;cube(x,y,z,s,col);
-  const m=s*0.2;poly([P(x+m,y+m,z+s),P(x+s-m,y+m,z+s),P(x+s-m,y+s-m,z+s),P(x+m,y+s-m,z+s)],null,'rgba(80,30,0,.35)');
-  if(c&&c.s)sym(x+s/2,y+s/2,z+s+.005,c.s,deg??c.r*90-90,s,'#2a1606');
+  // crates are 0.9 of a cell across (centred in the cell) and a full level tall, the same height as a wall
+  const col=on?CRATE_ON:CRATE,i=s*.05,x0=x+i,y0=y+i,w=s*.9;prism(x0,y0,x0+w,y0+w,z,()=>z+s,col,'rgba(0,0,0,.18)');
+  const m=w*0.2;poly([P(x0+m,y0+m,z+s),P(x0+w-m,y0+m,z+s),P(x0+w-m,y0+w-m,z+s),P(x0+m,y0+w-m,z+s)],null,'rgba(80,30,0,.35)');
+  if(c&&c.s)sym(x+s/2,y+s/2,z+s+.005,c.s,deg??c.r*90-90,w,'#2a1606');
 }
 function ramp(x,y,R){
   const h=(cx,cy)=>surfaceAt(Math.min(cx,x+.9999),Math.min(cy,y+.9999)),b=R.b;
@@ -390,7 +391,7 @@ function draw(now){
   const fh=S.held?lz-bz:fz,pz=bz+fh+stowV*.25;
   L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,fh)});
   for(const sgn of[-1,1]){const pg=prongGeom(bx,by,ux,uy,sgn,stowV);L.push({k:D((pg[0]+pg[2])/2,(pg[1]+pg[3])/2),z:bz+.51,f:()=>drawProng(pg,pz)})}
-  if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.45,by+uy-.45,lz+.04,.9,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
+  if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.5,by+uy-.5,lz+.04,1,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
   const ov=[];
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
   if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
