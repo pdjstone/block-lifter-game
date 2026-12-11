@@ -557,38 +557,44 @@ function decState(k){const p=k.split(','),gs=p[6].split('|'),g=[];
 const allPadsOK=()=>[...padSet].every(k=>padOK(...k.split(',').map(Number)));
 function clearSolve(){if(solver)stopSolve('');solution=null;$('playSol').hidden=true}
 function stopSolve(m,bad){solver=null;$('checkBtn').textContent='Check level';if(m)say(m,bad)}
+const MOVEW=10000;
+// small binary min-heap of node indices keyed by cost
+class Heap{constructor(){this.c=[];this.v=[]}get size(){return this.c.length}
+  push(c,v){const C=this.c,V=this.v;let i=C.length;C.push(c);V.push(v);while(i){const p=(i-1)>>1;if(C[p]<=c)break;C[i]=C[p];V[i]=V[p];i=p}C[i]=c;V[i]=v}
+  pop(){const C=this.c,V=this.v,top=V[0],c=C.pop(),v=V.pop();const n=C.length;if(n){let i=0;for(;;){let l=2*i+1;if(l>=n)break;if(l+1<n&&C[l+1]<C[l])l++;if(C[l]>=c)break;C[i]=C[l];V[i]=V[l];i=l}C[i]=c;V[i]=v}return top}}
 function startSolve(){
   if(solver){stopSolve('Check stopped.');return}
   stopPlayback();reset();
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
   if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
   const k0=encState(S);solution=null;solutionCost=0;$('playSol').hidden=true;
-  // 0-1 breadth-first search: driving or turning empty-handed is free, everything else costs one move
-  solver={nodes:[k0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),q:[0],qh:0,front:[],
+  // shortest-path search: counted moves first (empty-handed driving is free), then fewest actions overall as a tie-break
+  solver={nodes:[k0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),heap:new Heap(),
     acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift']};
   $('checkBtn').textContent='Stop checking';say('Checking…');setTimeout(solveStep,0);
 }
 function solveStep(){
   const s=solver;if(!s)return;const keep=S,end=performance.now()+25;
-  while((s.front.length||s.qh<s.q.length)&&performance.now()<end){
-    const u=s.front.length?s.front.pop():s.q[s.qh++];
+  if(!s.started){s.started=true;s.heap.push(0,0)}
+  while(s.heap.size&&performance.now()<end){
+    const u=s.heap.pop();
     if(s.fin[u])continue;s.fin[u]=true;
     const k=s.nodes[u],base=decState(k);S=base;
     if(!S.held&&allPadsOK()){S=keep;const path=[];for(let j=u;j>0;j=s.par[j])path.push(s.acts[s.act[j]]);
-      solution=path.reverse();solutionCost=s.cost[u];
+      solution=path.reverse();solutionCost=Math.floor(s.cost[u]/MOVEW);
       stopSolve('Solvable in '+solutionCost+' moves (checked '+s.idx.size.toLocaleString()+' positions).');$('playSol').hidden=false;hud();return}
     for(let a=0;a<s.acts.length;a++){
-      S=decState(k);const w=countsAsMove(s.acts[a],S.held)?1:0;if(act(s.acts[a]))continue;
+      S=decState(k);const w=countsAsMove(s.acts[a],S.held)?MOVEW+1:1;if(act(s.acts[a]))continue;
       const nk=encState(S),nc=s.cost[u]+w;let v=s.idx.get(nk);
       if(v===undefined){v=s.nodes.length;s.idx.set(nk,v);s.nodes.push(nk);s.par.push(u);s.act.push(a);s.cost.push(nc);s.fin.push(false)}
       else if(s.fin[v]||s.cost[v]<=nc)continue;
       else{s.par[v]=u;s.act[v]=a;s.cost[v]=nc}
-      (w?s.q:s.front).push(v);
+      s.heap.push(nc,v);
     }
     if(s.idx.size>SOLVE_LIMIT){S=keep;stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
   }
   S=keep;
-  if(!s.front.length&&s.qh>=s.q.length){stopSolve('No solution. All '+s.idx.size.toLocaleString()+' reachable positions were tried.',true);return}
+  if(!s.heap.size){stopSolve('No solution. All '+s.idx.size.toLocaleString()+' reachable positions were tried.',true);return}
   say('Checking… '+s.idx.size.toLocaleString()+' positions so far');setTimeout(solveStep,0);
 }
 function stopPlayback(){if(playT){clearInterval(playT);playT=null}}
