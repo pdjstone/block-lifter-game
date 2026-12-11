@@ -43,6 +43,7 @@ body.editing .play-only,body:not(.editing) .edit-only{display:none}
 textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f4f3ef,#15181d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 8px;resize:vertical}
 body:not(.editing) .fig{cursor:grab}
 body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
+[hidden]{display:none!important}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
@@ -66,6 +67,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
       <p class="note">Click a cell to place on top of it. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face.</p>
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
+      <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
       <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
     </div>
     <div class="card edit-only">
@@ -420,7 +422,7 @@ $('tools').innerHTML=TOOLS.map(([id,n])=>`<button data-tool="${id}">${n}</button
 function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t))}
 function setDir(d){edDir=(d+4)%4;$('dirBtn').firstChild.textContent='Facing '+'NESW'[edDir]}
 function saveLevel(){try{localStorage.setItem(LSKEY,JSON.stringify(level))}catch(e){}$('lvlText').value=JSON.stringify(level)}
-function commit(){saveLevel();reset()}
+function commit(){saveLevel();reset();clearSolve()}
 function rampIndexAt(x,y){return level.ramps.findIndex(([rx,ry,r])=>(rx===x&&ry===y)||(rx+DX[r]===x&&ry+DY[r]===y))}
 function applyTool(x,y,erase){
   const t=erase?'erase':tool,k=x+','+y,cells=level.cells,st=cells[k]||[],before=JSON.stringify(level);
@@ -489,6 +491,7 @@ function pick(e){
   return best;
 }
 function setMode(ed){
+  stopPlayback();if(solver)stopSolve('');
   editing=ed;document.body.classList.toggle('editing',ed);hover=null;anim=null;pending=null;
   $('modeBtn').textContent=ed?'Play this level':'Edit level';
   $('sub').textContent=ed?'Build a level. Each change is checked against the same rules the game uses.':'Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.';
@@ -533,6 +536,54 @@ $('edUndo').addEventListener('click',()=>{if(edHist.length){level=JSON.parse(edH
 $('modeBtn').addEventListener('click',()=>setMode(!editing));
 $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if(e.target.checked)delete level.noLift;else level.noLift=true;commit();
   say(e.target.checked?'Raise/Lower is available in this level.':'Raise/Lower is turned off in this level.')});
+// ---- solver: breadth-first search over every reachable position, using the real move rules ----
+// finds the fewest actions (moves, turns, pick-ups, put-downs, lifts) that fill every pad
+const SOLVE_LIMIT=600000;
+let solver=null,solution=null,playT=null;
+const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c';
+function encState(T){const gs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)gs.push(T.g[y][x].map(enc).join(''));
+  return[T.x,T.y,T.z,T.d,T.fork,T.held?enc(T.held):'-',gs.join('|')].join(',')}
+function decState(k){const p=k.split(','),gs=p[6].split('|'),g=[];
+  for(let y=0;y<GH;y++){const row=[];for(let x=0;x<GW;x++)row.push((gs[y*GW+x].match(/w|c|[abhl]\d/g)||[]).map(decode));g.push(row)}
+  return{x:+p[0],y:+p[1],z:+p[2],d:+p[3],ang:0,fork:+p[4],held:p[5]==='-'?false:decode(p[5]),g,moves:0}}
+const allPadsOK=()=>[...padSet].every(k=>padOK(...k.split(',').map(Number)));
+function clearSolve(){if(solver)stopSolve('');solution=null;$('playSol').hidden=true}
+function stopSolve(m,bad){solver=null;$('checkBtn').textContent='Check level';if(m)say(m,bad)}
+function startSolve(){
+  if(solver){stopSolve('Check stopped.');return}
+  stopPlayback();reset();
+  if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
+  if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
+  const k0=encState(S);solution=null;$('playSol').hidden=true;
+  solver={nodes:[k0],par:[-1],act:[-1],seen:new Set([k0]),i:0,acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift']};
+  $('checkBtn').textContent='Stop checking';say('Checking…');setTimeout(solveStep,0);
+}
+function solveStep(){
+  const s=solver;if(!s)return;const keep=S,end=performance.now()+25;
+  while(s.i<s.nodes.length&&performance.now()<end){
+    const k=s.nodes[s.i];
+    for(let a=0;a<s.acts.length;a++){
+      S=decState(k);if(act(s.acts[a]))continue;
+      const nk=encState(S);if(s.seen.has(nk))continue;
+      s.seen.add(nk);s.nodes.push(nk);s.par.push(s.i);s.act.push(a);
+      if(!S.held&&allPadsOK()){S=keep;const path=[];for(let j=s.nodes.length-1;j>0;j=s.par[j])path.push(s.acts[s.act[j]]);
+        solution=path.reverse();stopSolve('Solvable in '+solution.length+' moves (checked '+s.seen.size.toLocaleString()+' positions).');$('playSol').hidden=false;return}
+    }
+    s.i++;
+    if(s.seen.size>SOLVE_LIMIT){S=keep;stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
+  }
+  S=keep;
+  if(s.i>=s.nodes.length){stopSolve('No solution. All '+s.seen.size.toLocaleString()+' reachable positions were tried.',true);return}
+  say('Checking… '+s.seen.size.toLocaleString()+' positions so far');setTimeout(solveStep,0);
+}
+function stopPlayback(){if(playT){clearInterval(playT);playT=null}}
+function playSolution(){
+  if(!solution)return;const sol=solution;setMode(false);let i=0;say('Playing the solution. Press any key to stop.');
+  playT=setInterval(()=>{if(i>=sol.length){stopPlayback();say('Solved in '+sol.length+' moves.');return}if(!anim&&!pending)run(sol[i++])},120);
+}
+$('checkBtn').addEventListener('click',startSolve);
+$('playSol').addEventListener('click',playSolution);
+addEventListener('keydown',()=>{if(playT){stopPlayback();say('Playback stopped.')}},true);
 $('testBtn').addEventListener('click',()=>setMode(false));
 let clearArm=0;
 $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');

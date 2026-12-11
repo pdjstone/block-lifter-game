@@ -22,6 +22,8 @@ Open `index.html` in a browser. It is a single self-contained file.
 
 Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
 
+**Check level** runs a solver that tries every reachable position with the real rules and reports the fewest moves (each move, turn, pick-up, put-down and lift counts as one), or that there's no solution. It gives up after 600,000 positions. **Play solution** then plays it back.
+
 Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
 
 Level text format (JSON):
@@ -33,6 +35,14 @@ Level text format (JSON):
 `w`/`h` give the board size (default 10, up to 20). `floor` has one row per y, with `#` for a floor tile and `.` for a hole, and is left out when every cell has a floor. Holes act like the edge of the board: the bot can't drive there and nothing can be put down there, but a carried crate can hang over them. The Floor tile tool paints tiles: press and drag from an empty cell to add tiles, or from a tile to remove them (cells with something on them are kept). The board crops itself to fit.
 
 Directions are 0 N, 1 E, 2 S, 3 W. Cell codes: `w` wall, `c` crate, `aN` arrow crate, `bN` double-arrow crate, `lN` lower ramp piece, `hN` upper ramp piece (N = direction). A fixed ramp `[x,y,dir]` names its lower cell, and the upper cell is next to it in `dir`. Pad symbols are `arrow` or `bar`. `"noLift": true` turns off Raise/Lower for that level (set with the checkbox in the designer).
+
+## Levels
+
+Saved levels live in [levels/](levels/). To try one, paste its JSON into the designer's level text box and press **Load pasted level**.
+
+| File | Size | Notes | Shortest solution |
+| --- | --- | --- | --- |
+| `level-01.json` | 6×6 | Four crates, four pads, no Raise/Lower | 51 moves |
 
 ## Design notes
 
