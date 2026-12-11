@@ -111,21 +111,6 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="stat"><span>Moves</span><b id="moves">0</b></div>
       <div class="stat"><span>Crates on pads</span><b id="pads">0 / 4</b></div>
     </div>
-    <div class="card play-only">
-      <h2>Rules being tested</h2>
-      <ul>
-        <li><b>Turning with a load</b> pivots on the bot. The destination cell and the diagonal corner it sweeps through must be lower than the fork.</li>
-        <li><b>Forks</b> have two levels, 0 and 1, measured from the bot. A raised load passes over anything one block higher than the bot.</li>
-        <li><b>Pick up</b> the top crate of the stack in front when the fork is level with its base.</li>
-        <li><b>Raise/Lower</b> is one toggle. <b>Put down</b> lowers a raised load first if that lets it land. Loads never drop from above, and you can't lower into a stack.</li>
-        <li><b>Symbols:</b> a crate keeps its rotation, and turning while carrying rotates it. A symbol pad needs the matching crate. An arrow must face the pad's way exactly, and a double arrow can face either way along it. Plain pads take any crate.</li>
-        <li><b>Ramp crates</b> have sloped tops, as a lower piece and an upper piece. Line them up facing the same way to make a drivable ramp, with flat ground or another ramp at the top. You can't stack on a sloped top.</li>
-        <li>A carried load can hang over the edge of the floor, but can't be put down there.</li>
-        <li><b>Ramps</b> climb one level over two cells. One move takes the bot from bottom to top, straight on only. A carried load follows the slope with no fork change.</li>
-        <li>The bot drives on any flat top at its own level, crates included, so a crate can bridge a gap. Ledges and walls block it. Grey walls and ramps can't be lifted.</li>
-        <li>Try it first: drive forward, pick up, then turn right. It's blocked until you raise.</li>
-      </ul>
-    </div>
   </aside>
 </main>
 <script src="levels/levels.js"></script>
