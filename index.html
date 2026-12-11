@@ -51,7 +51,7 @@ textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-
 body:not(.editing) .fig{cursor:grab}
 body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 [hidden]{display:none!important}
-.lvls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.lvls button{min-height:40px;font-size:13px}
+.lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}.lvls button{min-height:40px;font-size:15px}.lvls [data-lvl=mine]{grid-column:1/-1;font-size:13px}
 .lvls button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
@@ -627,7 +627,7 @@ let src='mine',mine=level; // src: 'mine' (the editor's level) or a repo level i
 function bestKnown(){return typeof solution!=='undefined'&&solution?solutionCost:level.best||0}
 function lvlName(id){const i=REPO.findIndex(L=>L.id===id);return i<0?'My level':'Level '+(i+1)}
 function lvlButtons(){
-  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,'Level '+(i+1)]),['mine','My level']].map(([id,n])=>`<button data-lvl="${id}" class="${id===src?'on':''}">${n}</button>`).join('');
+  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,String(i+1)]),['mine','My level']].map(([id,n])=>`<button data-lvl="${id}" class="${id===src?'on':''}">${n}</button>`).join('');
   document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>playLevel(b.dataset.lvl)));
   const i=REPO.findIndex(L=>L.id===src);$('nextLvl').hidden=i<0||i>=REPO.length-1;
 }
