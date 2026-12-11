@@ -665,9 +665,13 @@ if(REPO.length)playLevel(REPO[0].id);
 // Edit a copy is hidden for players (copying a set level into the editor would let them run the solver on it): hold the title for 2 seconds to show or hide it (remembered in this browser)
 const EDKEY='lifterbot.editor';let edOn=false;try{edOn=localStorage.getItem(EDKEY)==='1'}catch(e){}
 const showEd=()=>{$('copyLvl').hidden=!edOn||REPO.findIndex(L=>L.id===src)<0};showEd();
-{let t=null;const tt=$('ttl');tt.style.userSelect='none';tt.style.webkitUserSelect='none';
-  tt.addEventListener('pointerdown',()=>{clearTimeout(t);t=setTimeout(()=>{edOn=!edOn;try{localStorage.setItem(EDKEY,edOn?'1':'0')}catch(e){}showEd();say(edOn?'Edit a copy unlocked in this browser.':'Edit a copy hidden.')},2000)});
-  for(const ev of['pointerup','pointerleave','pointercancel'])tt.addEventListener(ev,()=>clearTimeout(t));
+{let t=null;const tt=$('ttl');Object.assign(tt.style,{userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none',touchAction:'none',transition:'opacity .3s'});
+  const down=e=>{if(e.cancelable)e.preventDefault();clearTimeout(t);tt.style.opacity=.5;t=setTimeout(()=>{t=null;tt.style.opacity='';edOn=!edOn;try{localStorage.setItem(EDKEY,edOn?'1':'0')}catch(e){}showEd();
+    say(edOn?(REPO.findIndex(L=>L.id===src)<0?'Edit a copy unlocked. Pick a numbered level to see it.':'Edit a copy unlocked in this browser.'):'Edit a copy hidden.')},2000)};
+  const up=()=>{clearTimeout(t);t=null;tt.style.opacity=''};
+  // touch events on phones (a long press there otherwise turns into text selection or a menu and cancels the hold), mouse elsewhere
+  tt.addEventListener('touchstart',down,{passive:false});tt.addEventListener('touchend',up);tt.addEventListener('touchcancel',up);
+  tt.addEventListener('mousedown',down);tt.addEventListener('mouseup',up);tt.addEventListener('mouseleave',up);
   tt.addEventListener('contextmenu',e=>e.preventDefault());} // open on Level 1; the editor's own level stays under My level
 }
 </script>
