@@ -53,6 +53,7 @@ body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-us
 button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
+button.arw{font:600 30px/1 Inter,sans-serif}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .pips{display:flex;gap:5px}.pips i{width:22px;height:10px;border-radius:3px;background:var(--line)}.pips i.on{background:var(--cy)}
 label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
@@ -86,9 +87,9 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     <div class="card play-only">
       <h2>Drive</h2>
       <div class="pad">
-        <button data-a="lift" id="liftBtn">Raise<kbd>R / F</kbd></button><button data-a="fwd">Forward<kbd>W / ↑</kbd></button><button id="resetBtn" class="hold">Reset<kbd>hold 2s · X</kbd></button>
-        <button data-a="left">Turn left<kbd>A / ←</kbd></button><button data-a="grab" class="hot" id="grabBtn">Pick up<kbd>Space</kbd></button><button data-a="right">Turn right<kbd>D / →</kbd></button>
-        <span></span><button data-a="back">Back<kbd>S / ↓</kbd></button><span></span>
+        <button data-a="lift" id="liftBtn">Raise<kbd>R / F</kbd></button><button data-a="fwd" class="arw" aria-label="Forward" title="Forward (W / ↑)">↑</button><button id="resetBtn" class="hold">Reset<kbd>hold 2s · X</kbd></button>
+        <button data-a="left" class="arw" aria-label="Turn left" title="Turn left (A / ←)">↺</button><button data-a="grab" class="hot" id="grabBtn">Pick up<kbd>Space</kbd></button><button data-a="right" class="arw" aria-label="Turn right" title="Turn right (D / →)">↻</button>
+        <span></span><button data-a="back" class="arw" aria-label="Back" title="Back (S / ↓)">↓</button><span></span>
       </div>
     </div>
     <div class="card play-only" id="levelsCard">
