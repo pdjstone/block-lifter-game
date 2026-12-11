@@ -92,7 +92,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <h2>Camera</h2>
       <div class="seg"><button data-a="camL">⟲ Rotate<kbd>Q</kbd></button><button data-a="camR">Rotate ⟳<kbd>E</kbd></button></div>
       <p class="note play-only">Or drag the board sideways to turn it freely.</p>
-      <label><input type="checkbox" id="fade" checked> Fade blocks hiding the bot</label>
+      <label><input type="checkbox" id="fade"> Fade blocks hiding the bot</label>
     </div>
     <div class="card play-only">
       <div class="stat"><span>Fork level</span><span class="pips" id="pips"><i></i><i></i></span></div>
@@ -390,7 +390,7 @@ function draw(now){
   requestAnimationFrame(draw);
 }
 function drawBot(cx,cy,z,ux,uy){
-  const r=.36,h=.62,b=P(cx,cy,z),t=P(cx,cy,z+h),rx=r*SC,ry=r*SC*sp;
+  const r=.36,h=1.15,b=P(cx,cy,z),t=P(cx,cy,z+h),rx=r*SC,ry=r*SC*sp;
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(b[0],b[1]+2,rx*1.08,ry*1.08,0,0,7);ctx.fill();
   const g=ctx.createLinearGradient(b[0]-rx,0,b[0]+rx,0);g.addColorStop(0,'#f4f6f8');g.addColorStop(1,'#a9b2bc');
   ctx.fillStyle=g;ctx.fillRect(b[0]-rx,t[1],rx*2,b[1]-t[1]);ctx.beginPath();ctx.ellipse(b[0],b[1],rx,ry,0,0,Math.PI);ctx.fill();
@@ -400,7 +400,7 @@ function drawBot(cx,cy,z,ux,uy){
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
 }
 function drawForks(cx,cy,z,ux,uy,fz){
-  const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(.95,fz+.75);
+  const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(1.2,fz+.75);
   ctx.lineCap='round';ctx.strokeStyle='#2b3038';ctx.lineWidth=Math.max(2,TW*.05);
   for(const s of[-.24,.24]){ctx.beginPath();ctx.moveTo(...P(mx+px*s,my+py*s,z));ctx.lineTo(...P(mx+px*s,my+py*s,z+top));ctx.stroke()}
   ctx.strokeStyle='#16c9bd';ctx.beginPath();ctx.moveTo(...P(mx-px*.27,my-py*.27,z+fz+.08));ctx.lineTo(...P(mx+px*.27,my+py*.27,z+fz+.08));ctx.stroke();
