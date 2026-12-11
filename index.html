@@ -407,7 +407,6 @@ function drawBot(cx,cy,z,ux,uy){
   const g=ctx.createLinearGradient(b[0]-rx,0,b[0]+rx,0);g.addColorStop(0,'#f4f6f8');g.addColorStop(1,'#a9b2bc');
   ctx.fillStyle=g;ctx.fillRect(b[0]-rx,t[1],rx*2,b[1]-t[1]);ctx.beginPath();ctx.ellipse(b[0],b[1],rx,ry,0,0,Math.PI);ctx.fill();
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
-  ctx.fillStyle='#16c9bd';ctx.fillRect(b[0]-rx,b[1]-(b[1]-t[1])*.45,rx*2,3);
   const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
 }
