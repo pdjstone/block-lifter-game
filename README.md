@@ -47,6 +47,7 @@ Saved levels live in [levels/](levels/). To try one, paste its JSON into the des
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
 | `level-01.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
+| `level-02.json` | 6×6 | Level 01's layout with arrow and double-arrow crates and pads | 38 moves |
 
 ## Design notes
 
