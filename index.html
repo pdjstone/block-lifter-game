@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Forklift bot prototype</title>
+<title>Lifter Bot</title>
 <meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Includes a built-in level designer for laying floor tiles in any shape and placing walls, crates, ramps, pads and the start point, with copyable level text. Similar to sokoban-style block puzzles.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -67,7 +67,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1>Lifter bot test floor</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p><button id="modeBtn" class="hot">Edit level</button></header>
+<header><h1>Lifter Bot</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p><button id="modeBtn" class="hot">Edit level</button></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span class="hm"><i id="mv">0</i> <span id="mvl">moves</span></span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
