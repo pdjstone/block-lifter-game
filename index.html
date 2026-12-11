@@ -68,7 +68,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1>Lifter Bot</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
+<header><h1 id="ttl">Lifter Bot</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span class="hm"><i id="mv">0</i> <span id="mvl">moves</span></span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
@@ -99,7 +99,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <h2>Levels</h2>
       <div class="lvls" id="lvls"></div>
     </div>
-    <button id="modeBtn">Edit level</button>
+    <button id="modeBtn" hidden>Edit level</button>
   </aside>
 </main>
 <script src="levels/levels.js"></script>
@@ -657,7 +657,14 @@ $('loadBtn').addEventListener('click',()=>{
 setTool('wall');setDir(0);
 const ro=new ResizeObserver(size);ro.observe(fig);
 reset();saveLevel();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
-if(REPO.length)playLevel(REPO[0].id); // open on Level 1; the editor's own level stays under My level
+if(REPO.length)playLevel(REPO[0].id);
+// the editor is hidden for players: hold the title for 2 seconds to show or hide Edit level (remembered in this browser)
+const EDKEY='lifterbot.editor';let edOn=false;try{edOn=localStorage.getItem(EDKEY)==='1'}catch(e){}
+const showEd=()=>{$('modeBtn').hidden=!edOn&&!editing};showEd();
+{let t=null;const tt=$('ttl');tt.style.userSelect='none';tt.style.webkitUserSelect='none';
+  tt.addEventListener('pointerdown',()=>{clearTimeout(t);t=setTimeout(()=>{edOn=!edOn;try{localStorage.setItem(EDKEY,edOn?'1':'0')}catch(e){}showEd();say(edOn?'Level editor unlocked in this browser.':'Level editor hidden.')},2000)});
+  for(const ev of['pointerup','pointerleave','pointercancel'])tt.addEventListener(ev,()=>clearTimeout(t));
+  tt.addEventListener('contextmenu',e=>e.preventDefault());} // open on Level 1; the editor's own level stays under My level
 }
 </script>
 </body>
