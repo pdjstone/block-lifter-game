@@ -68,7 +68,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <h2>Level designer</h2>
       <div class="tools" id="tools"></div>
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
-      <p class="note">Click a cell to place on top of it. Pad / arrow cycles a crate between plain, arrow and double arrow, and an empty tile between no pad, pad, arrow pad and double-arrow pad. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face. Drag the board to turn the view (with Floor tile, right-drag or Shift+drag).</p>
+      <p class="note">Click a cell to place on top of it. Pad / arrow cycles a crate between plain, arrow and double arrow, and an empty tile or wall top between no pad, pad, arrow pad and double-arrow pad. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face. Drag the board to turn the view (with Floor tile, right-drag or Shift+drag).</p>
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
       <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
       <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
@@ -450,7 +450,7 @@ function applyTool(x,y,erase){
   }else if(t==='mark'){
     // one tool cycles symbols: a crate on top goes plain → arrow → double arrow; an empty tile goes no pad → pad → arrow pad → double-arrow pad
     if(tc&&tc!=='w'&&!sloped){st[st.length-1]=tc==='c'?'a'+edDir:tc[0]==='a'?'b'+tc[1]:'c'}
-    else if(tc)err=tc==='w'?"Walls can't carry a symbol":"Ramp crates can't carry a symbol";
+    else if(tc&&tc!=='w')err="Ramp crates can't carry a symbol"; // a wall top takes a pad, which sits on the wall
     else if(ri>=0)err="Ramps can't have pads";
     else{const old=level.pads.find(p=>p[0]===x&&p[1]===y);level.pads=level.pads.filter(p=>p!==old);
       if(!old)level.pads.push([x,y]);else if(!old[2])level.pads.push([x,y,'arrow',edDir]);else if(old[2]==='arrow')level.pads.push([x,y,'bar',old[3]||0]);}
