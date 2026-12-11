@@ -68,7 +68,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <h2>Level designer</h2>
       <div class="tools" id="tools"></div>
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
-      <p class="note">Click a cell to place on top of it. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face.</p>
+      <p class="note">Click a cell to place on top of it. Pad / arrow cycles a crate between plain, arrow and double arrow, and an empty tile between no pad, pad, arrow pad and double-arrow pad. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face.</p>
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
       <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
       <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
@@ -422,9 +422,9 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='x'&&!e.metaKey&&!e.ctrl
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='x')holdStop()});
 addEventListener('blur',holdStop);
 // ---- level designer ----
-const TOOLS=[['floor','Floor tile'],['wall','Wall'],['crate','Crate'],['arrow','Arrow crate'],['bar','Double-arrow crate'],['lo','Ramp crate, lower'],['hi','Ramp crate, upper'],
-  ['ramp','Fixed ramp'],['bot','Bot start'],['pad','Pad'],['padA','Arrow pad'],['padB','Double-arrow pad'],['spin','Rotate item'],['erase','Erase']];
-const DIRTOOLS=['arrow','bar','lo','hi','ramp','bot','padA','padB'];
+const TOOLS=[['floor','Floor tile'],['wall','Wall'],['crate','Crate'],['mark','Pad / arrow'],['lo','Ramp crate, lower'],['hi','Ramp crate, upper'],
+  ['ramp','Fixed ramp'],['bot','Bot start'],['spin','Rotate item'],['erase','Erase']];
+const DIRTOOLS=['mark','lo','hi','ramp','bot'];
 let editing=false,tool='wall',edDir=0,hover=null,edHist=[];
 $('tools').innerHTML=TOOLS.map(([id,n])=>`<button data-tool="${id}">${n}</button>`).join('');
 function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t))}
@@ -447,8 +447,13 @@ function applyTool(x,y,erase){
     else if(sloped||(t2&&/^[lh]/.test(t2)))err="Can't put a ramp on a sloped top";
     else if(botHere||(level.bot[0]===ux&&level.bot[1]===uy))err='The bot starts there. Move it first';
     else level.ramps.push([x,y,edDir]);
-  }else if(t.startsWith('pad')){
-    level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);level.pads.push(t==='pad'?[x,y]:[x,y,t==='padA'?'arrow':'bar',edDir]);
+  }else if(t==='mark'){
+    // one tool cycles symbols: a crate on top goes plain → arrow → double arrow; an empty tile goes no pad → pad → arrow pad → double-arrow pad
+    if(tc&&tc!=='w'&&!sloped){st[st.length-1]=tc==='c'?'a'+edDir:tc[0]==='a'?'b'+tc[1]:'c'}
+    else if(tc)err=tc==='w'?"Walls can't carry a symbol":"Ramp crates can't carry a symbol";
+    else if(ri>=0)err="Ramps can't have pads";
+    else{const old=level.pads.find(p=>p[0]===x&&p[1]===y);level.pads=level.pads.filter(p=>p!==old);
+      if(!old)level.pads.push([x,y]);else if(!old[2])level.pads.push([x,y,'arrow',edDir]);else if(old[2]==='arrow')level.pads.push([x,y,'bar',old[3]||0]);}
   }else if(t==='bot'){
     if(ri>=0||sloped)err='The bot has to start on flat ground';else level.bot=[x,y,edDir];
   }else if(t==='spin'){
