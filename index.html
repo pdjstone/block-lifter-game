@@ -10,7 +10,7 @@
 <style>
 /* VOICE: a playtest bench, crisp and toy-like, rules readable at a glance
    IDEA: a warehouse test floor seen from a gantry camera
-   PICTURE: the isometric field itself, large, with the bot, crates and swept-cell previews
+   PICTURE: the isometric field itself, large, with the bot, crates
    COLOUR and TYPE: slate floor, safety-orange crates, white bot with cyan visor; Chakra Petch + Inter
    LAYOUT: field left, control console right; stacks to field then console below 820px */
 :root{color-scheme:light dark;--bg:light-dark(#eceae4,#14161b);--ink:light-dark(#1b1d22,#e9eaee);--mut:light-dark(#5d626c,#9aa0ab);--panel:light-dark(#ffffff,#1e2128);--line:light-dark(#d6d3cb,#2d313a);--acc:#ff7a1a;--cy:#16c9bd}
@@ -109,7 +109,6 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="stat"><span>Carrying</span><b id="carry">Nothing</b></div>
       <div class="stat"><span>Moves</span><b id="moves">0</b></div>
       <div class="stat"><span>Crates on pads</span><b id="pads">0 / 4</b></div>
-      <label><input type="checkbox" id="preview" checked> Show turn sweep</label>
     </div>
     <div class="card play-only">
       <h2>Rules being tested</h2>
@@ -393,8 +392,6 @@ function draw(now){
   for(const sgn of[-1,1]){const pg=prongGeom(bx,by,ux,uy,sgn,stowV);L.push({k:D((pg[0]+pg[2])/2,(pg[1]+pg[3])/2),z:bz+.51,f:()=>drawProng(pg,pz)})}
   if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.45,by+uy-.45,lz+.04,.9,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
   const ov=[];
-  if(!editing&&$('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
-    for(const cell of[c.dest,c.corner])if(inb(...cell)){ov.push({cell,col:bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
   if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
   if(editing&&hover&&!paint){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
