@@ -100,17 +100,6 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="lvls" id="lvls"></div>
       <div class="seg"><button id="nextLvl">Next level</button><button id="copyLvl">Edit a copy</button></div>
     </div>
-    <div class="card">
-      <h2>Camera</h2>
-      <p class="note">Drag the board sideways to turn it. Q and E snap to the next view.</p>
-      <label><input type="checkbox" id="fade"> Fade blocks hiding the bot</label>
-    </div>
-    <div class="card play-only">
-      <div class="stat"><span>Fork level</span><span class="pips" id="pips"><i></i><i></i></span></div>
-      <div class="stat"><span>Carrying</span><b id="carry">Nothing</b></div>
-      <div class="stat"><span>Moves</span><b id="moves">0</b></div>
-      <div class="stat"><span>Crates on pads</span><b id="pads">0 / 4</b></div>
-    </div>
   </aside>
 </main>
 <script src="levels/levels.js"></script>
@@ -268,9 +257,7 @@ function run(a){
   anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
 }
 function hud(){
-  [...$('pips').children].forEach((p,i)=>p.classList.toggle('on',i<=S.fork));
-  $('carry').textContent=S.held?(S.held.ramp?(S.held.ramp==='lo'?'Lower':'Upper')+' ramp piece':S.held.s?S.held.s+' crate':'Crate')+' at fork level '+S.fork:'Nothing';
-  $('moves').textContent=S.moves;$('mv').textContent=S.moves;$('mvl').textContent=S.moves===1?'move':'moves';
+  $('mv').textContent=S.moves;$('mvl').textContent=S.moves===1?'move':'moves';
   const done=!!(padSet&&padSet.size&&!S.held&&allPadsOK());
   $('par').textContent=done&&bestKnown()?'· best '+bestKnown():''; // best is only revealed once the level is complete
   $('hud').classList.toggle('done',done);
@@ -278,7 +265,7 @@ function hud(){
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
   let n=0;for(const p of padSet){const[x,y]=p.split(',').map(Number);if(padOK(x,y))n++}
-  $('pads').textContent=n+' / '+padSet.size;$('hp').textContent=n+'/'+padSet.size;
+  $('hp').textContent=n+'/'+padSet.size;
 }
 
 // ---- rendering ----
@@ -360,7 +347,7 @@ function draw(now){
   const a=(vis.ang+(bump?bump.spin*Math.sin(sh*Math.PI)*8:0))*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a);
   const jig=bump?bump.dir*Math.sin(sh*Math.PI*2)*.06:0;
   const bx=vis.x+.5+ux*jig,by=vis.y+.5+uy*jig,bz=surfaceAt(bx,by),fz=vis.fork;
-  const lz=Math.max(bz+fz,surfaceAt(bx+ux,by+uy)),bd=D(bx,by),bs=P(bx,by,bz),fade=$('fade').checked;
+  const lz=Math.max(bz+fz,surfaceAt(bx+ux,by+uy)),bd=D(bx,by),bs=P(bx,by,bz),fade=false; // fading blocks in front of the bot is switched off
   // fade blocks that sit between the camera and the bot
   const hides=(x,y,ztop)=>fade&&ztop>bz+.05&&D(x+.5,y+.5)>bd+.3&&Math.abs(P(x+.5,y+.5,0)[0]-bs[0])<SC*1.15;
   const faded=(on,fn)=>on?()=>{ctx.globalAlpha=.28;fn();ctx.globalAlpha=1}:fn;
