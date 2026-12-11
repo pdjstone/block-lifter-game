@@ -87,7 +87,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="pad">
         <button data-a="lift" id="liftBtn">Raise<kbd>R / F</kbd></button><button data-a="fwd">Forward<kbd>W / ↑</kbd></button><button id="resetBtn" class="hold">Reset<kbd>hold 2s · X</kbd></button>
         <button data-a="left">Turn left<kbd>A / ←</kbd></button><button data-a="grab" class="hot" id="grabBtn">Pick up<kbd>Space</kbd></button><button data-a="right">Turn right<kbd>D / →</kbd></button>
-        <button data-a="undo">Undo<kbd>Z</kbd></button><button data-a="back">Back<kbd>S / ↓</kbd></button><span></span>
+        <span></span><button data-a="back">Back<kbd>S / ↓</kbd></button><span></span>
       </div>
     </div>
     <div class="card play-only" id="levelsCard">
@@ -426,7 +426,7 @@ function prongGeom(cx,cy,ux,uy,sgn,st){
 }
 function drawProng(g,z){ctx.lineCap='round';ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
   ctx.beginPath();ctx.moveTo(...P(g[0],g[1],z));ctx.lineTo(...P(g[2],g[3],z));ctx.stroke();ctx.lineWidth=1}
-const KEYS={ArrowUp:'fwd',w:'fwd',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',r:'lift',f:'lift',' ':'grab',z:'undo',q:'camL',e:'camR'};
+const KEYS={ArrowUp:'fwd',w:'fwd',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',r:'lift',f:'lift',' ':'grab',q:'camL',e:'camR'};
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(editing){edKey(e);return}const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();run(a)}});
 document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.a)));
 // reset needs a 2 second hold (button or X key)

@@ -15,7 +15,6 @@ Open `index.html` in a browser. It is a single self-contained file.
 | R or F | Raise / lower forks (toggle) |
 | Q / E | Rotate camera to the next 90° view |
 | Drag the board | Turn the camera freely (in the editor: a plain click places; with Floor tile use right-drag or Shift+drag) |
-| Z | Undo |
 | Hold X (2 s) | Reset level |
 
 ## Move counting
