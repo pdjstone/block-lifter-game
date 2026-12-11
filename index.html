@@ -256,8 +256,8 @@ function act(a){
     S.held=st.pop();return null;
   }
 }
-// driving and turning only count as moves while carrying a crate
-const countsAsMove=(a,held)=>!!held||a==='grab'||a==='lift';
+// only pick-ups and put-downs, plus anything done while carrying a crate, count as moves
+const countsAsMove=(a,held)=>!!held||a==='grab';
 function run(a){
   if(a==='camL'||a==='camR'){ // step to the next 45+90k view in that direction, even after free rotation
     const f=(cam.yaw-45)/90,k=a==='camR'?Math.floor(f+1e-3)+1:Math.ceil(f-1e-3)-1;

@@ -20,7 +20,7 @@ Open `index.html` in a browser. It is a single self-contained file.
 
 ## Move counting
 
-Pick-ups, put-downs and Raise/Lower each count as one move. Driving and turning count only while carrying a crate, so moving the bot around empty-handed is free. The solver uses the same rule.
+Pick-ups and put-downs each count as one move. Driving, turning and Raise/Lower count only while carrying a crate, so anything the bot does empty-handed is free. The solver uses the same rule.
 
 ## Level designer
 
