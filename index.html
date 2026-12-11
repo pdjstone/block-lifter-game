@@ -565,7 +565,7 @@ fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig
   if(!sp.moved&&editing&&!sp.shift){const c=pick(e);if(c)applyTool(...c,sp.btn===2)}});
 fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
-for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(!editing||tool==='floor')e.preventDefault()},{passive:false});
+for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(e.target.closest('button'))return;if(!editing||tool==='floor')e.preventDefault()},{passive:false});
 fig.addEventListener('selectstart',e=>{if(editing)e.preventDefault()});
 fig.addEventListener('pointermove',e=>{if(!editing)return;hover=pick(e);
   if(paint&&hover&&(paint.mode==='add')!==inb(...hover))paint.cells.add(hover.join())});
