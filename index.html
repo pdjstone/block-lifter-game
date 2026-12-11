@@ -140,7 +140,7 @@ const LEVEL={bot:[1,8,0],
   // symbol 'lo'/'hi' = movable ramp piece, rot = uphill direction
   crates:[[1,6,'arrow',0],[4,7,'bar',1],[5,8,'arrow',2],[8,2],[1,3],[1,3],[2,9,'lo',0],[4,9,'hi',2]],
   pads:[[0,0],[9,9,'bar',0],[8,6,'arrow',1],[6,8,'arrow',0]]};
-let S,hist,vis,anim=null,pending=null,flash=null,bump=null;
+let stowV=1,S,hist,vis,anim=null,pending=null,flash=null,bump=null;
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),fig=document.getElementById('fig'),msgEl=document.getElementById('msg');
 const $=id=>document.getElementById(id);
 // Level format: {v:1, bot:[x,y,dir], cells:{"x,y":[codes bottom→top]}, ramps:[[x,y,dir]], pads:[[x,y,symbol?,dir?]]}
@@ -383,7 +383,11 @@ function draw(now){
       ctx.lineWidth=2.5;poly(ring,null,'#ffd36b');ctx.lineWidth=1;const pd=PADS.get(x+','+y);if(pd.s)sym(x+.5,y+.5,base+.005,pd.s,pd.r*90-90,.8,'rgba(255,211,107,.85)')}});
   }
   L.push({k:bd,z:bz+.001,f:()=>drawBot(bx,by,bz,ux,uy)});
-  L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,lz-bz)});
+  // forks stow along the bot's sides when empty and swing out in front to carry
+  stowV+=((S.held?0:1)-stowV)*.25;if(Math.abs(stowV-(S.held?0:1))<.01)stowV=S.held?0:1;
+  const fh=S.held?lz-bz:fz,pz=bz+fh+stowV*.25;
+  L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,fh)});
+  for(const sgn of[-1,1]){const pg=prongGeom(bx,by,ux,uy,sgn,stowV);L.push({k:D((pg[0]+pg[2])/2,(pg[1]+pg[3])/2),z:bz+.51,f:()=>drawProng(pg,pz)})}
   if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.45,by+uy-.45,lz+.04,.9,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
   const ov=[];
   if(!editing&&$('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
@@ -413,9 +417,16 @@ function drawForks(cx,cy,z,ux,uy,fz){
   for(const s of[-.24,.24]){ctx.beginPath();ctx.moveTo(...P(mx+px*s,my+py*s,z));ctx.lineTo(...P(mx+px*s,my+py*s,z+top));ctx.stroke()}
   ctx.strokeStyle='#16c9bd';ctx.beginPath();ctx.moveTo(...P(mx-px*.27,my-py*.27,z+fz+.08));ctx.lineTo(...P(mx+px*.27,my+py*.27,z+fz+.08));ctx.stroke();
   ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
-  for(const s of[-.2,.2]){ctx.beginPath();ctx.moveTo(...P(mx+px*s,my+py*s,z+fz));ctx.lineTo(...P(mx+px*s+ux*.85,my+py*s+uy*.85,z+fz));ctx.stroke()}
   ctx.lineWidth=1;
 }
+// one fork prong; st 0 = out in front (carrying), 1 = swung back and stowed along the bot's side
+function prongGeom(cx,cy,ux,uy,sgn,st){
+  const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,off=.2+.24*st,th=st*Math.PI,L=.85-.2*st;
+  const bx=mx+px*sgn*off,by=my+py*sgn*off,dx=ux*Math.cos(th)+sgn*px*Math.sin(th),dy=uy*Math.cos(th)+sgn*py*Math.sin(th);
+  return[bx,by,bx+dx*L,by+dy*L];
+}
+function drawProng(g,z){ctx.lineCap='round';ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
+  ctx.beginPath();ctx.moveTo(...P(g[0],g[1],z));ctx.lineTo(...P(g[2],g[3],z));ctx.stroke();ctx.lineWidth=1}
 const KEYS={ArrowUp:'fwd',w:'fwd',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',r:'lift',f:'lift',' ':'grab',z:'undo',q:'camL',e:'camR'};
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(editing){edKey(e);return}const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();run(a)}});
 document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.a)));
