@@ -405,8 +405,11 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return
 document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.a)));
 // reset needs a 2 second hold (button or X key)
 const rb=$('resetBtn');let holdT=null;
-const holdStart=()=>{if(holdT||editing)return;rb.classList.add('on');say('Keep holding to reset…');holdT=setTimeout(()=>{holdT=null;rb.classList.remove('on');reset();say('Level reset.')},2000)};
-const holdStop=()=>{if(!holdT)return;clearTimeout(holdT);holdT=null;rb.classList.remove('on');say('')};
+let holdAt=0;const HOLDMSG='Keep holding to reset…';
+const holdStart=()=>{if(holdT||editing)return;rb.classList.add('on');say(HOLDMSG);holdAt=performance.now();holdT=setTimeout(()=>{holdT=null;rb.classList.remove('on');reset();say('Level reset.')},2000)};
+// let go early: the hint stays up for at least a second, unless something else has replaced it
+const holdStop=()=>{if(!holdT)return;clearTimeout(holdT);holdT=null;rb.classList.remove('on');
+  setTimeout(()=>{if(!holdT&&msgEl.textContent===HOLDMSG)say('')},Math.max(0,1000-(performance.now()-holdAt)))};
 rb.addEventListener('pointerdown',e=>{e.preventDefault();holdStart()});
 for(const ev of['pointerup','pointerleave','pointercancel'])rb.addEventListener(ev,holdStop);
 rb.addEventListener('contextmenu',e=>e.preventDefault());
