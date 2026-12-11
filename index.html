@@ -577,7 +577,7 @@ $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if
   say(e.target.checked?'Raise/Lower is available in this level.':'Raise/Lower is turned off in this level.')});
 // ---- solver: breadth-first search over every reachable position, using the real move rules ----
 // finds the fewest actions (moves, turns, pick-ups, put-downs, lifts) that fill every pad
-const SOLVE_LIMIT=600000;
+const SOLVE_LIMIT=2000000;
 let solver=null,solution=null,solutionCost=0,playT=null;
 const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c';
 function encState(T){const gs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)gs.push(T.g[y][x].map(enc).join(''));
