@@ -388,10 +388,11 @@ function draw(now){
   L.push({k:bd,z:bz+.001,f:()=>drawBot(bx,by,bz,ux,uy)});
   // forks stow along the bot's sides when empty and swing out in front to carry
   stowV+=((S.held?0:1)-stowV)*.25;if(Math.abs(stowV-(S.held?0:1))<.01)stowV=S.held?0:1;
-  const fh=S.held?lz-bz:fz,pz=bz+fh+stowV*.25;
+  const lift=(1-stowV)*.15; // a carried crate rides a little above its resting height, easing up as the forks slide out
+  const fh=S.held?lz-bz+lift:fz,pz=bz+fh+stowV*.25;
   L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,fh)});
   for(const sgn of[-1,1]){const pg=prongGeom(bx,by,ux,uy,sgn,stowV);L.push({k:D((pg[0]+pg[2])/2,(pg[1]+pg[3])/2),z:bz+.51,f:()=>drawProng(pg,pz)})}
-  if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.5,by+uy-.5,lz+.04,1,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
+  if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.5,by+uy-.5,lz+.04+lift,1,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
   const ov=[];
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
   if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
