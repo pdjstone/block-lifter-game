@@ -419,11 +419,10 @@ function drawForks(cx,cy,z,ux,uy,fz){
   ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
   ctx.lineWidth=1;
 }
-// one fork prong; st 0 = out in front (carrying), 1 = swung back and stowed along the bot's side
+// one fork prong; st 0 = slid out in front (carrying), 1 = slid back along the bot's side (stowed)
 function prongGeom(cx,cy,ux,uy,sgn,st){
-  const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,off=.2+.24*st,th=st*Math.PI,L=.85-.2*st;
-  const bx=mx+px*sgn*off,by=my+py*sgn*off,dx=ux*Math.cos(th)+sgn*px*Math.sin(th),dy=uy*Math.cos(th)+sgn*py*Math.sin(th);
-  return[bx,by,bx+dx*L,by+dy*L];
+  const px=-uy,py=ux,off=.42*sgn,a=.4-.85*st,b=a+.85; // prongs keep their sideways position and slide along the facing axis
+  return[cx+ux*a+px*off,cy+uy*a+py*off,cx+ux*b+px*off,cy+uy*b+py*off];
 }
 function drawProng(g,z){ctx.lineCap='round';ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
   ctx.beginPath();ctx.moveTo(...P(g[0],g[1],z));ctx.lineTo(...P(g[2],g[3],z));ctx.stroke();ctx.lineWidth=1}
