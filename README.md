@@ -18,11 +18,15 @@ Open `index.html` in a browser. It is a single self-contained file.
 | Z | Undo |
 | Hold X (2 s) | Reset level |
 
+## Move counting
+
+Pick-ups, put-downs and Raise/Lower each count as one move. Driving and turning count only while carrying a crate, so moving the bot around empty-handed is free. The solver uses the same rule.
+
 ## Level designer
 
 Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
 
-**Check level** runs a solver that tries every reachable position with the real rules and reports the fewest moves (each move, turn, pick-up, put-down and lift counts as one), or that there's no solution. It gives up after 600,000 positions. **Play solution** then plays it back.
+**Check level** runs a solver that tries every reachable position with the real rules and reports the fewest moves, or that there's no solution. It gives up after 600,000 positions. **Play solution** then plays it back.
 
 Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
 
@@ -42,7 +46,7 @@ Saved levels live in [levels/](levels/). To try one, paste its JSON into the des
 
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
-| `level-01.json` | 6×6 | Four crates, four pads, no Raise/Lower | 51 moves |
+| `level-01.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
 
 ## Design notes
 

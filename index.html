@@ -256,6 +256,8 @@ function act(a){
     S.held=st.pop();return null;
   }
 }
+// driving and turning only count as moves while carrying a crate
+const countsAsMove=(a,held)=>!!held||a==='grab'||a==='lift';
 function run(a){
   if(a==='camL'||a==='camR'){ // step to the next 45+90k view in that direction, even after free rotation
     const f=(cam.yaw-45)/90,k=a==='camR'?Math.floor(f+1e-3)+1:Math.ceil(f-1e-3)-1;
@@ -266,15 +268,15 @@ function run(a){
   const snap=JSON.stringify(S),r=act(a);
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
-  hist.push(old);S.moves++;say('');
-  if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(solution&&S.moves<=solution.length?' That matches the best possible.':''));
+  hist.push(old);if(countsAsMove(a,old.held))S.moves++;say('');
+  if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(solution&&S.moves<=solutionCost?' That matches the best possible.':''));
   anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
 }
 function hud(){
   [...$('pips').children].forEach((p,i)=>p.classList.toggle('on',i<=S.fork));
   $('carry').textContent=S.held?(S.held.ramp?(S.held.ramp==='lo'?'Lower':'Upper')+' ramp piece':S.held.s?S.held.s+' crate':'Crate')+' at fork level '+S.fork:'Nothing';
   $('moves').textContent=S.moves;$('mv').textContent=S.moves;$('mvl').textContent=S.moves===1?'move':'moves';
-  $('par').textContent=typeof solution!=='undefined'&&solution?'· best '+solution.length:'';
+  $('par').textContent=typeof solution!=='undefined'&&solution?'· best '+solutionCost:'';
   $('hud').classList.toggle('done',!!(padSet&&padSet.size&&!S.held&&allPadsOK()));
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
@@ -545,7 +547,7 @@ $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if
 // ---- solver: breadth-first search over every reachable position, using the real move rules ----
 // finds the fewest actions (moves, turns, pick-ups, put-downs, lifts) that fill every pad
 const SOLVE_LIMIT=600000;
-let solver=null,solution=null,playT=null;
+let solver=null,solution=null,solutionCost=0,playT=null;
 const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c';
 function encState(T){const gs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)gs.push(T.g[y][x].map(enc).join(''));
   return[T.x,T.y,T.z,T.d,T.fork,T.held?enc(T.held):'-',gs.join('|')].join(',')}
@@ -560,32 +562,39 @@ function startSolve(){
   stopPlayback();reset();
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
   if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
-  const k0=encState(S);solution=null;$('playSol').hidden=true;
-  solver={nodes:[k0],par:[-1],act:[-1],seen:new Set([k0]),i:0,acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift']};
+  const k0=encState(S);solution=null;solutionCost=0;$('playSol').hidden=true;
+  // 0-1 breadth-first search: driving or turning empty-handed is free, everything else costs one move
+  solver={nodes:[k0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),q:[0],qh:0,front:[],
+    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift']};
   $('checkBtn').textContent='Stop checking';say('Checking…');setTimeout(solveStep,0);
 }
 function solveStep(){
   const s=solver;if(!s)return;const keep=S,end=performance.now()+25;
-  while(s.i<s.nodes.length&&performance.now()<end){
-    const k=s.nodes[s.i];
+  while((s.front.length||s.qh<s.q.length)&&performance.now()<end){
+    const u=s.front.length?s.front.pop():s.q[s.qh++];
+    if(s.fin[u])continue;s.fin[u]=true;
+    const k=s.nodes[u],base=decState(k);S=base;
+    if(!S.held&&allPadsOK()){S=keep;const path=[];for(let j=u;j>0;j=s.par[j])path.push(s.acts[s.act[j]]);
+      solution=path.reverse();solutionCost=s.cost[u];
+      stopSolve('Solvable in '+solutionCost+' moves (checked '+s.idx.size.toLocaleString()+' positions).');$('playSol').hidden=false;hud();return}
     for(let a=0;a<s.acts.length;a++){
-      S=decState(k);if(act(s.acts[a]))continue;
-      const nk=encState(S);if(s.seen.has(nk))continue;
-      s.seen.add(nk);s.nodes.push(nk);s.par.push(s.i);s.act.push(a);
-      if(!S.held&&allPadsOK()){S=keep;const path=[];for(let j=s.nodes.length-1;j>0;j=s.par[j])path.push(s.acts[s.act[j]]);
-        solution=path.reverse();stopSolve('Solvable in '+solution.length+' moves (checked '+s.seen.size.toLocaleString()+' positions).');$('playSol').hidden=false;return}
+      S=decState(k);const w=countsAsMove(s.acts[a],S.held)?1:0;if(act(s.acts[a]))continue;
+      const nk=encState(S),nc=s.cost[u]+w;let v=s.idx.get(nk);
+      if(v===undefined){v=s.nodes.length;s.idx.set(nk,v);s.nodes.push(nk);s.par.push(u);s.act.push(a);s.cost.push(nc);s.fin.push(false)}
+      else if(s.fin[v]||s.cost[v]<=nc)continue;
+      else{s.par[v]=u;s.act[v]=a;s.cost[v]=nc}
+      (w?s.q:s.front).push(v);
     }
-    s.i++;
-    if(s.seen.size>SOLVE_LIMIT){S=keep;stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
+    if(s.idx.size>SOLVE_LIMIT){S=keep;stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
   }
   S=keep;
-  if(s.i>=s.nodes.length){stopSolve('No solution. All '+s.seen.size.toLocaleString()+' reachable positions were tried.',true);return}
-  say('Checking… '+s.seen.size.toLocaleString()+' positions so far');setTimeout(solveStep,0);
+  if(!s.front.length&&s.qh>=s.q.length){stopSolve('No solution. All '+s.idx.size.toLocaleString()+' reachable positions were tried.',true);return}
+  say('Checking… '+s.idx.size.toLocaleString()+' positions so far');setTimeout(solveStep,0);
 }
 function stopPlayback(){if(playT){clearInterval(playT);playT=null}}
 function playSolution(){
   if(!solution)return;const sol=solution;setMode(false);let i=0;say('Playing the solution. Press any key to stop.');
-  playT=setInterval(()=>{if(i>=sol.length){stopPlayback();say('Solved in '+sol.length+' moves.');return}if(!anim&&!pending)run(sol[i++])},120);
+  playT=setInterval(()=>{if(i>=sol.length){stopPlayback();say('Solved in '+S.moves+' moves.');return}if(!anim&&!pending)run(sol[i++])},120);
 }
 $('checkBtn').addEventListener('click',startSolve);
 $('playSol').addEventListener('click',playSolution);
