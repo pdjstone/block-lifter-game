@@ -58,6 +58,7 @@ Each level file can carry an optional `"best"` (fewest moves, as found by Check 
 | `level-03.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
 | `level-04.json` | 4×4 | Crates and pads round a 2×2 wall block; one corner tile missing | 18 moves |
 | `level-05.json` | 5×4 | Ramp with no landing and a pad on a wall: a crate becomes the landing | 20 moves |
+| `level-06.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
 
 ## Design notes
 
