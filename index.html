@@ -21,7 +21,7 @@ h1{font:600 clamp(28px,4vw,40px)/1.05 "Chakra Petch",sans-serif;margin:0;text-wr
 header{padding:20px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
 header p{margin:0;color:var(--mut)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10px max(4vw,16px) 32px;max-width:1360px}
-.fig{position:relative;min-height:420px;aspect-ratio:1.45;background:radial-gradient(ellipse at 50% 40%,light-dark(#f7f6f2,#20242c),var(--bg) 75%);border-radius:14px;outline:none}
+.fig{touch-action:none;position:relative;min-height:420px;aspect-ratio:1.45;background:radial-gradient(ellipse at 50% 40%,light-dark(#f7f6f2,#20242c),var(--bg) 75%);border-radius:14px;outline:none}
 .fig:focus-visible{box-shadow:0 0 0 3px var(--cy)}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 #msg{position:absolute;left:14px;bottom:12px;right:14px;font-weight:600;font-size:15px;pointer-events:none}
@@ -41,6 +41,7 @@ body.editing .play-only,body:not(.editing) .edit-only{display:none}
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}.tools button{min-height:40px;font-size:13px;text-align:left;padding:4px 10px}
 .tools button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-dark(#f4f3ef,#15181d);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;margin:4px 0 8px;resize:vertical}
+body:not(.editing) .fig{cursor:grab}
 body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
@@ -83,6 +84,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     <div class="card">
       <h2>Camera</h2>
       <div class="seg"><button data-a="camL">⟲ Rotate<kbd>Q</kbd></button><button data-a="camR">Rotate ⟳<kbd>E</kbd></button></div>
+      <p class="note play-only">Or drag the board sideways to turn it freely.</p>
       <label><input type="checkbox" id="fade" checked> Fade blocks hiding the bot</label>
     </div>
     <div class="card play-only">
@@ -246,7 +248,9 @@ function act(a){
   }
 }
 function run(a){
-  if(a==='camL'||a==='camR'){setCam(camI,camRot+(a==='camR'?1:-1));return}
+  if(a==='camL'||a==='camR'){ // step to the next 45+90k view in that direction, even after free rotation
+    const f=(cam.yaw-45)/90,k=a==='camR'?Math.floor(f+1e-3)+1:Math.ceil(f-1e-3)-1;
+    camTo={...camTo,yaw:45+90*k};camAnim={from:{...cam},to:camTo,t0:performance.now()};return}
   if(a==='reset'){reset();return}
   if(a==='undo'){if(hist.length){S=hist.pop();anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};say('');hud()}return}
   if(anim){pending=a;return}
@@ -505,8 +509,14 @@ fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
   edHist.push(before);commit();if(kept)say(kept+(kept>1?' tiles were':' tile was')+' kept because something sits on '+(kept>1?'them':'it'),true);
 });
 fig.addEventListener('pointercancel',()=>paint=null);
+// play mode: drag sideways to turn the camera freely
+let spin=null;
+fig.addEventListener('pointerdown',e=>{if(editing||e.button!==0)return;e.preventDefault();fig.focus({preventScroll:true});
+  spin={x:e.clientX,yaw:cam.yaw};camAnim=null;fig.style.cursor='grabbing';try{fig.setPointerCapture(e.pointerId)}catch(_){}});
+fig.addEventListener('pointermove',e=>{if(!spin)return;cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}});
+for(const ev of['pointerup','pointercancel'])fig.addEventListener(ev,()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
-for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(editing&&tool==='floor')e.preventDefault()},{passive:false});
+for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(!editing||tool==='floor')e.preventDefault()},{passive:false});
 fig.addEventListener('selectstart',e=>{if(editing)e.preventDefault()});
 fig.addEventListener('pointermove',e=>{if(!editing)return;hover=pick(e);
   if(paint&&hover&&(paint.mode==='add')!==inb(...hover))paint.cells.add(hover.join())});

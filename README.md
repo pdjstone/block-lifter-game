@@ -13,7 +13,8 @@ Open `index.html` in a browser. It is a single self-contained file.
 | Arrow keys / WASD | Drive forward/back, turn left/right 90° |
 | Space | Pick up / put down |
 | R or F | Raise / lower forks (toggle) |
-| Q / E | Rotate camera 90° |
+| Q / E | Rotate camera to the next 90° view |
+| Drag the board | Turn the camera freely (play mode) |
 | Z | Undo |
 | Hold X (2 s) | Reset level |
 
