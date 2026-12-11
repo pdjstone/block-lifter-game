@@ -98,7 +98,6 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     <div class="card play-only" id="levelsCard">
       <h2>Levels</h2>
       <div class="lvls" id="lvls"></div>
-      <button id="nextLvl" style="width:100%">Next level</button>
     </div>
     <button id="modeBtn">Edit level</button>
   </aside>
@@ -629,7 +628,7 @@ function lvlName(id){const i=REPO.findIndex(L=>L.id===id);return i<0?'My level':
 function lvlButtons(){
   $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,String(i+1)]),['mine','My level']].map(([id,n])=>`<button data-lvl="${id}" class="${id===src?'on':''}">${n}</button>`).join('');
   document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>playLevel(b.dataset.lvl)));
-  const i=REPO.findIndex(L=>L.id===src);$('nextLvl').hidden=i<0||i>=REPO.length-1;
+
 }
 function playLevel(id){
   stopPlayback();if(solver)stopSolve('');if(src==='mine')mine=level;
@@ -637,9 +636,9 @@ function playLevel(id){
   solution=null;$('playSol').hidden=true;reset();lvlButtons();fig.focus({preventScroll:true});
   say(id==='mine'?'Your level from the editor.':'');
 }
-$('nextLvl').addEventListener('click',()=>{const i=REPO.findIndex(L=>L.id===src);if(i>=0&&i<REPO.length-1)playLevel(REPO[i+1].id)});
+const nextLevel=()=>{const i=REPO.findIndex(L=>L.id===src);if(i>=0&&i<REPO.length-1)playLevel(REPO[i+1].id)};
 $('nextBig').addEventListener('pointerdown',e=>e.stopPropagation());
-$('nextBig').addEventListener('click',()=>$('nextLvl').click());
+$('nextBig').addEventListener('click',nextLevel);
 $('levelsCard').hidden=!REPO.length;lvlButtons();
 $('sampleBtn').addEventListener('click',()=>{edHist.push(JSON.stringify(level));level=fromLegacy(LEVEL);commit();say('Sample level restored.')});
 $('copyBtn').addEventListener('click',async()=>{$('lvlText').select();try{await navigator.clipboard.writeText($('lvlText').value);say('Level copied.')}catch(e){say('Select the text and copy it yourself.',true)}});
