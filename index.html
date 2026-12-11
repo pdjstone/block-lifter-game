@@ -29,6 +29,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10p
 #hud{position:absolute;top:12px;left:14px;display:flex;align-items:baseline;gap:6px;pointer-events:none;font-size:15px;color:var(--mut)}
 #hud b{font:600 34px/1 "Chakra Petch",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 #hud.done b{color:var(--acc)}
+#hud .hm{margin-left:10px;font-size:17px;color:var(--ink)}#hud .hm i{font:600 20px "Chakra Petch",sans-serif;font-style:normal;font-variant-numeric:tabular-nums}
 #nextBig{position:absolute;right:14px;bottom:40px;font:600 17px "Chakra Petch",sans-serif;padding:10px 18px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.18)}
 aside{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
@@ -67,7 +68,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 <body>
 <header><h1>Lifter bot test floor</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p><button id="modeBtn" class="hot">Edit level</button></header>
 <main>
-  <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><b id="mv">0</b><span id="mvl">moves</span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
+  <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><b id="hp">0/0</b><span>pads</span><span class="hm"><i id="mv">0</i> <span id="mvl">moves</span></span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
     <div class="card edit-only">
       <h2>Level designer</h2>
@@ -278,20 +279,21 @@ function run(a){
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);if(countsAsMove(a,old.held))S.moves++;say('');
-  if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(bestKnown()&&S.moves<=bestKnown()?' That matches the best possible.':'')+(src!=='mine'&&REPO.findIndex(L=>L.id===src)<REPO.length-1?'':''));
+  if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(bestKnown()?S.moves<=bestKnown()?' That matches the best possible.':' The best possible is '+bestKnown()+'.':'')+(src!=='mine'&&REPO.findIndex(L=>L.id===src)<REPO.length-1?'':''));
   anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
 }
 function hud(){
   [...$('pips').children].forEach((p,i)=>p.classList.toggle('on',i<=S.fork));
   $('carry').textContent=S.held?(S.held.ramp?(S.held.ramp==='lo'?'Lower':'Upper')+' ramp piece':S.held.s?S.held.s+' crate':'Crate')+' at fork level '+S.fork:'Nothing';
   $('moves').textContent=S.moves;$('mv').textContent=S.moves;$('mvl').textContent=S.moves===1?'move':'moves';
-  $('par').textContent=bestKnown()?'· best '+bestKnown():'';
-  $('hud').classList.toggle('done',!!(padSet&&padSet.size&&!S.held&&allPadsOK()));
+  const done=!!(padSet&&padSet.size&&!S.held&&allPadsOK());
+  $('par').textContent=done&&bestKnown()?'· best '+bestKnown():''; // best is only revealed once the level is complete
+  $('hud').classList.toggle('done',done);
   try{const i=REPO.findIndex(L=>L.id===src);$('nextBig').hidden=editing||i<0||i>=REPO.length-1||!$('hud').classList.contains('done')}catch(e){} // REPO isn't defined yet on the first call
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
   let n=0;for(const p of padSet){const[x,y]=p.split(',').map(Number);if(padOK(x,y))n++}
-  $('pads').textContent=n+' / '+padSet.size;
+  $('pads').textContent=n+' / '+padSet.size;$('hp').textContent=n+'/'+padSet.size;
 }
 
 // ---- rendering ----
@@ -657,7 +659,7 @@ function playLevel(id){
   stopPlayback();if(solver)stopSolve('');if(src==='mine')mine=level;
   src=id;level=id==='mine'?mine:JSON.parse(JSON.stringify(REPO.find(L=>L.id===id)));
   solution=null;$('playSol').hidden=true;reset();lvlButtons();fig.focus({preventScroll:true});
-  say(id==='mine'?'Your level from the editor.':lvlName(id)+(level.best?'. Best possible: '+level.best+' moves.':''));
+  say(id==='mine'?'Your level from the editor.':lvlName(id)+'.');
 }
 $('nextLvl').addEventListener('click',()=>{const i=REPO.findIndex(L=>L.id===src);if(i>=0&&i<REPO.length-1)playLevel(REPO[i+1].id)});
 $('nextBig').addEventListener('pointerdown',e=>e.stopPropagation());
