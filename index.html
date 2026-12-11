@@ -109,7 +109,6 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="stat"><span>Carrying</span><b id="carry">Nothing</b></div>
       <div class="stat"><span>Moves</span><b id="moves">0</b></div>
       <div class="stat"><span>Crates on pads</span><b id="pads">0 / 4</b></div>
-      <label><input type="checkbox" id="strict" checked> Strict corner check</label>
       <label><input type="checkbox" id="preview" checked> Show turn sweep</label>
     </div>
     <div class="card play-only">
@@ -196,7 +195,7 @@ function say(t,bad){msgEl.textContent=t;msgEl.className=bad?'bad':''}
 
 function turnCells(s){const nd=(S.d+s+4)%4;return{dest:[S.x+DX[nd],S.y+DY[nd]],corner:[S.x+DX[S.d]+DX[nd],S.y+DY[S.d]+DY[nd]]}}
 function turnBlockers(s){
-  const c=turnCells(s),list=[c.dest];if($('strict').checked)list.push(c.corner);
+  const c=turnCells(s),list=[c.dest,c.corner];
   return list.filter(([x,y])=>loadH(x,y)>S.z+S.fork);
 }
 // cells the bot passes through for a move in direction m, each with the bot's height there; or a blocker
@@ -395,7 +394,7 @@ function draw(now){
   if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.45,by+uy-.45,lz+.04,.9,false,S.held,S.held.r*90-90-(S.ang-vis.ang))});
   const ov=[];
   if(!editing&&$('preview').checked&&S.held&&!anim)for(const s of[-1,1]){const c=turnCells(s),bl=turnBlockers(s).map(String);
-    for(const cell of[c.dest,c.corner])if(inb(...cell)){const off=cell===c.corner&&!$('strict').checked;ov.push({cell,col:off?'rgba(255,255,255,.12)':bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
+    for(const cell of[c.dest,c.corner])if(inb(...cell)){ov.push({cell,col:bl.includes(String(cell))?'rgba(229,72,77,.38)':'rgba(22,201,189,.32)'})}}
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
   if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
   if(editing&&hover&&!paint){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
@@ -684,6 +683,7 @@ $('loadBtn').addEventListener('click',()=>{
 setTool('wall');setDir(0);
 const ro=new ResizeObserver(size);ro.observe(fig);
 reset();saveLevel();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
+if(REPO.length)playLevel(REPO[0].id); // open on Level 1; the editor's own level stays under My level
 }
 </script>
 </body>
