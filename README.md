@@ -55,8 +55,8 @@ Each level file can carry an optional `"best"` (fewest moves, as found by Check 
 | --- | --- | --- | --- |
 | `level-01.json` | 4×4 | Three crates, three pads, an L of wall in one corner, no Raise/Lower | 11 moves |
 | `level-02.json` | 4×4 | Level 01's layout with arrow crates and arrow pads (hardest of all 4,096 arrow combinations) | 18 moves |
-| `level-03.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
-| `level-04.json` | 4×4 | Crates and pads round a 2×2 wall block; one corner tile missing | 18 moves |
+| `level-03.json` | 4×4 | Crates and pads round a 2×2 wall block; one corner tile missing | 18 moves |
+| `level-04.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
 | `level-05.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
 | `level-06.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
 | `level-07.json` | 6×6 | Level 06's layout with arrow and double-arrow crates and pads | 38 moves |
