@@ -485,7 +485,7 @@ function setFloor(L,f){
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const k of f){const[x,y]=k.split(',').map(Number);x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
   const w=x1-x0+1,h=y1-y0+1;if(w>MAXSIZE||h>MAXSIZE)return'Levels can be up to '+MAXSIZE+' tiles across';
   const cells={};for(const k in L.cells){const[x,y]=k.split(',').map(Number);cells[(x-x0)+','+(y-y0)]=L.cells[k]}
-  L.cells=cells;L.ramps=L.ramps.map(([x,y,r])=>[x-x0,y-y0,r]);L.pads=L.pads.filter(([x,y])=>f.has(x+','+y)).map(([x,y,...r])=>[x-x0,y-y0,...r]); // a pad goes with its tileL.bot=[L.bot[0]-x0,L.bot[1]-y0,L.bot[2]];
+  L.cells=cells;L.ramps=L.ramps.map(([x,y,r])=>[x-x0,y-y0,r]);L.pads=L.pads.filter(([x,y])=>f.has(x+','+y)).map(([x,y,...r])=>[x-x0,y-y0,...r]);L.bot=[L.bot[0]-x0,L.bot[1]-y0,L.bot[2]]; // a pad is removed with its tile
   L.w=w;L.h=h;const rows=[];let full=true;
   for(let y=0;y<h;y++){let r='';for(let x=0;x<w;x++){const on=f.has((x+x0)+','+(y+y0));r+=on?'#':'.';if(!on)full=false}rows.push(r)}
   if(full)delete L.floor;else L.floor=rows;return null;
