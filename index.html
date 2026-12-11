@@ -620,7 +620,7 @@ $('testBtn').addEventListener('click',()=>setMode(false));
 let clearArm=0;
 $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
   if(performance.now()-clearArm>3000){clearArm=performance.now();b.textContent='Click again to clear';setTimeout(()=>b.textContent='Clear board',3000);return}
-  edHist.push(JSON.stringify(level));level={v:1,w:N,h:N,bot:[0,N-1,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
+  edHist.push(JSON.stringify(level));level={v:1,w:5,h:5,bot:[0,4,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
 // ---- levels from the repo (levels/levels.js, built from levels/*.json) ----
 const REPO=Array.isArray(window.LEVELS)?window.LEVELS:[];
 let src='mine',mine=level; // src: 'mine' (the editor's level) or a repo level id
