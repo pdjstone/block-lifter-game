@@ -47,6 +47,8 @@ textarea{width:100%;font:13px/1.4 ui-monospace,Menlo,monospace;background:light-
 body:not(.editing) .fig{cursor:grab}
 body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 [hidden]{display:none!important}
+.lvls{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.lvls button{min-height:40px;font-size:13px}
+.lvls button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
@@ -79,6 +81,11 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <textarea id="lvlText" rows="5" spellcheck="false" aria-label="Level data"></textarea>
       <div class="seg"><button id="copyBtn">Copy</button><button id="loadBtn">Load pasted level</button></div>
       <button id="sampleBtn" style="width:100%">Restore sample level</button>
+    </div>
+    <div class="card play-only" id="levelsCard">
+      <h2>Levels</h2>
+      <div class="lvls" id="lvls"></div>
+      <div class="seg"><button id="nextLvl">Next level</button><button id="copyLvl">Edit a copy</button></div>
     </div>
     <div class="card play-only">
       <h2>Drive</h2>
@@ -119,6 +126,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     </div>
   </aside>
 </main>
+<script src="levels/levels.js"></script>
 <script>
 {
 const N=10,MAXSIZE=20,MAXF=1,DX=[0,1,0,-1],DY=[-1,0,1,0];
@@ -269,14 +277,14 @@ function run(a){
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);if(countsAsMove(a,old.held))S.moves++;say('');
-  if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(solution&&S.moves<=solutionCost?' That matches the best possible.':''));
+  if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(bestKnown()&&S.moves<=bestKnown()?' That matches the best possible.':'')+(src!=='mine'&&REPO.findIndex(L=>L.id===src)<REPO.length-1?' Next level is ready.':''));
   anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
 }
 function hud(){
   [...$('pips').children].forEach((p,i)=>p.classList.toggle('on',i<=S.fork));
   $('carry').textContent=S.held?(S.held.ramp?(S.held.ramp==='lo'?'Lower':'Upper')+' ramp piece':S.held.s?S.held.s+' crate':'Crate')+' at fork level '+S.fork:'Nothing';
   $('moves').textContent=S.moves;$('mv').textContent=S.moves;$('mvl').textContent=S.moves===1?'move':'moves';
-  $('par').textContent=typeof solution!=='undefined'&&solution?'· best '+solutionCost:'';
+  $('par').textContent=bestKnown()?'· best '+bestKnown():'';
   $('hud').classList.toggle('done',!!(padSet&&padSet.size&&!S.held&&allPadsOK()));
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
@@ -505,10 +513,11 @@ function pick(e){
 }
 function setMode(ed){
   stopPlayback();if(solver)stopSolve('');
+  if(ed&&src!=='mine'){src='mine';level=mine;lvlButtons()}
   editing=ed;document.body.classList.toggle('editing',ed);hover=null;anim=null;pending=null;
   $('modeBtn').textContent=ed?'Play this level':'Edit level';
   $('sub').textContent=ed?'Build a level. Each change is checked against the same rules the game uses.':'Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.';
-  reset();saveLevel();say(ed?'Pick a tool and click the board.':'Testing your level. Edit level takes you back.');
+  reset();if(src==='mine')saveLevel();say(ed?'Pick a tool and click the board.':src==='mine'?'Testing your level. Edit level takes you back.':'');
 }
 function edKey(e){
   const k=e.key.toLowerCase();if(e.metaKey||e.ctrlKey)return;
@@ -623,6 +632,26 @@ let clearArm=0;
 $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
   if(performance.now()-clearArm>3000){clearArm=performance.now();b.textContent='Click again to clear';setTimeout(()=>b.textContent='Clear board',3000);return}
   edHist.push(JSON.stringify(level));level={v:1,w:N,h:N,bot:[0,N-1,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
+// ---- levels from the repo (levels/levels.js, built from levels/*.json) ----
+const REPO=Array.isArray(window.LEVELS)?window.LEVELS:[];
+let src='mine',mine=level; // src: 'mine' (the editor's level) or a repo level id
+function bestKnown(){return typeof solution!=='undefined'&&solution?solutionCost:level.best||0}
+function lvlName(id){const i=REPO.findIndex(L=>L.id===id);return i<0?'My level':'Level '+(i+1)}
+function lvlButtons(){
+  $('lvls').innerHTML=[['mine','My level'],...REPO.map((L,i)=>[L.id,'Level '+(i+1)])].map(([id,n])=>`<button data-lvl="${id}" class="${id===src?'on':''}">${n}</button>`).join('');
+  document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>playLevel(b.dataset.lvl)));
+  const i=REPO.findIndex(L=>L.id===src);$('copyLvl').hidden=i<0;$('nextLvl').hidden=i<0||i>=REPO.length-1;
+}
+function playLevel(id){
+  stopPlayback();if(solver)stopSolve('');if(src==='mine')mine=level;
+  src=id;level=id==='mine'?mine:JSON.parse(JSON.stringify(REPO.find(L=>L.id===id)));
+  solution=null;$('playSol').hidden=true;reset();lvlButtons();fig.focus({preventScroll:true});
+  say(id==='mine'?'Your level from the editor.':lvlName(id)+(level.best?'. Best possible: '+level.best+' moves.':''));
+}
+$('nextLvl').addEventListener('click',()=>{const i=REPO.findIndex(L=>L.id===src);if(i>=0&&i<REPO.length-1)playLevel(REPO[i+1].id)});
+$('copyLvl').addEventListener('click',()=>{const name=lvlName(src),L=JSON.parse(JSON.stringify(level));delete L.id;delete L.best;
+  edHist.push(JSON.stringify(mine));src='mine';level=mine=L;lvlButtons();setMode(true);say('Editing a copy of '+name+'. Undo brings your previous level back.')});
+$('levelsCard').hidden=!REPO.length;lvlButtons();
 $('sampleBtn').addEventListener('click',()=>{edHist.push(JSON.stringify(level));level=fromLegacy(LEVEL);commit();say('Sample level restored.')});
 $('copyBtn').addEventListener('click',async()=>{$('lvlText').select();try{await navigator.clipboard.writeText($('lvlText').value);say('Level copied.')}catch(e){say('Select the text and copy it yourself.',true)}});
 $('loadBtn').addEventListener('click',()=>{

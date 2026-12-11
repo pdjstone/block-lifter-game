@@ -42,7 +42,15 @@ Directions are 0 N, 1 E, 2 S, 3 W. Cell codes: `w` wall, `c` crate, `aN` arrow c
 
 ## Levels
 
-Saved levels live in [levels/](levels/). To try one, paste its JSON into the designer's level text box and press **Load pasted level**.
+Saved levels live in [levels/](levels/). They appear in the **Levels** panel in play mode, with a **Next level** button and **Edit a copy** to open one in the designer (your own level stays available as **My level**).
+
+The page loads them from `levels/levels.js`, which bundles the JSON files so it works when `index.html` is opened straight from disk. After adding or changing a level, rebuild it:
+
+```
+python3 tools/build_levels.py
+```
+
+Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play.
 
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
