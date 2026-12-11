@@ -101,6 +101,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="stat"><span>Crates on pads</span><b id="pads">0 / 4</b></div>
       <label><input type="checkbox" id="strict" checked> Strict corner check</label>
       <label><input type="checkbox" id="preview" checked> Show turn sweep</label>
+      <label><input type="checkbox" id="arrows" checked> Tap arrows around the bot</label>
     </div>
     <div class="card play-only">
       <h2>Rules being tested</h2>
@@ -387,8 +388,32 @@ function draw(now){
   for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=!inb(x,y)?0:RR?RR.b+RR.part*.5+.5:top(x,y);
     L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
   L.sort((p,q)=>p.k-q.k||p.z-q.z).forEach(d=>d.f());
+  ctrlHits=[];if(!editing&&$('arrows').checked)drawControls(vis.x+.5,vis.y+.5,bz,ux,uy,dark);
   requestAnimationFrame(draw);
 }
+// on-board touch controls: forward/back arrows and turn arrows that sit around the bot and turn with it
+let ctrlHits=[];
+function drawControls(bx,by,z,ux,uy,dark){
+  const W2=(u,v)=>[bx+ux*u-uy*v,by+uy*u+ux*v],fA=Math.atan2(uy,ux)*180/Math.PI,zz=z+.03;
+  const fill=dark?'rgba(255,255,255,.78)':'rgba(255,255,255,.88)',edge='rgba(10,20,30,.55)',busy=!!anim;
+  ctx.globalAlpha=busy?.45:1;
+  const uF=S.held?2.05:1.05;
+  const straight=(u,deg,a)=>{const c=W2(u,0);sym(c[0],c[1],zz,'arrow',deg,.85,fill,edge);ctrlHits.push({a,p:P(c[0],c[1],zz)})};
+  straight(uF,fA,'fwd');straight(-1.05,fA+180,'back');
+  for(const sgn of[-1,1]){ // -1 left, +1 right
+    const c=W2(0,sgn*1.05),r=.28,base=Math.atan2(uy,ux),t0=base+sgn*-2.2,sweep=sgn*3.6,pts=[];
+    for(let i=0;i<=16;i++){const t=t0+sweep*i/16;pts.push([c[0]+Math.cos(t)*r,c[1]+Math.sin(t)*r])}
+    ctx.lineCap='round';ctx.lineWidth=Math.max(5,SC*.13);ctx.strokeStyle=edge;
+    const line=()=>{ctx.beginPath();pts.forEach((q,i)=>ctx[i?'lineTo':'moveTo'](...P(q[0],q[1],zz)));ctx.stroke()};
+    line();ctx.lineWidth=Math.max(3,SC*.09);ctx.strokeStyle=fill;line();
+    const te=t0+sweep,E=pts[pts.length-1],T=[-Math.sin(te)*sgn,Math.cos(te)*sgn],Nr=[Math.cos(te),Math.sin(te)];
+    poly([[E[0]+T[0]*.2,E[1]+T[1]*.2],[E[0]+Nr[0]*.14,E[1]+Nr[1]*.14],[E[0]-Nr[0]*.14,E[1]-Nr[1]*.14]].map(q=>P(q[0],q[1],zz)),fill,edge);
+    ctrlHits.push({a:sgn<0?'left':'right',p:P(c[0],c[1],zz)});
+  }
+  ctx.lineWidth=1;ctx.globalAlpha=1;
+}
+function ctrlAt(e){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,R=Math.max(22,SC*.5);let best=null,bd=R;
+  for(const h of ctrlHits){const d=Math.hypot(h.p[0]-mx,h.p[1]-my);if(d<bd){bd=d;best=h.a}}return best}
 function drawBot(cx,cy,z,ux,uy){
   const r=.36,h=.62,b=P(cx,cy,z),t=P(cx,cy,z+h),rx=r*SC,ry=r*SC*sp;
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(b[0],b[1]+2,rx*1.08,ry*1.08,0,0,7);ctx.fill();
@@ -527,9 +552,13 @@ fig.addEventListener('pointercancel',()=>paint=null);
 // play mode: drag sideways to turn the camera freely
 let spin=null;
 fig.addEventListener('pointerdown',e=>{if(editing||e.button!==0)return;e.preventDefault();fig.focus({preventScroll:true});
-  spin={x:e.clientX,yaw:cam.yaw};camAnim=null;fig.style.cursor='grabbing';try{fig.setPointerCapture(e.pointerId)}catch(_){}});
-fig.addEventListener('pointermove',e=>{if(!spin)return;cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}});
-for(const ev of['pointerup','pointercancel'])fig.addEventListener(ev,()=>{if(spin){spin=null;fig.style.cursor=''}});
+  spin={x:e.clientX,y:e.clientY,yaw:cam.yaw,moved:false};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
+fig.addEventListener('pointermove',e=>{if(!spin){if(!editing)fig.style.cursor=ctrlAt(e)?'pointer':'';return}
+  if(!spin.moved&&Math.hypot(e.clientX-spin.x,e.clientY-spin.y)>6){spin.moved=true;camAnim=null;spin.yaw=cam.yaw;fig.style.cursor='grabbing'}
+  if(spin.moved){cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}}});
+// a tap (press and release without dragging) on an arrow drives the bot
+fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig.style.cursor='';if(!sp.moved&&!editing){const a=ctrlAt(e);if(a)run(a)}});
+fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
 for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(!editing||tool==='floor')e.preventDefault()},{passive:false});
 fig.addEventListener('selectstart',e=>{if(editing)e.preventDefault()});
