@@ -65,7 +65,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1>Lifter bot test floor</h1><p id="sub">Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.</p><button id="modeBtn" class="hot">Edit level</button></header>
+<header><h1>Lifter bot test floor</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p><button id="modeBtn" class="hot">Edit level</button></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><b id="mv">0</b><span id="mvl">moves</span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
@@ -527,7 +527,7 @@ function setMode(ed){
   if(ed&&src!=='mine'){src='mine';level=mine;lvlButtons()}
   editing=ed;document.body.classList.toggle('editing',ed);hover=null;anim=null;pending=null;
   $('modeBtn').textContent=ed?'Play this level':'Edit level';
-  $('sub').textContent=ed?'Build a level. Each change is checked against the same rules the game uses.':'Load swings round the bot, ramps lead up to raised decks, and a crate in the gap makes a bridge.';
+  $('sub').textContent=ed?'Build a level. Each change is checked against the same rules the game uses.':'Guide the bot to pick up the crates and place them onto the round pads.';
   reset();if(src==='mine')saveLevel();say(ed?'Pick a tool and click the board.':src==='mine'?'Testing your level. Edit level takes you back.':'');
 }
 function edKey(e){
