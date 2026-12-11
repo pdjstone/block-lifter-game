@@ -68,7 +68,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <h2>Level designer</h2>
       <div class="tools" id="tools"></div>
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
-      <p class="note">Click a cell to place on top of it. Pad / arrow cycles a crate between plain, arrow and double arrow, and an empty tile between no pad, pad, arrow pad and double-arrow pad. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face.</p>
+      <p class="note">Click a cell to place on top of it. Pad / arrow cycles a crate between plain, arrow and double arrow, and an empty tile between no pad, pad, arrow pad and double-arrow pad. Right-click, or use Erase, to remove the top item. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face. Drag the board to turn the view (with Floor tile, right-drag or Shift+drag).</p>
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
       <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
       <div class="seg"><button id="testBtn" class="hot">Test this level</button><button id="clearBtn">Clear board</button></div>
@@ -518,7 +518,7 @@ function edKey(e){
 }
 // floor tool: press and drag to paint. Starting on an empty cell adds tiles, starting on a floor tile removes them.
 const GHOSTM=4;let paint=null;
-fig.addEventListener('pointerdown',e=>{if(!editing||tool!=='floor'||e.button!==0)return;const c=pick(e);if(!c)return;
+fig.addEventListener('pointerdown',e=>{if(!editing||tool!=='floor'||e.button!==0||e.shiftKey)return;const c=pick(e);if(!c)return;
   e.preventDefault();paint={mode:inb(...c)?'erase':'add',cells:new Set([c.join()])};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
 fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
   const f=floorSetOf(level),busy=new Set(Object.keys(level.cells).concat([level.bot[0]+','+level.bot[1]]));
@@ -531,18 +531,26 @@ fig.addEventListener('pointerup',()=>{if(!paint)return;const p=paint;paint=null;
 fig.addEventListener('pointercancel',()=>paint=null);
 // play mode: drag sideways to turn the camera freely
 let spin=null;
-fig.addEventListener('pointerdown',e=>{if(editing||e.button!==0)return;e.preventDefault();fig.focus({preventScroll:true});
-  spin={x:e.clientX,yaw:cam.yaw};camAnim=null;fig.style.cursor='grabbing';try{fig.setPointerCapture(e.pointerId)}catch(_){}});
-fig.addEventListener('pointermove',e=>{if(!spin)return;cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}});
-for(const ev of['pointerup','pointercancel'])fig.addEventListener(ev,()=>{if(spin){spin=null;fig.style.cursor=''}});
+// Dragging turns the camera, in play and in the editor. In the editor a click without dragging places (left) or erases (right).
+// With the Floor tile tool a left drag paints, so use a right drag or Shift+drag to turn the view there.
+fig.addEventListener('pointerdown',e=>{
+  if(editing&&tool==='floor'&&e.button===0&&!e.shiftKey)return;
+  if(e.button!==0&&!(editing&&e.button===2))return;
+  e.preventDefault();fig.focus({preventScroll:true});
+  spin={x:e.clientX,y:e.clientY,yaw:cam.yaw,moved:false,btn:e.button,shift:e.shiftKey};try{fig.setPointerCapture(e.pointerId)}catch(_){}});
+fig.addEventListener('pointermove',e=>{if(!spin)return;
+  if(!spin.moved&&Math.hypot(e.clientX-spin.x,e.clientY-spin.y)>6){spin.moved=true;camAnim=null;spin.yaw=cam.yaw;fig.style.cursor='grabbing'}
+  if(spin.moved){cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}}});
+fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig.style.cursor='';
+  if(!sp.moved&&editing&&!sp.shift){const c=pick(e);if(c)applyTool(...c,sp.btn===2)}});
+fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
 for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(!editing||tool==='floor')e.preventDefault()},{passive:false});
 fig.addEventListener('selectstart',e=>{if(editing)e.preventDefault()});
 fig.addEventListener('pointermove',e=>{if(!editing)return;hover=pick(e);
   if(paint&&hover&&(paint.mode==='add')!==inb(...hover))paint.cells.add(hover.join())});
 fig.addEventListener('pointerleave',()=>hover=null);
-fig.addEventListener('click',e=>{if(!editing||tool==='floor')return;const c=pick(e);if(c)applyTool(...c,false)});
-fig.addEventListener('contextmenu',e=>{if(!editing)return;e.preventDefault();const c=pick(e);if(c)applyTool(...c,true)});
+fig.addEventListener('contextmenu',e=>{if(editing)e.preventDefault()});
 document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',()=>setTool(b.dataset.tool)));
 $('dirBtn').addEventListener('click',()=>setDir(edDir+1));
 $('edUndo').addEventListener('click',()=>{if(edHist.length){level=JSON.parse(edHist.pop());commit();say('Undone.')}else say('Nothing to undo',true)});
