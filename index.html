@@ -207,12 +207,12 @@ function act(a){
   if(a==='fwd'||a==='back'){
     const k=a==='fwd'?1:-1,p=path(k===1?S.d:(S.d+2)%4);
     if(!p.steps)return{...p,dir:k};
-    if(S.held)for(const[x,y,h]of p.steps){const lx=x+DX[S.d],ly=y+DY[S.d];if(loadH(lx,ly)>h+S.fork)return{why:'Load would hit that. Raise the forks?',cells:[[lx,ly]],dir:k}}
+    if(S.held)for(const[x,y,h]of p.steps){const lx=x+DX[S.d],ly=y+DY[S.d];if(loadH(lx,ly)>h+S.fork)return{why:level.noLift?'Load would hit that':'Load would hit that. Raise the forks?',cells:[[lx,ly]],dir:k}}
     const e=p.steps[p.steps.length-1];S.x=e[0];S.y=e[1];S.z=e[2];return null;
   }
   if(a==='left'||a==='right'){
     const s=a==='right'?1:-1;
-    if(S.held){const b=turnBlockers(s);if(b.length)return{why:'Turn blocked. Clear the swept cells or raise the load.',cells:b,dir:0,spin:s}}
+    if(S.held){const b=turnBlockers(s);if(b.length)return{why:level.noLift?'Turn blocked. Clear the swept cells first.':'Turn blocked. Clear the swept cells or raise the load.',cells:b,dir:0,spin:s}}
     S.d=(S.d+s+4)%4;S.ang+=s*90;if(S.held)S.held.r=(S.held.r+s+4)%4;return null;
   }
   if((a==='lift'||a==='raise'||a==='lower')&&level.noLift)return{why:'Raise/Lower is turned off in this level',cells:[]};
