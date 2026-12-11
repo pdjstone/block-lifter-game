@@ -50,6 +50,7 @@ Saved levels live in [levels/](levels/). To try one, paste its JSON into the des
 | `level-02.json` | 6×6 | Level 01's layout with arrow and double-arrow crates and pads | 38 moves |
 | `level-03.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
 | `level-04.json` | 4×4 | Crates and pads round a 2×2 wall block; one corner tile missing | 18 moves |
+| `level-05.json` | 5×4 | Ramp with no landing and a pad on a wall: a crate becomes the landing | 20 moves |
 
 ## Design notes
 
