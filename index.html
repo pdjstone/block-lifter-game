@@ -26,6 +26,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10p
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 #msg{position:absolute;left:14px;bottom:12px;right:14px;font-weight:600;font-size:15px;pointer-events:none}
 #msg.bad{color:#e5484d}
+#msg:empty::before{content:'Swipe to rotate the board';color:var(--mut);font-weight:500}body.editing #msg:empty::before{content:none}
 #hud{position:absolute;top:12px;left:14px;display:flex;align-items:baseline;gap:6px;pointer-events:none;font-size:15px;color:var(--mut)}
 #hud b{font:600 34px/1 "Chakra Petch",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 #hud.done b{color:var(--acc)}
