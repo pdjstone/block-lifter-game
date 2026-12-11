@@ -25,7 +25,7 @@ Pick-ups and put-downs each count as one move. Driving, turning and Raise/Lower 
 
 Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
 
-**Check level** runs a solver that tries every reachable position with the real rules and reports the fewest moves, or that there's no solution. It gives up after 600,000 positions. **Play solution** then plays it back.
+**Check level** runs a solver that tries every reachable position with the real rules and reports the fewest moves, or that there's no solution. It gives up after 2,000,000 positions. **Play solution** then plays it back.
 
 Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
 
