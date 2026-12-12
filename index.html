@@ -26,6 +26,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10p
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 #msg{position:absolute;left:14px;bottom:12px;right:14px;font-weight:600;font-size:15px;pointer-events:none}
 #msg.bad{color:#e5484d}
+#msg.tip{animation:tipIn 1.8s ease-out}@keyframes tipIn{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none;color:var(--acc)}30%{color:var(--ink)}45%{color:var(--acc)}65%,100%{color:var(--ink)}}
 #msg:empty::before{content:'Swipe to rotate the board';color:var(--mut);font-weight:500}body.editing #msg:empty::before{content:none}
 #hud{position:absolute;top:12px;left:14px;display:flex;align-items:baseline;gap:6px;pointer-events:none;font-size:15px;color:var(--mut)}
 #hud b{font:600 34px/1 "Chakra Petch",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -78,6 +79,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
       <p class="note">Click a cell to place on top of it, or the side of a block to place beside it. Pad / arrow cycles a crate between plain, arrow and double arrow, and an empty tile or wall top between no pad, pad, arrow pad and double-arrow pad. Right-click, or use Erase, to remove the top item, or click a side to remove that block. With Floor tile, press and drag: starting on an empty cell paints tiles in, starting on a tile paints them out. The white arrow on the board shows which way things will face. Drag the board to turn the view (with Floor tile, right-drag or Shift+drag).</p>
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
+      <input id="tipIn" type="text" maxlength="200" placeholder="Level tip (optional, shown when the level starts)" aria-label="Level tip" style="width:100%;box-sizing:border-box;margin:6px 0 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line,#ccc);font:inherit;background:transparent;color:inherit">
       <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
       <button id="clearBtn" style="width:100%">Clear board</button>
     </div>
@@ -156,7 +158,7 @@ function reset(){
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
   PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
   hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
-  $('liftOpt').checked=!level.noLift;$('liftBtn').disabled=!!level.noLift;$('liftBtn').style.visibility=level.noLift?'hidden':'';$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
+  $('liftOpt').checked=!level.noLift;$('tipIn').value=level.tip||'';$('liftBtn').disabled=!!level.noLift;$('liftBtn').style.visibility=level.noLift?'hidden':'';$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
 }
 const top=(x,y)=>S.g[y][x].length;
 // height a carried load must clear: ramps count at their low edge, so loads glide along them
@@ -167,6 +169,10 @@ function surfaceAt(px,py){
   const fx=px-x,fy=py-y,t=[1-fy,fx,fy,1-fx][R.r];return R.b+R.part*.5+.5*Math.max(0,Math.min(1,t));
 }
 function say(t,bad){msgEl.textContent=t;msgEl.className=bad?'bad':''}
+// a level's tip shows in the status line when it starts, with a short flash so it reads as new
+function showTip(){if(!level.tip)return false;say(level.tip);void msgEl.offsetWidth;msgEl.classList.add('tip');return true}
+// each level opens at its saved camera angle (yaw); the editor saves the angle it's left at
+function startView(){camTo={...camTo,yaw:typeof level.yaw==='number'?level.yaw:45};cam={...camTo};camAnim=null}
 
 function turnCells(s){const nd=(S.d+s+4)%4;return{dest:[S.x+DX[nd],S.y+DY[nd]],corner:[S.x+DX[S.d]+DX[nd],S.y+DY[S.d]+DY[nd]]}}
 function turnBlockers(s){
@@ -256,7 +262,7 @@ const countsAsMove=(a,held)=>!!held||a==='grab';
 function run(a){
   if(a==='camL'||a==='camR'){ // step to the next 45+90k view in that direction, even after free rotation
     const f=(cam.yaw-45)/90,k=a==='camR'?Math.floor(f+1e-3)+1:Math.ceil(f-1e-3)-1;
-    camTo={...camTo,yaw:45+90*k};camAnim={from:{...cam},to:camTo,t0:performance.now()};return}
+    camTo={...camTo,yaw:45+90*k};camAnim={from:{...cam},to:camTo,t0:performance.now()};if(editing)saveLevel();return}
   if(a==='reset'){reset();return}
   if(a==='undo'){if(hist.length){S=hist.pop();anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};say('');hud()}return}
   if(anim){pending=a;return}
@@ -455,7 +461,7 @@ let editing=false,tool='wall',edDir=0,hover=null,edHist=[];
 $('tools').innerHTML=TOOLS.map(([id,n])=>`<button data-tool="${id}">${n}</button>`).join('');
 function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(b=>b.classList.toggle('on',b.dataset.tool===t))}
 function setDir(d){edDir=(d+4)%4;$('dirBtn').firstChild.textContent='Facing '+'NESW'[edDir]}
-function saveLevel(){try{localStorage.setItem(LSKEY,JSON.stringify(level))}catch(e){}$('lvlText').value=JSON.stringify(level)}
+function saveLevel(){if(editing)level.yaw=((Math.round(camTo.yaw)%360)+360)%360;try{localStorage.setItem(LSKEY,JSON.stringify(level))}catch(e){}$('lvlText').value=JSON.stringify(level)}
 function commit(){saveLevel();reset();clearSolve()}
 function rampIndexAt(x,y){return level.ramps.findIndex(([rx,ry,r])=>(rx===x&&ry===y)||(rx+DX[r]===x&&ry+DY[r]===y))}
 function applyTool(x,y,erase,layer){
@@ -562,7 +568,7 @@ function setMode(ed){
   editing=ed;document.body.classList.toggle('editing',ed);hover=null;anim=null;pending=null;
   $('modeBtn').textContent=ed?'Play this level':'Edit level';
   $('sub').textContent=ed?'Build a level. Each change is checked against the same rules the game uses.':'Guide the bot to pick up the crates and place them onto the round pads.';
-  reset();if(src==='mine')saveLevel();say(ed?'Pick a tool and click the board.':src==='mine'?'Testing your level. Edit level takes you back.':'');
+  reset();startView();if(src==='mine')saveLevel();say(ed?'Pick a tool and click the board.':src==='mine'?'Testing your level. Edit level takes you back.':'');if(!ed)showTip();
 }
 function edKey(e){
   const k=e.key.toLowerCase();if(e.metaKey||e.ctrlKey)return;
@@ -595,7 +601,7 @@ fig.addEventListener('pointerdown',e=>{
 fig.addEventListener('pointermove',e=>{if(!spin)return;
   if(!spin.moved&&Math.hypot(e.clientX-spin.x,e.clientY-spin.y)>6){spin.moved=true;camAnim=null;spin.yaw=cam.yaw;fig.style.cursor='grabbing'}
   if(spin.moved){cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}}});
-fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig.style.cursor='';
+fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig.style.cursor='';if(sp.moved&&editing)saveLevel();
   if(!sp.moved&&editing&&!sp.shift){const er=sp.btn===2,c=pick(e),tg=edTarget(c,er);if(tg)applyTool(tg[0],tg[1],er,(er||tool==='erase')&&c.side?c.layer:undefined)}});
 fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
@@ -609,6 +615,7 @@ document.querySelectorAll('[data-tool]').forEach(b=>b.addEventListener('click',(
 $('dirBtn').addEventListener('click',()=>setDir(edDir+1));
 $('edUndo').addEventListener('click',()=>{if(edHist.length){level=JSON.parse(edHist.pop());commit();say('Undone.')}else say('Nothing to undo',true)});
 $('modeBtn').addEventListener('click',()=>setMode(!editing));
+$('tipIn').addEventListener('input',e=>{const v=e.target.value.trim();if(v)level.tip=v;else delete level.tip;saveLevel()});
 $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if(e.target.checked)delete level.noLift;else level.noLift=true;commit();
   say(e.target.checked?'Raise/Lower is available in this level.':'Raise/Lower is turned off in this level.')});
 // ---- solver: breadth-first search over every reachable position, using the real move rules ----
@@ -693,7 +700,7 @@ function playLevel(id){
   stopPlayback();if(solver)stopSolve('');if(src==='mine')mine=level;
   src=id;level=id==='mine'?mine:JSON.parse(JSON.stringify(REPO.find(L=>L.id===id)));
   solution=null;$('playSol').hidden=true;reset();lvlButtons();fig.focus({preventScroll:true});
-  say(id==='mine'?'Your level from the editor.':'');
+  startView();say(id==='mine'?'Your level from the editor.':'');showTip();
 }
 const nextLevel=()=>{const i=REPO.findIndex(L=>L.id===src);if(i>=0&&i<REPO.length-1)playLevel(REPO[i+1].id)};
 $('nextBig').addEventListener('pointerdown',e=>e.stopPropagation());

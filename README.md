@@ -49,7 +49,7 @@ The page loads them from `levels/levels.js`, which bundles the JSON files so it 
 python3 tools/build_levels.py
 ```
 
-Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play.
+Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play. Optional `"yaw"` is the camera angle in degrees the level opens at (the editor saves the angle you leave it at; default 45), and optional `"tip"` is a line of text shown, with a short flash, when the level starts.
 
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
