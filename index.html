@@ -266,7 +266,7 @@ function run(a){
   hist.push(old);if(countsAsMove(a,old.held))S.moves++;say('');
   if(old.held&&!S.held){ // put down: lower the crate smoothly from where it was carried to where it now rests
     const fx=S.x+DX[S.d],fy=S.y+DY[S.d],layer=S.g[fy][fx].length-1,from=Math.max(old.z+old.fork,layer)+.19;
-    drop={x:fx,y:fy,layer,from,t0:performance.now(),dur:200+220*(from-layer)}}
+    drop={x:fx,y:fy,layer,from,t0:performance.now(),dur:170} // same speed as Raise/Lower}
   if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(bestKnown()?S.moves<=bestKnown()?' That matches the best possible.':' The best possible is '+bestKnown()+'.':'')+(src!=='mine'&&REPO.findIndex(L=>L.id===src)<REPO.length-1?'':''));
   anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
 }
