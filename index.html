@@ -68,7 +68,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1 id="ttl">Lifter Bot</h1><button id="testBtn" class="hot edit-only" style="padding:6px 16px;align-self:center">Test this level</button><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
+<header><h1 id="ttl">Lifter Bot</h1><button id="testBtn" class="hot edit-only" style="padding:6px 16px;align-self:center">Test this level</button><button id="backEd" class="hot play-only" style="padding:6px 16px;align-self:center" hidden>Edit level</button><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span class="hm"><i id="mv">0</i> <span id="mvl">moves</span></span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
@@ -275,7 +275,7 @@ function hud(){
   const done=!!(padSet&&padSet.size&&!S.held&&allPadsOK());
   $('par').textContent=done&&bestKnown()?'· best '+bestKnown():''; // best is only revealed once the level is complete
   $('hud').classList.toggle('done',done);
-  try{const i=REPO.findIndex(L=>L.id===src);$('nextBig').hidden=editing||i<0||i>=REPO.length-1||!$('hud').classList.contains('done');$('hl').textContent=REPO.length?lvlName(src):''}catch(e){} // REPO isn't defined yet on the first call
+  try{const i=REPO.findIndex(L=>L.id===src);$('nextBig').hidden=editing||i<0||i>=REPO.length-1||!$('hud').classList.contains('done');$('hl').textContent=REPO.length?lvlName(src):'';$('backEd').hidden=editing||src!=='mine'}catch(e){} // REPO isn't defined yet on the first call
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
   let n=0;for(const p of padSet){const[x,y]=p.split(',').map(Number);if(padOK(x,y))n++}
@@ -673,6 +673,7 @@ $('checkBtn').addEventListener('click',startSolve);
 $('playSol').addEventListener('click',playSolution);
 addEventListener('keydown',()=>{if(playT){stopPlayback();say('Playback stopped.')}},true);
 $('testBtn').addEventListener('click',()=>setMode(false));
+$('backEd').addEventListener('click',()=>setMode(true));
 let clearArm=0;
 $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
   if(performance.now()-clearArm>3000){clearArm=performance.now();b.textContent='Click again to clear';setTimeout(()=>b.textContent='Clear board',3000);return}
