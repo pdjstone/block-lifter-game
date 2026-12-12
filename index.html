@@ -715,17 +715,25 @@ const regionPath=(R,i)=>{const p=[];for(;i>0;i=R.par[i])p.push(R.how[i]);return 
 const unfilled=()=>{let n=0;for(const k of padSet)if(!padOK(...k.split(',').map(Number)))n++;return n};
 // lower bound on the moves still needed, in units of moves: every pad needs its own crate, and a crate that isn't held
 // needs a pick-up and a put-down plus at least one move per cell it travels (a turn carries it one cell diagonally).
-// Ramps can carry a crate several cells in one move, so on levels with ramps only the pick-up and put-down are counted.
+// Movable ramp pieces can make slopes anywhere, so on levels with them only the pick-up and put-down are counted.
 // Infinity means some pad can never be filled from here.
 let hFar=true,padDist=new Map();
-// Without ramps the bot never changes height, so a carried crate can never pass a wall two or more above the bot's level.
+// The bot can't climb higher than the tops of the fixed ramps, so a carried crate can never pass a wall two or more above that.
 // For each pad: how many moves a crate needs at least to get there from each cell (a turn carries it one cell diagonally;
-// it may overhang the edge by a cell). 1e6 = it can never get there.
-function padDistances(){padDist=new Map();const W=GW+2,H=GH+2,z0=S.z;
-  const blocked=(x,y)=>{if(!ing(x,y))return false;let w=0;const st=S.g[y][x];while(st[w]==='w')w++;return w>=z0+2};
+// it may overhang the edge by a cell; one drive over a ramp, or a chain of them, can carry it right along the ramp's line).
+// 1e6 = it can never get there.
+function padDistances(){padDist=new Map();const W=GW+2,H=GH+2;let zMax=S.z;
+  for(const[x,y]of level.ramps)if(ing(x,y)&&RAMP[y][x])zMax=Math.max(zMax,RAMP[y][x].b+1);
+  const blocked=(x,y)=>{if(!ing(x,y))return false;let w=0;const st=S.g[y][x];while(st[w]==='w')w++;return w>=zMax+2};
+  const jumps=new Map(); // cell -> cells one ramp drive away
+  for(const[x,y,r]of level.ramps){let ax=x,ay=y;while(ing(ax-DX[r],ay-DY[r])&&RAMP[ay-DY[r]][ax-DX[r]]&&RAMP[ay-DY[r]][ax-DX[r]].r===r){ax-=DX[r];ay-=DY[r]}
+    let bx=x,by=y;while(ing(bx+DX[r],by+DY[r])&&RAMP[by+DY[r]][bx+DX[r]]&&RAMP[by+DY[r]][bx+DX[r]].r===r){bx+=DX[r];by+=DY[r]}
+    const line=[];for(let k=-2;;k++){const cx=ax+DX[r]*k,cy=ay+DY[r]*k;line.push([cx,cy]);if(cx===bx+DX[r]*2&&cy===by+DY[r]*2)break}
+    for(const a of line){const key=a.join();if(!jumps.has(key))jumps.set(key,[]);for(const b of line)if(b!==a)jumps.get(key).push(b)}}
   for(const k of padSet){const[px,py]=k.split(',').map(Number),D=new Array(W*H).fill(1e6),q=[[px,py]];D[(py+1)*W+px+1]=0;
-    for(let i=0;i<q.length;i++){const[x,y]=q[i],d=D[(y+1)*W+x+1];
-      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<-1||ny<-1||nx>GW||ny>GH||blocked(nx,ny))continue;
+    for(let i=0;i<q.length;i++){const[x,y]=q[i],d=D[(y+1)*W+x+1],nb=[];
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)nb.push([x+dx,y+dy]);for(const c of jumps.get(x+','+y)||[])nb.push(c);
+      for(const[nx,ny]of nb){if(nx<-1||ny<-1||nx>GW||ny>GH||blocked(nx,ny))continue;
         const j=(ny+1)*W+nx+1;if(D[j]>d+1){D[j]=d+1;q.push([nx,ny])}}}
     padDist.set(k,D)}}
 function hcost(){
@@ -754,7 +762,7 @@ function startSolve(w=1,lb=0){ // w>1: a quicker search that finds a solution bu
   const e0=encState(S),S0=S,R=region(S),k0='E'+R.canon+'#'+layoutKey(S);S=S0;solution=null;solutionCost=0;$('playSol').hidden=true;
   // cost: counted moves first (empty-handed driving is free), then fewest actions overall as a tie-break
   solver={nodes:[k0],entry:[e0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),heap:new Heap(),
-    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift'],h0:0,w,lb};hFar=!level.ramps.length&&!Object.values(level.cells).some(st=>st.some(c=>/^[lh]/.test(c)));if(hFar)padDistances();solver.h0=hcost();
+    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift'],h0:0,w,lb};hFar=!Object.values(level.cells).some(st=>st.some(c=>/^[lh]/.test(c)));/* movable ramp pieces can build slopes anywhere: then only pick-ups and put-downs count */if(hFar)padDistances();solver.h0=hcost();
   $('checkBtn').textContent='Stop checking';say(w>1?'No luck yet. Looking for any solution…':'Checking…');setTimeout(solveStep,0);
 }
 function solvePath(s,u){const segs=[];

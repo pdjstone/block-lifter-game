@@ -70,7 +70,8 @@ Each level file can carry an optional `"best"` (fewest moves, as found by Check 
 | `level-07.json` | 6×6 | Level 06's layout with arrow and double-arrow crates and pads | 38 moves |
 | `level-08.json` | 6×5 | Two crates; one becomes the landing for a ramp so the other can reach a pad on a wall. No Raise/Lower | 25 moves |
 | `level-09.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
-| `level-10.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
+| `level-10.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 68 moves (best found, not proven; at least 44) |
+| `level-11.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
 
 ## Design notes
 
