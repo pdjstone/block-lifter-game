@@ -275,6 +275,17 @@ function act(a){
 }
 // only pick-ups and put-downs, plus anything done while carrying a crate, count as moves
 const countsAsMove=(a,held)=>!!held||a==='grab';
+// Holding Forward or Back drives on smoothly: speed up into the first square, cruise through the next ones, and ease to a stop on release
+let driveHold=null;
+const easeOf=(A,t)=>A.ease==='in'?t*t:A.ease==='lin'?t:A.ease==='out'?1-(1-t)**2:t<.5?2*t*t:1-(-2*t+2)**2/2;
+function startDrive(a,ease){const before=anim;run(a);if(anim&&anim!==before){anim.ease=ease;if(ease==='in')anim.dur*=2;return true}return false}
+function chainDrive(last){if(!startDrive(driveHold,last.ease==='in'||last.ease==='lin'?'lin':'in'))driveHold=null} // blocked: stop until pressed again
+function holdDrive(a){if(editing||driveHold===a)return;driveHold=a;if(!anim&&!startDrive(a,'in'))driveHold=null}
+function releaseDrive(a){if(a&&driveHold!==a)return;driveHold=null;
+  if(!anim||(anim.ease!=='in'&&anim.ease!=='lin'))return;const now=performance.now(),t=Math.min(1,(now-anim.t0)/anim.dur);
+  const e=easeOf(anim,t),v=(anim.ease==='in'?2*t:1)/anim.dur,r=1-e;if(r<=0)return;
+  const cur={};for(const k in anim.from)cur[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;
+  anim={from:cur,to:anim.to,t0:now,dur:v>0?Math.min(300,Math.max(60,2*r/v)):170,ease:'out'}}
 function run(a){
   if(a==='camL'||a==='camR'){ // step to the next 45+90k view in that direction, even after free rotation
     const f=(cam.yaw-45)/90,k=a==='camR'?Math.floor(f+1e-3)+1:Math.ceil(f-1e-3)-1;
@@ -385,7 +396,7 @@ function draw(now){
   ctx.clearRect(0,0,W,Hh);
   if(camAnim){const t=Math.min(1,(now-camAnim.t0)/380),e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in cam)cam[k]=camAnim.from[k]+(camAnim.to[k]-camAnim.from[k])*e;if(t>=1)camAnim=null}
   fit();
-  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){anim=null;if(pending){const p=pending;pending=null;run(p)}}}
+  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(pending){const p=pending;pending=null;run(p)}else if(driveHold)chainDrive(last)}}
   const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
   // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
   const M=editing&&tool==='floor'?GHOSTM:editing?1:0,FT=[];for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
@@ -458,8 +469,13 @@ function prongGeom(cx,cy,ux,uy,sgn,st){
 function drawProng(g,z){ctx.lineCap='round';ctx.strokeStyle='#454c57';ctx.lineWidth=Math.max(2,TW*.045);
   ctx.beginPath();ctx.moveTo(...P(g[0],g[1],z));ctx.lineTo(...P(g[2],g[3],z));ctx.stroke();ctx.lineWidth=1}
 const KEYS={ArrowUp:'fwd',w:'fwd',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right',r:'lift',f:'lift',' ':'grab',q:'camL',e:'camR'};
-addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(editing){edKey(e);return}const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();run(a)}});
-document.querySelectorAll('[data-a]').forEach(b=>b.addEventListener('click',()=>run(b.dataset.a)));
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))return;if(editing){edKey(e);return}const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a&&!e.metaKey&&!e.ctrlKey){e.preventDefault();if(a==='fwd'||a==='back'){if(!e.repeat)holdDrive(a)}else run(a)}});
+addEventListener('keyup',e=>{const a=KEYS[e.key.length===1?e.key.toLowerCase():e.key];if(a==='fwd'||a==='back')releaseDrive(a)});
+addEventListener('blur',()=>releaseDrive());
+document.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a,drive=a==='fwd'||a==='back';
+  b.addEventListener('click',e=>{if(!drive||e.detail===0)run(a)}); // Forward/Back by pointer go through the hold below; Enter/Space still click
+  if(drive){b.addEventListener('pointerdown',e=>{if(e.button)return;b.setPointerCapture?.(e.pointerId);holdDrive(a)});
+    for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>releaseDrive(a))}});
 // reset needs a 2 second hold (button or X key)
 const rb=$('resetBtn');let holdT=null;
 let holdAt=0;const HOLDMSG='Keep holding to reset…';
@@ -488,8 +504,9 @@ addEventListener('blur',holdStop);
     const fin=!$('nextBig').hidden; // level complete: A or B goes on to the next level
     if(fin&&((down[0]&&!prev[0])||(down[1]&&!prev[1]))){nextLevel();for(const k in prev)delete prev[k];Object.assign(prev,down);return}
     for(const i in GP){const a=GP[i];
-      if(down[i]&&!prev[i]){run(a);rep[i]=now+350} // drive and turn repeat while held
-      else if(down[i]&&i>=12&&now>=rep[i]){run(a);rep[i]=now+200}}
+      if(i==12||i==13){if(down[i]&&!prev[i])holdDrive(a);else if(!down[i]&&prev[i])releaseDrive(a);continue} // Forward/Back drive on while held
+      if(down[i]&&!prev[i]){run(a);rep[i]=now+350} // turns repeat while held
+      else if(down[i]&&i>=14&&now>=rep[i]){run(a);rep[i]=now+200}}
     if(down[9]&&!prev[9]&&!$('nextBig').hidden)nextLevel();
     if(down[8]&&!prev[8])holdStart();if(!down[8]&&prev[8])holdStop();
     for(const k in prev)delete prev[k];Object.assign(prev,down)};
