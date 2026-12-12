@@ -179,13 +179,14 @@ function surfaceAt(px,py){
 function say(t,bad){msgEl.textContent=t;msgEl.className=bad?'bad':''}
 // player progress, kept in this browser: fewest moves per completed level, keyed by a hash of the level's layout
 // (so reordering levels keeps progress, and a changed layout starts fresh)
-const PKEY='lifterbot.progress';let prog={};try{prog=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){}
+// completed levels: level id -> fewest moves (ids are permanent, so renumbering levels keeps ticks in place)
+const PKEY='lifterbot.progress.v2',OLDPKEY='lifterbot.progress';let prog={};try{prog=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){}
 function lvlHash(L){const t=JSON.stringify([L.w,L.h,L.floor||null,L.bot,L.cells,L.ramps,L.pads,!!L.noLift]);let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;return h.toString(36)}
 // the level being played and its position (with undo history) are kept in this browser, so a return to the page carries on where the player left off
 const PLAYKEY='lifterbot.play';let playReady=false;
 function savePlay(){if(!playReady||editing)return;try{localStorage.setItem(PLAYKEY,JSON.stringify({src,h:lvlHash(level),S,hist:hist.slice(-300),yaw:camTo.yaw}))}catch(e){}}
 addEventListener('pagehide',savePlay);document.addEventListener('visibilitychange',()=>{if(document.hidden)savePlay()});
-function recordWin(L,moves){const k=lvlHash(L);if(!prog[k]||moves<prog[k]){prog[k]=moves;try{localStorage.setItem(PKEY,JSON.stringify(prog))}catch(e){}}}
+function recordWin(L,moves){const k=L.id;if(!prog[k]||moves<prog[k]){prog[k]=moves;try{localStorage.setItem(PKEY,JSON.stringify(prog))}catch(e){}}}
 // a level's tip shows in the status line when it starts, with a short flash so it reads as new
 function showTip(){if(!level.tip)return false;say(level.tip);void msgEl.offsetWidth;msgEl.classList.add('tip');return true}
 // each level opens at its saved camera angle (yaw); the editor saves the angle it's left at
@@ -312,7 +313,7 @@ function hud(){
   const done=!!(padSet&&padSet.size&&!S.held&&allPadsOK());
   $('par').textContent=done&&bestKnown()?'· best '+bestKnown():''; // best is only revealed once the level is complete
   $('hud').classList.toggle('done',done);
-  try{const i=REPO.findIndex(L=>L.id===src);$('nextBig').hidden=editing||i<0||i>=REPO.length-1||!$('hud').classList.contains('done');$('hl').textContent=REPO.length?lvlName(src):'';{const pb=src!=='mine'?prog[lvlHash(level)]:0;$('pb').textContent=pb?'· your best '+pb:''}$('backEd').hidden=editing||src!=='mine'}catch(e){} // REPO isn't defined yet on the first call
+  try{const i=REPO.findIndex(L=>L.id===src);$('nextBig').hidden=editing||i<0||i>=REPO.length-1||!$('hud').classList.contains('done');$('hl').textContent=REPO.length?lvlName(src):'';{const pb=src!=='mine'?prog[src]:0;$('pb').textContent=pb?'· your best '+pb:''}$('backEd').hidden=editing||src!=='mine'}catch(e){} // REPO isn't defined yet on the first call
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
   savePlay();
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
@@ -821,11 +822,15 @@ $('clearBtn').addEventListener('click',()=>{const b=$('clearBtn');
   edHist.push(JSON.stringify(level));level={v:1,w:5,h:5,bot:[0,4,0],cells:{},ramps:[],pads:[]};commit();b.textContent='Clear board';clearArm=0;say('Board cleared. Undo brings it back.')});
 // ---- levels from the repo (levels/levels.js, built from levels/*.json) ----
 const REPO=Array.isArray(window.LEVELS)?window.LEVELS:[];
+// one-off move of older saves, which were keyed by the level's layout, to level ids
+try{const old=JSON.parse(localStorage.getItem(OLDPKEY)||'null');
+  if(old){for(const L of REPO){const m=old[lvlHash(L)];if(m&&(!prog[L.id]||m<prog[L.id]))prog[L.id]=m}
+    localStorage.setItem(PKEY,JSON.stringify(prog));localStorage.removeItem(OLDPKEY)}}catch(e){}
 let src='mine',mine=level; // src: 'mine' (the editor's level) or a repo level id
 function bestKnown(){return typeof solution!=='undefined'&&solution?solutionCost:level.best||0}
 function lvlName(id){const i=REPO.findIndex(L=>L.id===id);return i<0?'My level':'Level '+(i+1)}
 function lvlButtons(){
-  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,String(i+1)+(prog[lvlHash(L)]?' ✓':''),prog[lvlHash(L)]]),['mine','My level']].map(([id,n,pb])=>`<button data-lvl="${id}" class="${id===src?'on':''}"${pb?` title="Done, your best ${pb} moves"`:''}>${n}</button>`).join('');
+  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,String(i+1)+(prog[L.id]?' ✓':''),prog[L.id]]),['mine','My level']].map(([id,n,pb])=>`<button data-lvl="${id}" class="${id===src?'on':''}"${pb?` title="Done, your best ${pb} moves"`:''}>${n}</button>`).join('');
   document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>playLevel(b.dataset.lvl)));
   try{showEd()}catch(e){} // not defined yet during start-up
 
@@ -854,12 +859,14 @@ $('loadBtn').addEventListener('click',()=>{
     &&L.ramps.every(r=>okXY(r[0],r[1])&&[0,1,2,3].includes(r[2]))&&L.pads.every(p=>okXY(p[0],p[1]));
   if(!ok){say('That level text is missing parts or has bad values',true);return}
   L.bot[2]=[0,1,2,3].includes(L.bot[2])?L.bot[2]:0;
+  delete L.id; // ids belong to the levels in the repo; a pasted copy is a new level
   edHist.push(JSON.stringify(level));level=L;commit();say('Level loaded.');
 });
 setTool('wall');setDir(0);
 const ro=new ResizeObserver(size);ro.observe(fig);
 reset();saveLevel();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
 {let P=null;try{P=JSON.parse(localStorage.getItem(PLAYKEY)||'null')}catch(e){}
+  if(P&&P.src!=='mine'&&!REPO.some(L=>L.id===P.src)){const L=REPO.find(L=>lvlHash(L)===P.h);if(L)P.src=L.id} // older saves named the level by its number: find it by layout
   const okSrc=!!P&&(P.src==='mine'||REPO.some(L=>L.id===P.src));
   if(okSrc)playLevel(P.src);else if(REPO.length)playLevel(REPO[0].id);
   if(okSrc&&P.h===lvlHash(level)&&P.S&&Array.isArray(P.S.g)){ // same layout as when saved: put the bot and crates back

@@ -59,6 +59,8 @@ python3 tools/build_levels.py
 
 Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play. Optional `"yaw"` is the camera angle in degrees the level opens at (the editor saves the angle you leave it at; default 45), and optional `"tip"` is a line of text shown, with a short flash, when the level starts.
 
+Every level in the repo also has a permanent random `"id"` (8 letters and digits, never shown to players). `tools/build_levels.py` gives a new level one and writes it into the file. Players' ticks, personal bests and saved games are stored against it, so levels can be renumbered or reordered by renaming the files without mixing up anyone's progress. Never change or reuse an id. A level pasted into the editor drops its id, since a copy is a new level.
+
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
 | `level-01.json` | 4×4 | Three crates, three pads, an L of wall in one corner, no Raise/Lower | 11 moves |
