@@ -95,7 +95,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     </div>
     <div class="card play-only gp-only" id="gpCard">
       <h2>Gamepad</h2>
-      <p class="note gpmap"><b>D-pad / stick</b> drive and turn<br><b>A</b> pick up / put down<br><b class="lift-k">X</b><span class="lift-k"> raise / lower<br></span><b>LB / RB</b> rotate the board<br><b>Start</b> next level<br><b>Hold Select</b> reset</p>
+      <p class="note gpmap"><b>D-pad / stick</b> drive and turn<br><b>A</b> pick up / put down<br><b class="lift-k">B</b><span class="lift-k"> raise / lower<br></span><b>LB / RB</b> rotate the board<br><b>A / B / Start</b> next level, once complete<br><b>Hold Select</b> reset</p>
     </div>
     <div class="card play-only" id="ctlCard">
       <div class="pad">
@@ -474,7 +474,7 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='x'&&!e.metaKey&&!e.ctrl
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='x')holdStop()});
 addEventListener('blur',holdStop);
 // ---- gamepad (standard mapping): the on-screen controls hide while a pad is in use, and come back on touch or unplug ----
-{const GP={12:'fwd',13:'back',14:'left',15:'right',0:'grab',2:'lift',4:'camL',5:'camR'},prev={},rep={};
+{const GP={12:'fwd',13:'back',14:'left',15:'right',0:'grab',1:'lift',4:'camL',5:'camR'},prev={},rep={};
   const useGP=on=>{document.body.classList.toggle('gamepad',on);if(on)say('Gamepad ready')};
   addEventListener('gamepadconnected',()=>useGP(true));
   addEventListener('gamepaddisconnected',()=>{if(![...navigator.getGamepads()].some(Boolean))useGP(false)});
@@ -485,6 +485,8 @@ addEventListener('blur',holdStop);
       const ax=g.axes[0]||0,ay=g.axes[1]||0;if(ay<-.6)down[12]=1;if(ay>.6)down[13]=1;if(ax<-.6)down[14]=1;if(ax>.6)down[15]=1}
     if(Object.keys(down).length&&!document.body.classList.contains('gamepad'))useGP(true);
     if(editing){Object.assign(prev,down);for(const k in prev)if(!down[k])delete prev[k];return}
+    const fin=!$('nextBig').hidden; // level complete: A or B goes on to the next level
+    if(fin&&((down[0]&&!prev[0])||(down[1]&&!prev[1]))){nextLevel();for(const k in prev)delete prev[k];Object.assign(prev,down);return}
     for(const i in GP){const a=GP[i];
       if(down[i]&&!prev[i]){run(a);rep[i]=now+350} // drive and turn repeat while held
       else if(down[i]&&i>=12&&now>=rep[i]){run(a);rep[i]=now+200}}
