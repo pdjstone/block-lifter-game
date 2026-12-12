@@ -174,6 +174,10 @@ function say(t,bad){msgEl.textContent=t;msgEl.className=bad?'bad':''}
 // (so reordering levels keeps progress, and a changed layout starts fresh)
 const PKEY='lifterbot.progress';let prog={};try{prog=JSON.parse(localStorage.getItem(PKEY)||'{}')||{}}catch(e){}
 function lvlHash(L){const t=JSON.stringify([L.w,L.h,L.floor||null,L.bot,L.cells,L.ramps,L.pads,!!L.noLift]);let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;return h.toString(36)}
+// the level being played and its position (with undo history) are kept in this browser, so a return to the page carries on where the player left off
+const PLAYKEY='lifterbot.play';let playReady=false;
+function savePlay(){if(!playReady||editing)return;try{localStorage.setItem(PLAYKEY,JSON.stringify({src,h:lvlHash(level),S,hist:hist.slice(-300),yaw:camTo.yaw}))}catch(e){}}
+addEventListener('pagehide',savePlay);document.addEventListener('visibilitychange',()=>{if(document.hidden)savePlay()});
 function recordWin(L,moves){const k=lvlHash(L);if(!prog[k]||moves<prog[k]){prog[k]=moves;try{localStorage.setItem(PKEY,JSON.stringify(prog))}catch(e){}}}
 // a level's tip shows in the status line when it starts, with a short flash so it reads as new
 function showTip(){if(!level.tip)return false;say(level.tip);void msgEl.offsetWidth;msgEl.classList.add('tip');return true}
@@ -289,6 +293,7 @@ function hud(){
   $('hud').classList.toggle('done',done);
   try{const i=REPO.findIndex(L=>L.id===src);$('nextBig').hidden=editing||i<0||i>=REPO.length-1||!$('hud').classList.contains('done');$('hl').textContent=REPO.length?lvlName(src):'';{const pb=src!=='mine'?prog[lvlHash(level)]:0;$('pb').textContent=pb?'· your best '+pb:''}$('backEd').hidden=editing||src!=='mine'}catch(e){} // REPO isn't defined yet on the first call
   $('grabBtn').firstChild.textContent=S.held?'Put down':'Pick up';
+  savePlay();
   $('liftBtn').firstChild.textContent=S.fork?'Lower':'Raise';
   let n=0;for(const p of padSet){const[x,y]=p.split(',').map(Number);if(padOK(x,y))n++}
   $('hp').textContent=n+'/'+padSet.size;
@@ -731,7 +736,14 @@ $('loadBtn').addEventListener('click',()=>{
 setTool('wall');setDir(0);
 const ro=new ResizeObserver(size);ro.observe(fig);
 reset();saveLevel();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive forward and pick up the crate.');fig.focus({preventScroll:true});requestAnimationFrame(draw);
-if(REPO.length)playLevel(REPO[0].id);
+{let P=null;try{P=JSON.parse(localStorage.getItem(PLAYKEY)||'null')}catch(e){}
+  const okSrc=!!P&&(P.src==='mine'||REPO.some(L=>L.id===P.src));
+  if(okSrc)playLevel(P.src);else if(REPO.length)playLevel(REPO[0].id);
+  if(okSrc&&P.h===lvlHash(level)&&P.S&&Array.isArray(P.S.g)){ // same layout as when saved: put the bot and crates back
+    S=P.S;hist=Array.isArray(P.hist)?P.hist:[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};
+    if(typeof P.yaw==='number'){camTo={...camTo,yaw:P.yaw};cam={...camTo};camAnim=null}
+    if(S.moves)say('');hud()}
+  playReady=true;savePlay()}
 // Edit a copy is hidden for players (copying a set level into the editor would let them run the solver on it): hold the title for 2 seconds to show or hide it (remembered in this browser)
 const EDKEY='lifterbot.editor';let edOn=false;try{edOn=localStorage.getItem(EDKEY)==='1'}catch(e){}
 const showEd=()=>{$('copyLvl').hidden=!edOn||REPO.findIndex(L=>L.id===src)<0};showEd();
