@@ -17,7 +17,7 @@ Open `index.html` in a browser. It is a single self-contained file.
 | Drag the board | Turn the camera freely (in the editor: a plain click places; with Floor tile use right-drag or Shift+drag) |
 | Hold X (2 s) | Reset level |
 
-Gamepads work too (standard mapping): D-pad or left stick to drive and turn, A pick up / put down, B raise / lower, right stick (or LB / RB) rotates the board, A, B or Start next level once a level is complete, hold Select to reset. The on-screen controls hide while a gamepad is in use and come back on touch or when it's unplugged.
+Gamepads work too (standard mapping): D-pad or left stick to drive and turn, A pick up / put down, B raise / lower, right stick (or LB / RB) rotates the board, A, B or Start next level once a level is complete, hold X (or Select) to reset. The on-screen controls hide while a gamepad is in use and come back on touch or when it's unplugged.
 
 ## Move counting
 

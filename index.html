@@ -96,7 +96,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     </div>
     <div class="card play-only gp-only" id="gpCard">
       <h2>Gamepad</h2>
-      <p class="note gpmap"><b>D-pad / left stick</b> drive and turn<br><b>A</b> pick up / put down<br><b class="lift-k">B</b><span class="lift-k"> raise / lower<br></span><b>Right stick</b> rotate the board<br><b>A / B / Start</b> next level, once complete<br><b>Hold Select</b> reset</p>
+      <p class="note gpmap"><b>D-pad / left stick</b> drive and turn<br><b>A</b> pick up / put down<br><b class="lift-k">B</b><span class="lift-k"> raise / lower<br></span><b>Right stick</b> rotate the board<br><b>A / B / Start</b> next level, once complete<br><b>Hold X</b> reset</p>
     </div>
     <div class="card play-only" id="ctlCard">
       <div class="pad">
@@ -513,7 +513,8 @@ addEventListener('blur',holdStop);
       if(down[i]&&!prev[i]){run(a);rep[i]=now+350} // turns repeat while held
       else if(down[i]&&i>=14&&now>=rep[i]){run(a);rep[i]=now+200}}
     if(down[9]&&!prev[9]&&!$('nextBig').hidden)nextLevel();
-    if(down[8]&&!prev[8])holdStart();if(!down[8]&&prev[8])holdStop();
+    const rs=down[2]||down[8],wasRs=prev[2]||prev[8]; // hold X (or Select) for 2 seconds to reset
+    if(rs&&!wasRs)holdStart();if(!rs&&wasRs)holdStop();
     for(const k in prev)delete prev[k];Object.assign(prev,down)};
   requestAnimationFrame(poll)}
 // ---- level designer ----
