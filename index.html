@@ -263,7 +263,7 @@ function act(a){
     if(!isCrate(st[h-1]))return{why:"Walls can't be lifted",cells:[[fx,fy]]};
     const need=h-1-S.z;
     if(need<0||need>MAXF)return{why:'That crate is out of reach',cells:[[fx,fy]]};
-    if(S.fork!==need)return{why:level.noLift?'That crate is out of reach':(S.fork<need?'Raise':'Lower')+' the forks to reach that crate',cells:[[fx,fy]]};
+    if(S.fork!==need){if(level.noLift)return{why:'That crate is out of reach',cells:[[fx,fy]]};S.fork=need} // pick up raises or lowers the empty forks to the crate first
     S.held=st.pop();return null;
   }
 }

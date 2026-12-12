@@ -13,7 +13,7 @@ Agreed rules for the prototype (December 2026).
 ## Lifting
 - Forks raise a carried block only 1 level (levels 0 and 1, relative to the bot's height). A raised block clears obstacles one level higher.
 - Raise/lower is a single toggle. "Put down" auto-lowers a raised load first if that lets it land.
-- Pick the top crate of a stack when the fork level matches its base. Drop only onto a stack exactly at load level (no dropping from above).
+- Pick the top crate of a stack whose base is at fork level 0 or 1. Pick up raises or lowers the empty forks to the crate first (unless the level turns Raise/Lower off). Drop only onto a stack exactly at load level (no dropping from above).
 - A carried block may overhang the edge of the field, but can't be put down off the edge.
 
 ## Terrain and ramps
