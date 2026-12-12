@@ -117,7 +117,7 @@ const LEVEL={bot:[1,8,0],
   // symbol 'lo'/'hi' = movable ramp piece, rot = uphill direction
   crates:[[1,6,'arrow',0],[4,7,'bar',1],[5,8,'arrow',2],[8,2],[1,3],[1,3],[2,9,'lo',0],[4,9,'hi',2]],
   pads:[[0,0],[9,9,'bar',0],[8,6,'arrow',1],[6,8,'arrow',0]]};
-let stowV=1,S,hist,vis,anim=null,pending=null,flash=null,bump=null;
+let stowV=1,S,hist,vis,anim=null,pending=null,flash=null,bump=null,drop=null; // drop: a crate just put down, still being lowered
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),fig=document.getElementById('fig'),msgEl=document.getElementById('msg');
 const $=id=>document.getElementById(id);
 // Level format: {v:1, bot:[x,y,dir], cells:{"x,y":[codes bottom→top]}, ramps:[[x,y,dir]], pads:[[x,y,symbol?,dir?]]}
@@ -260,10 +260,13 @@ function run(a){
   if(a==='reset'){reset();return}
   if(a==='undo'){if(hist.length){S=hist.pop();anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};say('');hud()}return}
   if(anim){pending=a;return}
-  const snap=JSON.stringify(S),r=act(a);
+  const snap=JSON.stringify(S),r=act(a);if(!r)drop=null;
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);if(countsAsMove(a,old.held))S.moves++;say('');
+  if(old.held&&!S.held){ // put down: lower the crate smoothly from where it was carried to where it now rests
+    const fx=S.x+DX[S.d],fy=S.y+DY[S.d],layer=S.g[fy][fx].length-1,from=Math.max(old.z+old.fork,layer)+.19;
+    drop={x:fx,y:fy,layer,from,t0:performance.now(),dur:200+220*(from-layer)}}
   if(!editing&&padSet.size&&!S.held&&allPadsOK())say('Level complete in '+S.moves+' moves!'+(bestKnown()?S.moves<=bestKnown()?' That matches the best possible.':' The best possible is '+bestKnown()+'.':'')+(src!=='mine'&&REPO.findIndex(L=>L.id===src)<REPO.length-1?'':''));
   anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:dist>1?420:170};hud();
 }
@@ -374,19 +377,21 @@ function draw(now){
   // fade blocks that sit between the camera and the bot
   const hides=(x,y,ztop)=>fade&&ztop>bz+.05&&D(x+.5,y+.5)>bd+.3&&Math.abs(P(x+.5,y+.5,0)[0]-bs[0])<SC*1.15;
   const faded=(on,fn)=>on?()=>{ctx.globalAlpha=.28;fn();ctx.globalAlpha=1}:fn;
+  let dropZ=null;if(drop){const t=Math.min(1,(now-drop.t0)/drop.dur),e=t*t*(3-2*t);if(t>=1)drop=null;else dropZ=drop.from+(drop.layer-drop.from)*e}
+  const dz=(x,y,z)=>dropZ!=null&&x===drop.x&&y===drop.y&&z===drop.layer?dropZ:z;
   for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
     if(!inb(x,y))continue;
     const st=S.g[y][x],k=D(x+.5,y+.5);let base=0;while(st[base]==='w')base++;
-    st.forEach((t,z)=>L.push({k,z,f:faded(hides(x,y,z+1),()=>t==='w'?cube(x,y,z,1,WALL):crate(x,y,z,1,z===base&&padOK(x,y),t,undefined,t.ramp&&z===st.length-1&&!slopeOK(x,y)))}));
+    st.forEach((t,z0)=>{const z=dz(x,y,z0);L.push({k,z,f:faded(hides(x,y,z+1),()=>t==='w'?cube(x,y,z,1,WALL):crate(x,y,z,1,z0===base&&padOK(x,y),t,undefined,t.ramp&&z0===st.length-1&&!slopeOK(x,y)))})});
     if(RAMP[y][x])L.push({k,z:RAMP[y][x].b,f:faded(hides(x,y,RAMP[y][x].b+1),()=>ramp(x,y,RAMP[y][x]))});
     if(padSet.has(x+','+y))L.push({k,z:base-.02,f:()=>{const ring=[];for(let i=0;i<24;i++){const t=i/24*Math.PI*2;ring.push(P(x+.5+Math.cos(t)*.38,y+.5+Math.sin(t)*.38,base))}
       ctx.lineWidth=2.5;poly(ring,null,'#ffd36b');ctx.lineWidth=1;const pd=PADS.get(x+','+y);if(pd.s)sym(x+.5,y+.5,base+.005,pd.s,pd.r*90-90,.8,'rgba(255,211,107,.85)')}});
   }
   L.push({k:bd,z:bz+.001,f:()=>drawBot(bx,by,bz,ux,uy)});
   // forks stow along the bot's sides when empty and swing out in front to carry
-  stowV+=((S.held?0:1)-stowV)*.25;if(Math.abs(stowV-(S.held?0:1))<.01)stowV=S.held?0:1;
+  const out=S.held||dropZ!=null?0:1;stowV+=(out-stowV)*.25;if(Math.abs(stowV-out)<.01)stowV=out;
   const lift=(1-stowV)*.15; // a carried crate rides a little above its resting height, easing up as the forks slide out
-  const fh=S.held?lz-bz+lift:fz,pz=bz+fh+stowV*.25;
+  const fh=S.held?lz-bz+lift:dropZ!=null?dropZ-.04-bz:fz,pz=bz+fh+stowV*.25;
   L.push({k:D(bx+ux*.45,by+uy*.45),z:bz+.5,f:()=>drawForks(bx,by,bz,ux,uy,fh)});
   for(const sgn of[-1,1]){const pg=prongGeom(bx,by,ux,uy,sgn,stowV);L.push({k:D((pg[0]+pg[2])/2,(pg[1]+pg[3])/2),z:bz+.51,f:()=>drawProng(pg,pz)})}
   if(S.held)L.push({k:D(bx+ux,by+uy),z:lz,f:()=>crate(bx+ux-.5,by+uy-.5,lz+.04+lift,1,false,S.held,S.held.r*90-90-(S.ang-vis.ang),false,-(S.ang-vis.ang))});
