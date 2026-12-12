@@ -276,6 +276,9 @@ function run(a){
   if(a==='reset'){reset();return}
   if(a==='undo'){if(hist.length){S=hist.pop();anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};say('');hud()}return}
   if(anim){pending=a;return}
+  if(a==='grab'&&!S.held){ // a pick-up that has to move the empty forks: show the forks moving first, then the lift
+    const snap0=JSON.stringify(S),f0=S.fork,ok=!act('grab'),f1=S.fork;S=JSON.parse(snap0);
+    if(ok&&f1!==f0){hist.push(JSON.parse(snap0));S.fork=f1;anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};pending='grab';hud();return}}
   const snap=JSON.stringify(S),r=act(a);if(!r)drop=null;
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
