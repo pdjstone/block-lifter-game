@@ -398,7 +398,8 @@ function draw(now){
     for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hv})}
   for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=!inb(x,y)?0:RR?RR.b+RR.part*.5+.5:top(x,y);
     L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
-  L.sort((p,q)=>p.k-q.k||p.z-q.z).forEach(d=>d.f());
+  // depth first, then height; depths are rounded so float noise (e.g. sin(360°) ≈ -2e-16 after a full turn) can't flip a carried crate below the block it's over
+  const kq=v=>Math.round(v*1e6);L.sort((p,q)=>kq(p.k)-kq(q.k)||p.z-q.z).forEach(d=>d.f());
   requestAnimationFrame(draw);
 }
 function drawBot(cx,cy,z,ux,uy){
