@@ -68,11 +68,10 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
 </style>
 </head>
 <body>
-<header><h1 id="ttl">Lifter Bot</h1><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
+<header><h1 id="ttl">Lifter Bot</h1><button id="testBtn" class="hot edit-only" style="padding:6px 16px;align-self:center">Test this level</button><p id="sub">Guide the bot to pick up the crates and place them onto the round pads.</p></header>
 <main>
   <div class="fig" id="fig" tabindex="0" aria-label="Game field. Use arrow keys or WASD to drive."><canvas id="cv"></canvas><div id="hud" class="play-only"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span class="hm"><i id="mv">0</i> <span id="mvl">moves</span></span><span id="par"></span></div><div id="msg"></div><button id="nextBig" hidden>Next level →</button></div>
   <aside>
-    <button id="testBtn" class="hot edit-only" style="width:100%;padding:12px 18px">Test this level</button>
     <div class="card edit-only">
       <h2>Level designer</h2>
       <div class="tools" id="tools"></div>
