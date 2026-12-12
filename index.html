@@ -478,8 +478,15 @@ function applyTool(x,y,erase){
   }else if(t==='spin'){
     const pad=level.pads.find(p=>p[0]===x&&p[1]===y&&p[2]);
     if(tc&&tc.length===2)st[st.length-1]=tc[0]+(+tc[1]+1)%4;
-    else if(ri>=0){const r=level.ramps[ri];level.ramps.splice(ri,1);const nd=(r[2]+1)%4,ux=r[0]+DX[nd],uy=r[1]+DY[nd];
-      if(inb(ux,uy)&&rampIndexAt(ux,uy)<0&&(cells[ux+','+uy]||[]).length===(cells[r[0]+','+r[1]]||[]).length)level.ramps.push([r[0],r[1],nd]);else{level.ramps.splice(ri,0,r);err="No room to turn that ramp"}}
+    else if(ri>=0){
+      // turn the ramp about the cell that was clicked, to the next direction clockwise that has room (so a blocked quarter turn skips ahead, e.g. to anticlockwise)
+      const r=level.ramps[ri],up=!(r[0]===x&&r[1]===y),h=(cells[x+','+y]||[]).length;level.ramps.splice(ri,1);
+      const fits=(ox,oy)=>{const so=cells[ox+','+oy]||[],to=so[so.length-1];
+        return inb(ox,oy)&&rampIndexAt(ox,oy)<0&&so.length===h&&!(to&&/^[lh]/.test(to))&&!(level.bot[0]===ox&&level.bot[1]===oy)};
+      let done=false;
+      for(const k of[1,2,3]){const nd=(r[2]+k)%4,ox=up?x-DX[nd]:x+DX[nd],oy=up?y-DY[nd]:y+DY[nd];
+        if(fits(ox,oy)){level.ramps.push(up?[ox,oy,nd]:[x,y,nd]);done=true;break}}
+      if(!done){level.ramps.splice(ri,0,r);err="No room to turn that ramp"}}
     else if(pad)pad[3]=(pad[3]+1)%4;
     else if(botHere)level.bot[2]=(level.bot[2]+1)%4;
     else err='Nothing here to rotate';
