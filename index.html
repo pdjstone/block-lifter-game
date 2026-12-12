@@ -393,8 +393,9 @@ function draw(now){
   const ov=[];
   if(flash){const t=(now-flash.t0)/600;if(t>1)flash=null;else for(const cell of flash.cells)if(inb(...cell))ov.push({cell,col:`rgba(229,72,77,${.75*(1-t)})`})}
   if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
-  if(editing&&hover&&!paint){const[hx,hy]=hover,cells=tool==='ramp'?[hover,[hx+DX[edDir],hy+DY[edDir]]]:[hover];
-    for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hover})}
+  const hv=editing&&!paint?edTarget(hover):null;
+  if(hv){const[hx,hy]=hv,cells=tool==='ramp'?[hv,[hx+DX[edDir],hy+DY[edDir]]]:[hv];
+    for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hv})}
   for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=!inb(x,y)?0:RR?RR.b+RR.part*.5+.5:top(x,y);
     L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
   L.sort((p,q)=>p.k-q.k||p.z-q.z).forEach(d=>d.f());
@@ -451,7 +452,7 @@ function setDir(d){edDir=(d+4)%4;$('dirBtn').firstChild.textContent='Facing '+'N
 function saveLevel(){try{localStorage.setItem(LSKEY,JSON.stringify(level))}catch(e){}$('lvlText').value=JSON.stringify(level)}
 function commit(){saveLevel();reset();clearSolve()}
 function rampIndexAt(x,y){return level.ramps.findIndex(([rx,ry,r])=>(rx===x&&ry===y)||(rx+DX[r]===x&&ry+DY[r]===y))}
-function applyTool(x,y,erase){
+function applyTool(x,y,erase,layer){
   const t=erase?'erase':tool,k=x+','+y,cells=level.cells,st=cells[k]||[],before=JSON.stringify(level);
   const ri=rampIndexAt(x,y),tc=st[st.length-1],sloped=!!tc&&/^[lh]/.test(tc),botHere=level.bot[0]===x&&level.bot[1]===y;
   let err=null;
@@ -500,7 +501,7 @@ function applyTool(x,y,erase){
     if(!err)err=setFloor(level,f);
   }else if(t==='erase'){
     if(ri>=0)level.ramps.splice(ri,1);
-    else if(st.length){st.pop();if(!st.length)delete cells[k]}
+    else if(st.length){if(layer!=null&&layer<st.length-1)st.splice(layer,1);else st.pop();if(!st.length)delete cells[k]}
     else{const n=level.pads.length;level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);if(n===level.pads.length)err='Nothing to erase'}
   }
   if(err){say(err,true);flash={cells:[[x,y]],t0:performance.now()};return}
@@ -527,7 +528,27 @@ function pick(e){
     let pos=0,neg=0;for(let i=0;i<4;i++){const[a,b]=[q[i],q[(i+1)%4]],c=(b[0]-a[0])*(my-a[1])-(b[1]-a[1])*(mx-a[0]);if(c>0)pos++;else if(c<0)neg++}
     if((pos&&neg)||pos+neg<3)continue;const d=D(x+.5,y+.5)+surfaceAt(x+.5,y+.5)*.01;if(d>bd){bd=d;best=[x,y]}
   }
+  // the camera-facing sides of stacks too: the result then carries .side (outward direction) and .layer (which block of the stack)
+  if(!ghosts)for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
+    if(!inb(x,y))continue;const H=top(x,y);if(!H)continue;
+    for(const[nx,ny]of[[1,0],[0,1],[-1,0],[0,-1]]){
+      if(nx*sa+ny*ca<=1e-6)continue;
+      const a=nx>0?[x+1,y]:nx<0?[x,y+1]:ny>0?[x+1,y+1]:[x,y],b=nx>0?[x+1,y+1]:nx<0?[x,y]:ny>0?[x,y+1]:[x+1,y];
+      const q=[P(a[0],a[1],0),P(b[0],b[1],0),P(b[0],b[1],H),P(a[0],a[1],H)];
+      let pos=0,neg=0;for(let i=0;i<4;i++){const[u,v]=[q[i],q[(i+1)%4]],c=(v[0]-u[0])*(my-u[1])-(v[1]-u[1])*(mx-u[0]);if(c>0)pos++;else if(c<0)neg++}
+      if((pos&&neg)||pos+neg<3)continue;
+      const d=D(x+.5+nx*.5,y+.5+ny*.5)+H*.01;
+      if(d>bd){bd=d;const bot=(q[0][1]+q[1][1])/2,tp=(q[2][1]+q[3][1])/2,layer=Math.max(0,Math.min(H-1,Math.floor((bot-my)/(bot-tp)*H)));
+        best=Object.assign([x,y],{side:[nx,ny],layer})}
+    }
+  }
   return best;
+}
+// which cell a click acts on: clicking the side of a stack with a placing tool puts the new block in the cell beside it
+const PLACERS=['wall','crate','lo','hi'];
+function edTarget(c,erase){
+  if(!c)return null;if(!c.side||erase||!PLACERS.includes(tool))return c;
+  const tx=c[0]+c.side[0],ty=c[1]+c.side[1];return inb(tx,ty)?[tx,ty]:null;
 }
 function setMode(ed){
   stopPlayback();if(solver)stopSolve('');
@@ -569,7 +590,7 @@ fig.addEventListener('pointermove',e=>{if(!spin)return;
   if(!spin.moved&&Math.hypot(e.clientX-spin.x,e.clientY-spin.y)>6){spin.moved=true;camAnim=null;spin.yaw=cam.yaw;fig.style.cursor='grabbing'}
   if(spin.moved){cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}}});
 fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig.style.cursor='';
-  if(!sp.moved&&editing&&!sp.shift){const c=pick(e);if(c)applyTool(...c,sp.btn===2)}});
+  if(!sp.moved&&editing&&!sp.shift){const er=sp.btn===2,c=pick(e),tg=edTarget(c,er);if(tg)applyTool(tg[0],tg[1],er,(er||tool==='erase')&&c.side?c.layer:undefined)}});
 fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
 for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(e.target.closest('button'))return;if(editing&&tool==='floor')e.preventDefault()},{passive:false}); // in play the browser keeps vertical swipes (page scroll, via touch-action:pan-y); sideways swipes come to us and turn the board
