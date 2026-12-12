@@ -17,6 +17,8 @@ Open `index.html` in a browser. It is a single self-contained file.
 | Drag the board | Turn the camera freely (in the editor: a plain click places; with Floor tile use right-drag or Shift+drag) |
 | Hold X (2 s) | Reset level |
 
+Gamepads work too (standard mapping): D-pad or left stick to drive and turn, A pick up / put down, X raise / lower, LB / RB rotate the board, Start next level, hold Select to reset. The on-screen controls hide while a gamepad is in use and come back on touch or when it's unplugged.
+
 ## Move counting
 
 Pick-ups and put-downs each count as one move. Driving, turning and Raise/Lower count only while carrying a crate, so anything the bot does empty-handed is free. The solver uses the same rule.
