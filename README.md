@@ -25,7 +25,13 @@ Pick-ups and put-downs each count as one move. Driving, turning and Raise/Lower 
 
 Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
 
-**Check level** runs a solver that tries every reachable position with the real rules and reports the fewest moves, or that there's no solution. It gives up after 2,000,000 positions. **Play solution** then plays it back.
+**Check level** runs a solver that uses the real rules and reports the fewest moves, or that there's no solution. **Play solution** then plays it back.
+
+How the solver keeps the search small:
+- Driving empty-handed is free, so every spot the bot can drive to without a crate counts as one position per crate layout.
+- It searches most promising first, guided by a lower bound on the moves still needed. Each pad needs its own crate. A crate that isn't held needs a pick-up and a put-down, plus at least one move per cell it travels; on levels without ramps, that distance goes around walls too high to carry a crate over.
+
+If it can't find the fewest within 2,000,000 positions, it switches to a quicker search. That search reports a solution that may not be the shortest, together with the proven minimum.
 
 Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
 

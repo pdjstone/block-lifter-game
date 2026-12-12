@@ -650,36 +650,98 @@ const MOVEW=10000;
 class Heap{constructor(){this.c=[];this.v=[]}get size(){return this.c.length}
   push(c,v){const C=this.c,V=this.v;let i=C.length;C.push(c);V.push(v);while(i){const p=(i-1)>>1;if(C[p]<=c)break;C[i]=C[p];V[i]=V[p];i=p}C[i]=c;V[i]=v}
   pop(){const C=this.c,V=this.v,top=V[0],c=C.pop(),v=V.pop();const n=C.length;if(n){let i=0;for(;;){let l=2*i+1;if(l>=n)break;if(l+1<n&&C[l+1]<C[l])l++;if(C[l]>=c)break;C[i]=C[l];V[i]=V[l];i=l}C[i]=c;V[i]=v}return top}}
-function startSolve(){
+// Search over two kinds of node. A carried-crate position is a node of its own. An empty-handed position stands for every
+// place the bot can drive to without a crate on the same layout, because driving empty is free: one node per layout and region.
+// A* with a lower bound: each unfilled pad still needs a put-down, and each put-down needs a pick-up unless a crate is held.
+const EMPTY_ACTS=['fwd','back','left','right'];
+const layoutKey=T=>T.g.map(r=>r.map(st=>st.map(enc).join('')).join('|')).join('|');
+function region(T){ // every bot position reachable empty-handed from T, breadth first, so paths are shortest and repeatable
+  const P=[[T.x,T.y,T.z,T.d,0]],par=[-1],how=[null],dist=[0],seen=new Map([[P[0].join(','),0]]);
+  for(let i=0;i<P.length;i++)for(const a of EMPTY_ACTS){const[x,y,z,d]=P[i];S={x,y,z,d,fork:0,ang:0,held:false,g:T.g,moves:0};if(act(a))continue;
+    const p=[S.x,S.y,S.z,S.d,0],k=p.join(',');if(seen.has(k))continue;seen.set(k,P.length);P.push(p);par.push(i);how.push(a);dist.push(dist[i]+1)}
+  let mk=P[0].join(',');for(let i=1;i<P.length;i++){const k=P[i].join(',');if(k<mk)mk=k}
+  return{P,par,how,dist,canon:mk}}
+const regionPath=(R,i)=>{const p=[];for(;i>0;i=R.par[i])p.push(R.how[i]);return p.reverse()};
+const unfilled=()=>{let n=0;for(const k of padSet)if(!padOK(...k.split(',').map(Number)))n++;return n};
+// lower bound on the moves still needed, in units of moves: every pad needs its own crate, and a crate that isn't held
+// needs a pick-up and a put-down plus at least one move per cell it travels (a turn carries it one cell diagonally).
+// Ramps can carry a crate several cells in one move, so on levels with ramps only the pick-up and put-down are counted.
+// Infinity means some pad can never be filled from here.
+let hFar=true,padDist=new Map();
+// Without ramps the bot never changes height, so a carried crate can never pass a wall two or more above the bot's level.
+// For each pad: how many moves a crate needs at least to get there from each cell (a turn carries it one cell diagonally;
+// it may overhang the edge by a cell). 1e6 = it can never get there.
+function padDistances(){padDist=new Map();const W=GW+2,H=GH+2,z0=S.z;
+  const blocked=(x,y)=>{if(!ing(x,y))return false;let w=0;const st=S.g[y][x];while(st[w]==='w')w++;return w>=z0+2};
+  for(const k of padSet){const[px,py]=k.split(',').map(Number),D=new Array(W*H).fill(1e6),q=[[px,py]];D[(py+1)*W+px+1]=0;
+    for(let i=0;i<q.length;i++){const[x,y]=q[i],d=D[(y+1)*W+x+1];
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx<-1||ny<-1||nx>GW||ny>GH||blocked(nx,ny))continue;
+        const j=(ny+1)*W+nx+1;if(D[j]>d+1){D[j]=d+1;q.push([nx,ny])}}}
+    padDist.set(k,D)}}
+function hcost(){
+  const cs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)for(const c of S.g[y][x])if(isCrate(c)&&!c.ramp)cs.push([x,y,c,2]);
+  if(S.held&&!S.held.ramp)cs.push([S.x+DX[S.d],S.y+DY[S.d],S.held,1]);
+  const C=[]; // every pad, so the bound changes by at most one per move: a crate already filling a pad costs nothing there
+  for(const k of padSet){const[px,py]=k.split(',').map(Number),pad=PADS.get(k),st=S.g[py][px];let w=0;while(st[w]==='w')w++;const on=padOK(px,py)?st[w]:null;
+    const D=hFar&&padDist.get(k);C.push(cs.map(([x,y,c,b])=>c===on?0:pad.s&&c.s!==pad.s?1e6:b+(D?D[(y+1)*(GW+2)+x+1]:0)))}
+  if(!C.length)return 0;if(C.length>cs.length)return Infinity;
+  const h=assignCost(C);return h>=1e6?Infinity:h} // each unfilled pad gets a different crate
+function assignCost(a){ // Hungarian algorithm: cheapest way to give each row (pad) its own column (crate); rows <= columns
+  const n=a.length,m=a[0].length,u=new Array(n+1).fill(0),v=new Array(m+1).fill(0),p=new Array(m+1).fill(0),way=new Array(m+1).fill(0);
+  for(let i=1;i<=n;i++){p[0]=i;let j0=0;const minv=new Array(m+1).fill(Infinity),used=new Array(m+1).fill(false);
+    do{used[j0]=true;const i0=p[j0];let d=Infinity,j1=0;
+      for(let j=1;j<=m;j++)if(!used[j]){const cur=a[i0-1][j-1]-u[i0]-v[j];if(cur<minv[j]){minv[j]=cur;way[j]=j0}if(minv[j]<d){d=minv[j];j1=j}}
+      for(let j=0;j<=m;j++)if(used[j]){u[p[j]]+=d;v[j]-=d}else minv[j]-=d;
+      j0=j1}while(p[j0]!==0);
+    do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0)}
+  let t=0;for(let j=1;j<=m;j++)if(p[j])t+=a[p[j]-1][j-1];return t}
+function startSolve(w=1,lb=0){ // w>1: a quicker search that finds a solution but not always the shortest
   if(solver){stopSolve('Check stopped.');return}
   stopPlayback();reset();
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
   if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
-  const k0=encState(S);solution=null;solutionCost=0;$('playSol').hidden=true;
-  // shortest-path search: counted moves first (empty-handed driving is free), then fewest actions overall as a tie-break
-  solver={nodes:[k0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),heap:new Heap(),
-    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift']};
-  $('checkBtn').textContent='Stop checking';say('Checking…');setTimeout(solveStep,0);
+  // region() moves S about, so keep the start position
+  const e0=encState(S),S0=S,R=region(S),k0='E'+R.canon+'#'+layoutKey(S);S=S0;solution=null;solutionCost=0;$('playSol').hidden=true;
+  // cost: counted moves first (empty-handed driving is free), then fewest actions overall as a tie-break
+  solver={nodes:[k0],entry:[e0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),heap:new Heap(),
+    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift'],h0:0,w,lb};hFar=!level.ramps.length&&!Object.values(level.cells).some(st=>st.some(c=>/^[lh]/.test(c)));if(hFar)padDistances();solver.h0=hcost();
+  $('checkBtn').textContent='Stop checking';say(w>1?'No luck yet. Looking for any solution…':'Checking…');setTimeout(solveStep,0);
 }
+function solvePath(s,u){const segs=[];
+  for(let j=u;j>0;j=s.par[j]){const p=s.par[j];
+    if(s.nodes[p][0]==='E'){const R=region(decState(s.entry[p]));segs.push([...regionPath(R,s.act[j]),'grab'])} // drive empty, then pick up
+    else segs.push([s.acts[s.act[j]]])}
+  return segs.reverse().flat()}
 function solveStep(){
   const s=solver;if(!s)return;const keep=S,end=performance.now()+25;
-  if(!s.started){s.started=true;s.heap.push(0,0)}
+  if(!s.started){s.started=true;s.heap.push(s.w*s.h0*MOVEW,0)}
+  const add=(u,nk,nc,a,entry,h)=>{if(h===Infinity)return;let v=s.idx.get(nk);
+    if(v===undefined){v=s.nodes.length;s.idx.set(nk,v);s.nodes.push(nk);s.entry.push(entry);s.par.push(u);s.act.push(a);s.cost.push(nc);s.fin.push(false)}
+    else if(s.fin[v]||s.cost[v]<=nc)return;
+    else{s.par[v]=u;s.act[v]=a;s.cost[v]=nc;s.entry[v]=entry}
+    s.heap.push(nc+s.w*h*MOVEW,v)};
   while(s.heap.size&&performance.now()<end){
     const u=s.heap.pop();
     if(s.fin[u])continue;s.fin[u]=true;
-    const k=s.nodes[u],base=decState(k);S=base;
-    if(!S.held&&allPadsOK()){S=keep;const path=[];for(let j=u;j>0;j=s.par[j])path.push(s.acts[s.act[j]]);
-      solution=path.reverse();solutionCost=Math.floor(s.cost[u]/MOVEW);
-      stopSolve('Solvable in '+solutionCost+' moves (checked '+s.idx.size.toLocaleString()+' positions).');$('playSol').hidden=false;hud();return}
-    for(let a=0;a<s.acts.length;a++){
-      S=decState(k);const w=countsAsMove(s.acts[a],S.held)?MOVEW+1:1;if(act(s.acts[a]))continue;
-      const nk=encState(S),nc=s.cost[u]+w;let v=s.idx.get(nk);
-      if(v===undefined){v=s.nodes.length;s.idx.set(nk,v);s.nodes.push(nk);s.par.push(u);s.act.push(a);s.cost.push(nc);s.fin.push(false)}
-      else if(s.fin[v]||s.cost[v]<=nc)continue;
-      else{s.par[v]=u;s.act[v]=a;s.cost[v]=nc}
-      s.heap.push(nc,v);
+    const k=s.nodes[u];
+    if(k[0]==='E'){ // empty-handed: drive anywhere for free, then pick up
+      const T=decState(s.entry[u]);S=T;
+      if(allPadsOK()){S=keep;solution=solvePath(s,u);solutionCost=Math.floor(s.cost[u]/MOVEW);
+        stopSolve(s.w>1?'Solvable in '+solutionCost+' moves. That may not be the fewest: at least '+s.lb+' are needed.':'Solvable in '+solutionCost+' moves (checked '+s.idx.size.toLocaleString()+' positions).');$('playSol').hidden=false;hud();return}
+      const R=region(T);
+      for(let i=0;i<R.P.length;i++){const[x,y,z,d]=R.P[i];
+        S={x,y,z,d,fork:0,ang:0,held:false,g:T.g.map(r=>r.map(st=>st.slice())),moves:0};if(act('grab'))continue;
+        add(u,encState(S),s.cost[u]+R.dist[i]+MOVEW+1,i,null,hcost())}
+    }else{ // carrying a crate: every action counts
+      for(let a=0;a<s.acts.length;a++){
+        S=decState(k);if(act(s.acts[a]))continue;const nc=s.cost[u]+MOVEW+1;
+        if(S.held)add(u,encState(S),nc,a,null,hcost());
+        else{const e=encState(S),R=region(S);add(u,'E'+R.canon+'#'+layoutKey(S),nc,a,e,hcost())}
+      }
     }
-    if(s.idx.size>SOLVE_LIMIT){S=keep;stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
+    if(s.idx.size>SOLVE_LIMIT){S=keep;
+      if(s.w===1){const lb=Math.floor(s.heap.c[0]/MOVEW);solver=null;startSolve(3,lb);return} // too big to find the shortest: look for any solution instead
+      stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
   }
   S=keep;
   if(!s.heap.size){stopSolve('No solution. All '+s.idx.size.toLocaleString()+' reachable positions were tried.',true);return}
@@ -690,7 +752,7 @@ function playSolution(){
   if(!solution)return;const sol=solution;setMode(false);let i=0;say('Playing the solution. Press any key to stop.');
   playT=setInterval(()=>{if(i>=sol.length){stopPlayback();say('Solved in '+S.moves+' moves.');return}if(!anim&&!pending)run(sol[i++])},120);
 }
-$('checkBtn').addEventListener('click',startSolve);
+$('checkBtn').addEventListener('click',()=>startSolve());
 $('playSol').addEventListener('click',playSolution);
 addEventListener('keydown',()=>{if(playT){stopPlayback();say('Playback stopped.')}},true);
 $('testBtn').addEventListener('click',()=>setMode(false));
