@@ -21,7 +21,7 @@ h1{font:600 clamp(28px,4vw,40px)/1.05 "Chakra Petch",sans-serif;margin:0;text-wr
 header{padding:20px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
 header p{margin:0;color:var(--mut)}
 main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10px max(4vw,16px) 32px;max-width:1360px}
-.fig{touch-action:none;position:relative;min-height:420px;aspect-ratio:1.45;background:radial-gradient(ellipse at 50% 40%,light-dark(#f7f6f2,#20242c),var(--bg) 75%);border-radius:14px;outline:none}
+.fig{touch-action:pan-y;position:relative;min-height:420px;aspect-ratio:1.45;background:radial-gradient(ellipse at 50% 40%,light-dark(#f7f6f2,#20242c),var(--bg) 75%);border-radius:14px;outline:none}
 .fig:focus-visible{box-shadow:0 0 0 3px var(--cy)}
 .fig canvas{position:absolute;inset:0;width:100%;height:100%}
 #msg{position:absolute;left:14px;bottom:12px;right:14px;font-weight:600;font-size:15px;pointer-events:none}
@@ -565,7 +565,7 @@ fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig
   if(!sp.moved&&editing&&!sp.shift){const c=pick(e);if(c)applyTool(...c,sp.btn===2)}});
 fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
-for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(e.target.closest('button'))return;if(!editing||tool==='floor')e.preventDefault()},{passive:false});
+for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(e.target.closest('button'))return;if(editing&&tool==='floor')e.preventDefault()},{passive:false}); // in play the browser keeps vertical swipes (page scroll, via touch-action:pan-y); sideways swipes come to us and turn the board
 fig.addEventListener('selectstart',e=>{if(editing)e.preventDefault()});
 fig.addEventListener('pointermove',e=>{if(!editing)return;hover=pick(e);
   if(paint&&hover&&(paint.mode==='add')!==inb(...hover))paint.cells.add(hover.join())});
