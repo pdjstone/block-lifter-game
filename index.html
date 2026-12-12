@@ -39,6 +39,7 @@ aside{display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .card h2{font:600 17px/1.2 "Chakra Petch",sans-serif;margin:0 0 8px}
 .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pad,.pad *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation} /* holding a button must not select its text */
 .gp-only{display:none}body.gamepad .gp-only{display:block}body.gamepad #ctlCard{display:none}body.editing .gp-only{display:none}.gpmap{line-height:1.7;margin:0}
 button{font:600 14px Inter,sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:light-dark(#f4f3ef,#272b33);color:var(--ink);cursor:pointer;padding:4px 6px}
 button:hover{border-color:var(--cy)}button:focus-visible{outline:3px solid var(--cy);outline-offset:1px}
@@ -474,7 +475,7 @@ addEventListener('keyup',e=>{const a=KEYS[e.key.length===1?e.key.toLowerCase():e
 addEventListener('blur',()=>releaseDrive());
 document.querySelectorAll('[data-a]').forEach(b=>{const a=b.dataset.a,drive=a==='fwd'||a==='back';
   b.addEventListener('click',e=>{if(!drive||e.detail===0)run(a)}); // Forward/Back by pointer go through the hold below; Enter/Space still click
-  if(drive){b.addEventListener('pointerdown',e=>{if(e.button)return;b.setPointerCapture?.(e.pointerId);holdDrive(a)});
+  if(drive){b.addEventListener('contextmenu',e=>e.preventDefault());b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();b.setPointerCapture?.(e.pointerId);holdDrive(a)});
     for(const ev of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>releaseDrive(a))}});
 // reset needs a 2 second hold (button or X key)
 const rb=$('resetBtn');let holdT=null;
