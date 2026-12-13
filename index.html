@@ -190,8 +190,14 @@ addEventListener('pagehide',savePlay);document.addEventListener('visibilitychang
 // your own fewest-move solution to each of your levels (by layout), which Check level starts from and tries to improve
 const MYSOL='lifterbot.mysol';
 function mySols(){try{return JSON.parse(localStorage.getItem(MYSOL)||'{}')||{}}catch(e){return{}}}
-function saveMySol(L,acts,moves){const all=mySols(),k=lvlHash(L);if(all[k]&&all[k].moves<=moves)return false;all[k]={acts:[...acts],moves};
+// per layout: best = fewest moves known (yours or Check level's), last = your latest play-through, which Check level improves from
+// (a longer run can still lead somewhere shorter than an earlier one did)
+function mySol(L){const e=mySols()[lvlHash(L)];if(!e)return null;return e.best?e:{best:e,last:e}}
+function putMySol(L,fn){const all=mySols(),k=lvlHash(L),e=fn(all[k]&&(all[k].best?all[k]:{best:all[k],last:all[k]}));if(!e)return false;delete all[k];all[k]=e;
   const keys=Object.keys(all);if(keys.length>30)delete all[keys[0]];try{localStorage.setItem(MYSOL,JSON.stringify(all));return true}catch(e){return false}}
+function saveMySol(L,acts,moves){const run={acts:[...acts],moves};let best=true;
+  putMySol(L,e=>{if(e&&e.best.moves<moves){best=false;return{best:e.best,last:run}}return{best:run,last:run}});return best}
+function saveBestSol(L,acts,moves){putMySol(L,e=>e&&e.best.moves<=moves?null:{best:{acts:[...acts],moves},last:e?e.last:{acts:[...acts],moves}})}
 function recordWin(L,moves){const k=L.id;if(!prog[k]||moves<prog[k]){prog[k]=moves;try{localStorage.setItem(PKEY,JSON.stringify(prog))}catch(e){}}}
 // a level's tip shows in the status line when it starts, with a short flash so it reads as new
 function showTip(){if(!level.tip)return false;say(level.tip);void msgEl.offsetWidth;msgEl.classList.add('tip');return true}
@@ -309,8 +315,8 @@ function run(a){
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
   // keep your fewest-move solution for this layout, on any level: Check level (also on an edited copy) starts from it
-  if(!editing&&padSet.size&&!S.held&&allPadsOK()){const kept=saveMySol(level,rec,S.moves);
-    if(src==='mine')say(kept?'Saved your '+S.moves+'-move solution. Check level in the editor starts from it.':'Done. Check level will start from your earlier, shorter solution.')}
+  if(!editing&&padSet.size&&!S.held&&allPadsOK()){const best=saveMySol(level,rec,S.moves),e=mySol(level);
+    if(src==='mine')say('Saved your '+S.moves+'-move solution. Check level in the editor starts from it'+(best||!e?'.':' (your best so far is '+e.best.moves+').'))}
   if(!editing&&src!=='mine'&&padSet.size&&!S.held&&allPadsOK()){recordWin(level,S.moves);lvlButtons()}
   if(old.held&&!S.held){ // put down: lower the crate smoothly from where it was carried to where it now rests
     const fx=S.x+DX[S.d],fy=S.y+DY[S.d],layer=S.g[fy][fx].length-1,from=Math.max(old.z+old.fork,layer)+.19;
@@ -896,18 +902,21 @@ function checkLevel(){
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
   if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
   // your own solution from play-testing this layout, if it still works: shown at once, then improved
-  let known=mySols()[lvlHash(level)],stale=0;if(known){let ok=Array.isArray(known.acts);if(ok)for(const a of known.acts)if(act(a)){ok=false;break}if(!ok||S.held||!allPadsOK()){stale=known.moves;known=null}reset()}
+  // your latest play-through is where the shortcut search starts; the best known is shown at once and is the one to beat
+  const works=x=>{if(!x||!Array.isArray(x.acts))return false;let ok=true;for(const a of x.acts)if(act(a)){ok=false;break}ok=ok&&!S.held&&allPadsOK();reset();return ok};
+  const mine=mySol(level);let known=null,start=null,stale=0;
+  if(mine){start=works(mine.last)?mine.last:null;known=works(mine.best)?mine.best:start;if(!start)start=known;if(!known)stale=mine.last.moves}
   let ws;try{const u=makeSolverURL();ws=[new Worker(u),new Worker(u)]}catch(e){startSolve();return} // no workers here: search on the page instead
-  par={ws,pos:[0,0],heard:false,quick:null,exactLB:null,orig:known?known.moves:0,step:''};solution=null;solutionCost=0;$('playSol').hidden=true;
+  par={ws,pos:[0,0],heard:false,quick:null,exactLB:null,orig:start?start.moves:0,step:''};solution=null;solutionCost=0;$('playSol').hidden=true;
   if(known){solution=known.acts;solutionCost=known.moves;$('playSol').hidden=false;hud()}
-  $('checkBtn').textContent='Stop checking';say(known?'Your '+known.moves+'-move solution is ready to play. Looking for a shorter one…':stale?'Your saved '+stale+'-move solution no longer works here, so checking from scratch…':'Checking… (no solution of yours for this layout yet)');
+  $('checkBtn').textContent='Stop checking';say(known?(start!==known?'Starting from your latest '+start.moves+'-move solution; your best, '+known.moves+' moves, is ready to play. Looking for a shorter one…':'Your '+known.moves+'-move solution is ready to play. Looking for a shorter one…'):stale?'Your saved '+stale+'-move solution no longer works here, so checking from scratch…':'Checking… (no solution of yours for this layout yet)');
   const L=JSON.stringify(level);
   ws.forEach((w,i)=>{w.onmessage=e=>onCheck(i,e.data);w.onerror=e=>{e.preventDefault?.();if(par&&!par.heard){stopSolve('');startSolve()}else if(par)onCheck(i,{type:'done',msg:'',solution:null,lb:0})}});
   ws[0].postMessage({level:L,w:1,ub:known?known.moves:0}); // exact
-  ws[1].postMessage(known?{level:L,improve:known.acts}:{level:L,w:3}); // shortcuts in your solution, or else a quick search
+  ws[1].postMessage(start?{level:L,improve:start.acts}:{level:L,w:3}); // shortcuts in your solution, or else a quick search
 }
 function onCheck(i,d){const P=par;if(!P)return;P.heard=true;
-  const setSol=(sol,cost)=>{if(solution&&solutionCost&&solutionCost<=cost)return;solution=sol;solutionCost=cost;$('playSol').hidden=false;hud();if(P.ws[0])P.ws[0].postMessage({ub:cost})};
+  const setSol=(sol,cost)=>{if(solution&&solutionCost&&solutionCost<=cost)return;solution=sol;solutionCost=cost;$('playSol').hidden=false;hud();saveBestSol(level,sol,cost);if(P.ws[0])P.ws[0].postMessage({ub:cost})};
   const head=()=>P.orig?(solutionCost<P.orig?'Your '+P.orig+' moves improved to '+solutionCost+'.':'Your '+P.orig+' moves.'):'Solvable in '+solutionCost+' moves.';
   const status=()=>{if(!solution){say('Checking… '+(P.pos[0]+P.pos[1]).toLocaleString()+' positions so far');return}
     say(head()+' Looking for '+(P.orig?'shorter':'fewer')+'… ('+(P.step?'shortcuts '+P.step+', ':'')+P.pos[0].toLocaleString()+' positions)')};
