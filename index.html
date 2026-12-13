@@ -84,6 +84,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
       <input id="tipIn" type="text" maxlength="200" placeholder="Level tip (optional, shown when the level starts)" aria-label="Level tip" style="width:100%;box-sizing:border-box;margin:6px 0 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line,#ccc);font:inherit;background:transparent;color:inherit">
       <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
+      <button id="copySol" style="width:100%;margin-bottom:8px">Copy best solution</button>
       <button id="clearBtn" style="width:100%">Clear board</button>
     </div>
     <div class="card edit-only">
@@ -421,7 +422,7 @@ function draw(now){
   ctx.clearRect(0,0,W,Hh);
   if(camAnim){const t=Math.min(1,(now-camAnim.t0)/380),e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in cam)cam[k]=camAnim.from[k]+(camAnim.to[k]-camAnim.from[k])*e;if(t>=1)camAnim=null}
   fit();
-  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(pending){const p=pending;pending=null;if(p===driveHold)chainDrive(last);else run(p)}else if(driveHold)chainDrive(last)}}
+  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(pending){const p=pending;pending=null;if(p===driveHold)chainDrive(last);else run(p)}else if(driveHold)chainDrive(last);else if(playT)playStep()}}
   const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
   // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
   const M=editing&&tool==='floor'?GHOSTM:editing?1:0,FT=[];for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
@@ -946,11 +947,25 @@ function onCheck(i,d){const P=par;if(!P)return;P.heard=true;
     else stopSolve(head()+(solutionCost>P.exactLB?' That may not be the fewest: at least '+P.exactLB+' are needed.':' That is the fewest possible.'));
   }else status();
 }
-function stopPlayback(){if(playT){clearInterval(playT);playT=null}}
-function playSolution(){
-  if(!solution)return;const sol=solution;setMode(false);let i=0;say('Playing the solution. Press any key to stop.');
-  playT=setInterval(()=>{if(i>=sol.length){stopPlayback();say('Solved in '+S.moves+' moves.');return}if(!anim&&!pending)run(sol[i++])},120);
+function stopPlayback(){playT=null}
+// playback chains each step from the end of the last one; runs of drives or same-way turns ease in once, glide, and ease out once
+const SMOOTH=new Set(['fwd','back','left','right']);
+function playStep(){const P=playT;if(!P||anim||pending)return;
+  if(P.i>=P.sol.length){stopPlayback();say('Solved in '+S.moves+' moves.');return}
+  const i=P.i++,a=P.sol[i],before=anim,run0=SMOOTH.has(a),fromPrev=run0&&P.sol[i-1]===a,toNext=run0&&P.sol[i+1]===a;
+  run(a);if(!anim||anim===before){if(msgEl.className==='bad'){stopPlayback();return}setTimeout(playStep,0);return}
+  if(fromPrev||toNext){anim.ease=fromPrev?(toNext?'lin':'out'):'in';if(anim.ease!=='lin')anim.dur*=2}
 }
+function playSolution(){
+  if(!solution)return;const sol=solution;setMode(false);playT={sol,i:0};say('Playing the solution. Press any key to stop.');playStep();
+}
+// the best known solution as JSON (with its level), to share or paste elsewhere
+const ACODE={fwd:'F',back:'B',left:'L',right:'R',grab:'G',lift:'T',raise:'U',lower:'D'};
+function bestSol(){const m=mySol(level),b=m&&m.best;if(solution&&solutionCost&&(!b||solutionCost<=b.moves))return{acts:solution,moves:solutionCost};return b||null}
+$('copySol').addEventListener('click',async()=>{const b=bestSol();if(!b){say('No solution yet: play-test the level or run Check level first.',true);return}
+  const L=JSON.parse(JSON.stringify(level));delete L.best;
+  const t=JSON.stringify({level:L,moves:b.moves,solution:b.acts.map(a=>ACODE[a]||'?').join('')});
+  try{await navigator.clipboard.writeText(t);say('Copied the '+b.moves+'-move solution as JSON.')}catch(e){prompt('Copy this solution:',t)}});
 $('checkBtn').addEventListener('click',()=>checkLevel());
 $('playSol').addEventListener('click',playSolution);
 addEventListener('keydown',()=>{if(playT){stopPlayback();say('Playback stopped.')}},true);

@@ -27,7 +27,7 @@ Pick-ups and put-downs each count as one move. Driving, turning and Raise/Lower 
 
 Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
 
-**Check level** runs a solver that uses the real rules and reports the fewest moves, or that there's no solution. **Play solution** then plays it back.
+**Check level** runs a solver that uses the real rules and reports the fewest moves, or that there's no solution. **Play solution** then plays it back. **Copy best solution** copies `{"level":…,"moves":N,"solution":"FFLRG…"}` (F fwd, B back, L left, R right, G pick up/put down, T raise/lower toggle, U raise, D lower).
 
 How the solver keeps the search small:
 - Driving empty-handed is free, so every spot the bot can drive to without a crate counts as one position per crate layout.
