@@ -126,6 +126,7 @@ const LEVEL={bot:[1,8,0],
   // symbol 'lo'/'hi' = movable ramp piece, rot = uphill direction
   crates:[[1,6,'arrow',0],[4,7,'bar',1],[5,8,'arrow',2],[8,2],[1,3],[1,3],[2,9,'lo',0],[4,9,'hi',2]],
   pads:[[0,0],[9,9,'bar',0],[8,6,'arrow',1],[6,8,'arrow',0]]};
+let rec=[]; // the actions taken since the level started, to hand a play-tester's solution to the solver
 let stowV=1,S,hist,vis,anim=null,pending=null,flash=null,bump=null,drop=null; // drop: a crate just put down, still being lowered
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),fig=document.getElementById('fig'),msgEl=document.getElementById('msg');
 const $=id=>document.getElementById(id);
@@ -164,7 +165,7 @@ function reset(){
   for(const[x,y,r]of level.ramps){if(!ing(x,y))continue;const b=S.g[y][x].length;RAMP[y][x]={r,part:0,b};if(ing(x+DX[r],y+DY[r]))RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
   PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
-  hist=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
+  hist=[];rec=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
   document.body.classList.toggle('nolift',!!level.noLift);  $('liftOpt').checked=!level.noLift;$('tipIn').value=level.tip||'';$('liftBtn').disabled=!!level.noLift;$('liftBtn').style.visibility=level.noLift?'hidden':'';$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
 }
 const top=(x,y)=>S.g[y][x].length;
@@ -183,8 +184,13 @@ const PKEY='lifterbot.progress.v2',OLDPKEY='lifterbot.progress';let prog={};try{
 function lvlHash(L){const t=JSON.stringify([L.w,L.h,L.floor||null,L.bot,L.cells,L.ramps,L.pads,!!L.noLift]);let h=5381;for(let i=0;i<t.length;i++)h=(Math.imul(h,33)^t.charCodeAt(i))>>>0;return h.toString(36)}
 // the level being played and its position (with undo history) are kept in this browser, so a return to the page carries on where the player left off
 const PLAYKEY='lifterbot.play';let playReady=false;
-function savePlay(){if(!playReady||editing)return;try{localStorage.setItem(PLAYKEY,JSON.stringify({src,h:lvlHash(level),S,hist:hist.slice(-300),yaw:camTo.yaw}))}catch(e){}}
+function savePlay(){if(!playReady||editing)return;try{localStorage.setItem(PLAYKEY,JSON.stringify({src,h:lvlHash(level),S,hist:hist.slice(-300),rec,yaw:camTo.yaw}))}catch(e){}}
 addEventListener('pagehide',savePlay);document.addEventListener('visibilitychange',()=>{if(document.hidden)savePlay()});
+// your own fewest-move solution to each of your levels (by layout), which Check level starts from and tries to improve
+const MYSOL='lifterbot.mysol';
+function mySols(){try{return JSON.parse(localStorage.getItem(MYSOL)||'{}')||{}}catch(e){return{}}}
+function saveMySol(L,acts,moves){const all=mySols(),k=lvlHash(L);if(all[k]&&all[k].moves<=moves)return;all[k]={acts:[...acts],moves};
+  const keys=Object.keys(all);if(keys.length>30)delete all[keys[0]];try{localStorage.setItem(MYSOL,JSON.stringify(all))}catch(e){}}
 function recordWin(L,moves){const k=L.id;if(!prog[k]||moves<prog[k]){prog[k]=moves;try{localStorage.setItem(PKEY,JSON.stringify(prog))}catch(e){}}}
 // a level's tip shows in the status line when it starts, with a short flash so it reads as new
 function showTip(){if(!level.tip)return false;say(level.tip);void msgEl.offsetWidth;msgEl.classList.add('tip');return true}
@@ -281,7 +287,8 @@ let driveHold=null;
 const easeOf=(A,t)=>A.ease==='in'?t*t:A.ease==='lin'?t:A.ease==='out'?1-(1-t)**2:t<.5?2*t*t:1-(-2*t+2)**2/2;
 function startDrive(a,ease){const before=anim;run(a);if(anim&&anim!==before){anim.ease=ease;if(ease==='in')anim.dur*=2;return true}return false}
 function chainDrive(last){if(!startDrive(driveHold,last.ease==='in'||last.ease==='lin'?'lin':'in'))driveHold=null} // blocked: stop until pressed again
-function holdDrive(a){if(editing||driveHold===a)return;driveHold=a;if(!anim&&!startDrive(a,'in'))driveHold=null}
+function holdDrive(a){if(editing||driveHold===a)return;driveHold=a;if(anim){pending=a;return} // a press during a move still counts: it goes next
+  if(!startDrive(a,'in'))driveHold=null}
 function releaseDrive(a){if(a&&driveHold!==a)return;driveHold=null;
   if(!anim||(anim.ease!=='in'&&anim.ease!=='lin'))return;const now=performance.now(),t=Math.min(1,(now-anim.t0)/anim.dur);
   const e=easeOf(anim,t),v=(anim.ease==='in'?2*t:1)/anim.dur,r=1-e;if(r<=0)return;
@@ -300,7 +307,8 @@ function run(a){
   const snap=JSON.stringify(S),r=act(a);if(!r)drop=null;
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
-  hist.push(old);if(countsAsMove(a,old.held))S.moves++;say('');
+  hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
+  if(!editing&&src==='mine'&&padSet.size&&!S.held&&allPadsOK())saveMySol(level,rec,S.moves);
   if(!editing&&src!=='mine'&&padSet.size&&!S.held&&allPadsOK()){recordWin(level,S.moves);lvlButtons()}
   if(old.held&&!S.held){ // put down: lower the crate smoothly from where it was carried to where it now rests
     const fx=S.x+DX[S.d],fy=S.y+DY[S.d],layer=S.g[fy][fx].length-1,from=Math.max(old.z+old.fork,layer)+.19;
@@ -397,7 +405,7 @@ function draw(now){
   ctx.clearRect(0,0,W,Hh);
   if(camAnim){const t=Math.min(1,(now-camAnim.t0)/380),e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in cam)cam[k]=camAnim.from[k]+(camAnim.to[k]-camAnim.from[k])*e;if(t>=1)camAnim=null}
   fit();
-  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(pending){const p=pending;pending=null;run(p)}else if(driveHold)chainDrive(last)}}
+  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(pending){const p=pending;pending=null;if(p===driveHold)chainDrive(last);else run(p)}else if(driveHold)chainDrive(last)}}
   const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
   // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
   const M=editing&&tool==='floor'?GHOSTM:editing?1:0,FT=[];for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
@@ -756,7 +764,7 @@ function assignCost(a){ // Hungarian algorithm: cheapest way to give each row (p
       j0=j1}while(p[j0]!==0);
     do{const j1=way[j0];p[j0]=p[j1];j0=j1}while(j0)}
   let t=0;for(let j=1;j<=m;j++)if(p[j])t+=a[p[j]-1][j-1];return t}
-function startSolve(w=1,lb=0){ // w>1: a quicker search that finds a solution but not always the shortest
+function startSolve(w=1,lb=0,ub=0){ // ub: a solution of ub moves is known, so skip anything that can't beat it // w>1: a quicker search that finds a solution but not always the shortest
   if(solver){stopSolve('Check stopped.');return}
   stopPlayback();reset();
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
@@ -765,7 +773,7 @@ function startSolve(w=1,lb=0){ // w>1: a quicker search that finds a solution bu
   const e0=encState(S),S0=S,R=region(S),k0='E'+R.canon+'#'+layoutKey(S);S=S0;solution=null;solutionCost=0;$('playSol').hidden=true;
   // cost: counted moves first (empty-handed driving is free), then fewest actions overall as a tie-break
   solver={nodes:[k0],entry:[e0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),heap:new Heap(),
-    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift'],h0:0,w,lb};hFar=!Object.values(level.cells).some(st=>st.some(c=>/^[lh]/.test(c)));/* movable ramp pieces can build slopes anywhere: then only pick-ups and put-downs count */if(hFar)padDistances();solver.h0=hcost();
+    acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift'],h0:0,w,lb,ub};hFar=!Object.values(level.cells).some(st=>st.some(c=>/^[lh]/.test(c)));/* movable ramp pieces can build slopes anywhere: then only pick-ups and put-downs count */if(hFar)padDistances();solver.h0=hcost();
   $('checkBtn').textContent='Stop checking';say(w>1?'No luck yet. Looking for any solution…':'Checking…');setTimeout(solveStep,0);
 }
 function solvePath(s,u){const segs=[];
@@ -776,7 +784,7 @@ function solvePath(s,u){const segs=[];
 function solveStep(){
   const s=solver;if(!s)return;const keep=S,end=performance.now()+25;
   if(!s.started){s.started=true;s.heap.push(s.w*s.h0*MOVEW,0)}
-  const add=(u,nk,nc,a,entry,h)=>{if(h===Infinity)return;let v=s.idx.get(nk);
+  const add=(u,nk,nc,a,entry,h)=>{if(h===Infinity||s.ub&&Math.floor(nc/MOVEW)+h>=s.ub)return;let v=s.idx.get(nk);
     if(v===undefined){v=s.nodes.length;s.idx.set(nk,v);s.nodes.push(nk);s.entry.push(entry);s.par.push(u);s.act.push(a);s.cost.push(nc);s.fin.push(false)}
     else if(s.fin[v]||s.cost[v]<=nc)return;
     else{s.par[v]=u;s.act[v]=a;s.cost[v]=nc;s.entry[v]=entry}
@@ -810,6 +818,57 @@ function solveStep(){
   if(!s.heap.size){stopSolve('No solution. All '+s.idx.size.toLocaleString()+' reachable positions were tried.',true);return}
   say('Checking… '+s.idx.size.toLocaleString()+' positions so far');setTimeout(solveStep,0);
 }
+// ---- improving a known solution (yours from play-testing): it is cut into carries (drive empty to a crate, pick it up,
+// carry it, put it down). After each carry the crates are in a new layout. From each layout a small search looks for a
+// cheaper way to any later layout on the route, or to the finish, and the cheapest chain of those becomes the new route.
+// Repeats until nothing improves. Driving empty is free, so only where each pick-up happens matters, not how the bot got there.
+const EXPLORE_START=40000,EXPLORE_MAX=640000; // each search starts small and widens (x4) whenever a whole pass finds nothing
+function emptyKey(T){const R=region(T),k='E'+R.canon+'#'+layoutKey(T);S=T;return k} // region() moves S about
+function toCarries(T,acts){S=T;const out=[];let cur=null;
+  for(const a of acts){
+    if(!S.held){if(a==='grab'){const p=[S.x,S.y,S.z,S.d];if(act('grab'))return null;cur={p,acts:[]};out.push(cur)}else if(act(a))return null;continue}
+    if(act(a))return null;cur.acts.push(a)}
+  return S.held?null:out}
+function playCarries(T,cs,out){ // from state T, do each carry: drive empty to its pick-up spot, pick up, carry, put down
+  S=T;for(const c of cs){const cur=S,R=region(cur);S=cur;const i=R.P.findIndex(q=>q[0]===c.p[0]&&q[1]===c.p[1]&&q[2]===c.p[2]&&q[3]===c.p[3]);if(i<0)return false;
+    const path=[...regionPath(R,i),'grab',...c.acts];for(const a of path){if(act(a))return false;if(out)out.push(a)}}
+  return true}
+const carryMoves=cs=>cs.reduce((n,c)=>n+1+c.acts.length,0);
+function explore(e0,targets,cap,limit){ // cheapest routes from state e0 to the target layouts (and the finish), each under cap moves
+  const T0=decState(e0),k0=emptyKey(T0);
+  const s={nodes:[k0],entry:[e0],par:[-1],act:[-1],cost:[0],fin:[false],idx:new Map([[k0,0]]),heap:new Heap(),acts:level.noLift?['fwd','back','left','right','grab']:['fwd','back','left','right','grab','lift']};
+  const add=(u,nk,nc,a,entry)=>{if(Math.floor(nc/MOVEW)>=cap)return;let v=s.idx.get(nk);
+    if(v===undefined){v=s.nodes.length;s.idx.set(nk,v);s.nodes.push(nk);s.entry.push(entry);s.par.push(u);s.act.push(a);s.cost.push(nc);s.fin.push(false)}
+    else if(s.fin[v]||s.cost[v]<=nc)return;else{s.par[v]=u;s.act[v]=a;s.cost[v]=nc;s.entry[v]=entry}
+    s.heap.push(nc,v)};
+  const found=new Map();s.heap.push(0,0);
+  while(s.heap.size&&s.idx.size<limit){const u=s.heap.pop();if(s.fin[u])continue;s.fin[u]=true;const k=s.nodes[u];
+    if(k[0]==='E'){const T=decState(s.entry[u]);S=T;
+      if(u&&targets.has(k)&&!found.has(targets.get(k)))found.set(targets.get(k),u);
+      if(u&&allPadsOK()&&!found.has('goal'))found.set('goal',u);
+      const R=region(T);
+      for(let i=0;i<R.P.length;i++){const[x,y,z,d]=R.P[i];S={x,y,z,d,fork:0,ang:0,held:false,g:T.g.map(r=>r.map(st=>st.slice())),moves:0};if(act('grab'))continue;
+        add(u,encState(S),s.cost[u]+R.dist[i]+MOVEW+1,i,null)}
+    }else for(let a=0;a<s.acts.length;a++){S=decState(k);if(act(s.acts[a]))continue;const nc=s.cost[u]+MOVEW+1;
+      if(S.held)add(u,encState(S),nc,a,null);else{const e=encState(S);add(u,emptyKey(S),nc,a,e)}}}
+  return[...found].map(([j,u])=>({j,moves:Math.floor(s.cost[u]/MOVEW),path:solvePath(s,u)}))}
+function improve(acts,report){ // report(actions, moves) each time the route gets shorter; returns the final route
+  reset();const e0=encState(S);let cs=toCarries(decState(e0),acts);if(!cs)return null;let best=carryMoves(cs);
+  for(let pass=0,lim=EXPLORE_START;pass<12;pass++){
+    const W=[{e:e0,k:emptyKey(decState(e0)),n:0}];S=decState(e0);
+    for(let i=0;i<cs.length;i++){if(!playCarries(S,[cs[i]]))return null;const e=encState(S);W.push({e,k:emptyKey(decState(e)),n:W[i].n+1+cs[i].acts.length})}
+    const m=W.length-1,targets=new Map();W.forEach((w,j)=>{if(j)targets.set(w.k,j)}); // a layout seen twice: aim for the later one
+    const dist=W.map(()=>Infinity),via=W.map(()=>null);dist[0]=0;
+    for(let i=0;i<m;i++){if(dist[i]===Infinity)continue;
+      const sc=1+cs[i].acts.length;if(dist[i]+sc<dist[i+1]){dist[i+1]=dist[i]+sc;via[i+1]={i,cs:[cs[i]]}}
+      for(const r of explore(W[i].e,targets,Math.min(dist[m],best)-dist[i],lim)){const j=r.j==='goal'?m:r.j;if(j<=i||dist[i]+r.moves>=dist[j])continue;
+        const rc=toCarries(decState(W[i].e),r.path);if(rc){dist[j]=dist[i]+carryMoves(rc);via[j]={i,cs:rc}}}
+      if(report)report(null,null,i+1,m)}
+    if(dist[m]>=best){if(lim>=EXPLORE_MAX)break;lim*=4;continue}
+    const parts=[];for(let j=m;j>0;j=via[j].i)parts.unshift(via[j].cs);const ncs=parts.flat(),out=[];
+    if(!playCarries(decState(e0),ncs,out)||!allPadsOK())break; // should not happen: keep what we had
+    cs=ncs;best=carryMoves(cs);if(report)report(out,best)}
+  const out=[];playCarries(decState(e0),cs,out);return{acts:out,moves:best}}
 // ---- Check level runs both searches at once, each in its own Web Worker (so on its own core): the exact one finds the
 // fewest moves, the quick one finds some solution fast. The workers load this same script, with stand-ins for the page.
 let par=null,solverURL=null;
@@ -827,36 +886,49 @@ self.ResizeObserver=class{observe(){}};self.requestAnimationFrame=()=>0;self.mat
 solveFallback=false;let lastSize=0;
 say=function(){if(solver){lastSize=solver.idx.size;postMessage({type:'progress',positions:lastSize})}};
 stopSolve=function(m,bad){const n=solver?solver.idx.size:lastSize;solver=null;postMessage({type:'done',msg:m,bad:!!bad,solution,cost:solutionCost,lb:solveLB,positions:n})};
-onmessage=e=>{level=JSON.parse(e.data.level);solveLB=null;startSolve(e.data.w)};`;
+onmessage=e=>{const d=e.data;if(d.ub!=null&&!d.level){if(solver)solver.ub=d.ub;return}
+  level=JSON.parse(d.level);solveLB=null;
+  if(d.improve){const r=improve(d.improve,(acts,moves,step,of)=>postMessage(acts?{type:'better',solution:acts,cost:moves}:{type:'progress',step,of}));postMessage({type:'done',solution:r&&r.acts,cost:r&&r.moves});return}
+  startSolve(d.w,0,d.ub||0)};`;
   return solverURL=URL.createObjectURL(new Blob([boot,code,tail],{type:'text/javascript'}))}
 function checkLevel(){
   if(solver||par){stopSolve('Check stopped.');return}
   stopPlayback();reset();
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
   if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
+  // your own solution from play-testing this layout, if it still works: shown at once, then improved
+  let known=mySols()[lvlHash(level)];if(known){let ok=Array.isArray(known.acts);if(ok)for(const a of known.acts)if(act(a)){ok=false;break}if(!ok||S.held||!allPadsOK())known=null;reset()}
   let ws;try{const u=makeSolverURL();ws=[new Worker(u),new Worker(u)]}catch(e){startSolve();return} // no workers here: search on the page instead
-  par={ws,pos:[0,0],heard:false,quick:null,exactLB:null};solution=null;solutionCost=0;$('playSol').hidden=true;
-  $('checkBtn').textContent='Stop checking';say('Checking…');
+  par={ws,pos:[0,0],heard:false,quick:null,exactLB:null,orig:known?known.moves:0,step:''};solution=null;solutionCost=0;$('playSol').hidden=true;
+  if(known){solution=known.acts;solutionCost=known.moves;$('playSol').hidden=false;hud()}
+  $('checkBtn').textContent='Stop checking';say(known?'Your '+known.moves+'-move solution is ready to play. Looking for a shorter one…':'Checking…');
   const L=JSON.stringify(level);
-  ws.forEach((w,i)=>{w.onmessage=e=>onCheck(i,e.data);w.onerror=e=>{e.preventDefault?.();if(par&&!par.heard){stopSolve('');startSolve()}else if(par)onCheck(i,{type:'done',msg:'',solution:null,lb:0})};w.postMessage({level:L,w:i?3:1})});
+  ws.forEach((w,i)=>{w.onmessage=e=>onCheck(i,e.data);w.onerror=e=>{e.preventDefault?.();if(par&&!par.heard){stopSolve('');startSolve()}else if(par)onCheck(i,{type:'done',msg:'',solution:null,lb:0})}});
+  ws[0].postMessage({level:L,w:1,ub:known?known.moves:0}); // exact
+  ws[1].postMessage(known?{level:L,improve:known.acts}:{level:L,w:3}); // shortcuts in your solution, or else a quick search
 }
 function onCheck(i,d){const P=par;if(!P)return;P.heard=true;
-  const setSol=(sol,cost)=>{solution=sol;solutionCost=cost;$('playSol').hidden=false;hud()};
-  if(d.type==='progress'){P.pos[i]=d.positions;
-    say(P.quick?'Solvable in '+P.quick.cost+' moves. Checking whether that\'s the fewest… ('+P.pos[0].toLocaleString()+' positions)':'Checking… '+(P.pos[0]+P.pos[1]).toLocaleString()+' positions so far');return}
+  const setSol=(sol,cost)=>{if(solution&&solutionCost&&solutionCost<=cost)return;solution=sol;solutionCost=cost;$('playSol').hidden=false;hud();if(P.ws[0])P.ws[0].postMessage({ub:cost})};
+  const head=()=>P.orig?(solutionCost<P.orig?'Your '+P.orig+' moves improved to '+solutionCost+'.':'Your '+P.orig+' moves.'):'Solvable in '+solutionCost+' moves.';
+  const status=()=>{if(!solution){say('Checking… '+(P.pos[0]+P.pos[1]).toLocaleString()+' positions so far');return}
+    say(head()+' Looking for '+(P.orig?'shorter':'fewer')+'… ('+(P.step?'shortcuts '+P.step+', ':'')+P.pos[0].toLocaleString()+' positions)')};
+  if(d.type==='progress'){if(d.step)P.step=d.step+'/'+d.of;else P.pos[i]=d.positions;status();return}
+  if(d.type==='better'){setSol(d.solution,d.cost);status();return}
   P.ws[i].terminate();if(d.positions)P.pos[i]=d.positions;
+  const fewest=n=>(P.orig&&n<P.orig?'Your '+P.orig+' moves improved to '+n:'Solvable in '+n+' moves')+', the fewest possible (checked '+P.pos[0].toLocaleString()+' positions).';
   if(i===0){ // the exact search
-    if(d.solution){setSol(d.solution,d.cost);stopSolve('Solvable in '+d.cost+' moves, the fewest possible (checked '+P.pos[0].toLocaleString()+' positions).');return}
-    if(d.lb==null){stopSolve(d.msg,true);return} // tried everything: no solution at all
+    if(d.solution){setSol(d.solution,d.cost);stopSolve(fewest(solutionCost));return}
+    if(d.lb==null){ // tried everything below the best known: that one is the fewest, or with nothing known there's no solution
+      if(solution)stopSolve(fewest(solutionCost));else stopSolve(d.msg,true);return}
     P.exactLB=d.lb;
-  }else{ // the quick search
-    P.quick=d.solution?{cost:d.cost}:{fail:true};
-    if(d.solution&&!(solution&&solutionCost<=d.cost))setSol(d.solution,d.cost);
+  }else{ // the quick search or the shortcut finder
+    if(d.solution)setSol(d.solution,d.cost);
+    P.quick=solution?{cost:solutionCost}:{fail:true};
   }
   if(P.exactLB!=null&&P.quick){ // both finished without a proven answer
-    if(P.quick.fail)stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);
-    else stopSolve('Solvable in '+solutionCost+' moves. That may not be the fewest: at least '+P.exactLB+' are needed.');
-  }else if(P.quick&&!P.quick.fail)say('Solvable in '+solutionCost+' moves. Checking whether that\'s the fewest… ('+P.pos[0].toLocaleString()+' positions)');
+    if(!solution)stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);
+    else stopSolve(head()+(solutionCost>P.exactLB?' That may not be the fewest: at least '+P.exactLB+' are needed.':' That is the fewest possible.'));
+  }else status();
 }
 function stopPlayback(){if(playT){clearInterval(playT);playT=null}}
 function playSolution(){
@@ -922,7 +994,7 @@ reset();saveLevel();size();setCam(0,0);camAnim=null;cam={...camTo};say('Drive fo
   const okSrc=!!P&&(P.src==='mine'||REPO.some(L=>L.id===P.src));
   if(okSrc)playLevel(P.src);else if(REPO.length)playLevel(REPO[0].id);
   if(okSrc&&P.h===lvlHash(level)&&P.S&&Array.isArray(P.S.g)){ // same layout as when saved: put the bot and crates back
-    S=P.S;hist=Array.isArray(P.hist)?P.hist:[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};
+    S=P.S;hist=Array.isArray(P.hist)?P.hist:[];rec=Array.isArray(P.rec)?P.rec:[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};
     if(typeof P.yaw==='number'){camTo={...camTo,yaw:P.yaw};cam={...camTo};camAnim=null}
     if(S.moves)say('');hud()}
   playReady=true;savePlay()}
