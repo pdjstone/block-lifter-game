@@ -18,7 +18,9 @@ Agreed rules for the prototype (December 2026).
 
 ## Terrain and ramps
 - The bot drives on any flat top at its level, including crates, so crates can bridge gaps.
-- Ramps: 2:1 slope; a basic ramp is 2 cells long and rises 1. No stopping on a slope: one move goes from the bottom landing to the top landing. Straight on only.
+- Ramps: 2:1 slope; a basic ramp is 2 cells long and rises 1. Each move is one cell and the bot can stop on either half, so bottom landing to top landing is 3 moves. Straight up or down only. No landing is needed at the top: the bot can stop on the upper half when there's nowhere to drive on to (Paul, 2026-12-13).
+- On a ramp the bot counts as being at the ramp's foot level. It can turn there; with a load, the swing is checked as if at foot level.
+- Pick up and put down from a ramp only from its ends (upper half facing uphill, lower half facing downhill), onto the square in front, never onto the ramp itself.
 - A load at ramp-foot height can only be over the lower half of a ramp from the front, facing uphill. From the side, or swinging over it in a turn, it must be raised (Paul, 2026-12-13).
 - Carrying a load up or down a ramp never needs raise/lower; the load follows the slope.
 - Fixed ramps are terrain; crates can't be placed on them.
@@ -29,7 +31,7 @@ Agreed rules for the prototype (December 2026).
 
 ## Movable ramp crates (experimental)
 - Two pieces: a lower wedge (0→½) and an upper piece (½→1). Uphill direction = crate rotation.
-- Drivable only when lower and upper line up (same direction, same base) with flat ground or another ramp at the end. Ramps can chain.
+- They follow the same rules as fixed ramps: a piece can be driven onto when its edge meets the next cell at the same height. Ramps can chain.
 - Nothing can be stacked on a sloped top.
 
 ## Move counting
