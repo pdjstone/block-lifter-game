@@ -4,7 +4,7 @@ An isometric grid puzzle game prototype. A small futuristic lifter bot drives ar
 
 ## Play
 
-Open `index.html` in a browser. It is a single self-contained file.
+Open `index.html` in a browser. It loads the levels from `levels/levels.js`, so keep the two together; no server is needed.
 
 ## Controls
 

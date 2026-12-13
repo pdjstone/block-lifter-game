@@ -31,8 +31,11 @@ Agreed rules for the prototype (December 2026).
 - Drivable only when lower and upper line up (same direction, same base) with flat ground or another ramp at the end. Ramps can chain.
 - Nothing can be stacked on a sloped top.
 
+## Move counting
+- Pick-ups and put-downs always count as a move. Driving, turning and raise/lower count only while carrying a crate, so empty-handed moves are free. The solver optimises the same count.
+
 ## Camera
-- 2:1 isometric projection, blocks drawn at 70% height, with 90° camera rotation (Q/E).
+- 2:1 isometric projection, blocks drawn at 70% height, with 90° camera rotation (Q/E) and free drag-to-rotate in play.
 
 ## Design principle
 - Avoid player busy-work.
