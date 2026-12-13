@@ -208,10 +208,10 @@ function turnCells(s){const nd=(S.d+s+4)%4;return{dest:[S.x+DX[nd],S.y+DY[nd]],c
 function turnBlockers(s){
   const c=turnCells(s),list=[c.dest,c.corner];
   // the swing counts from the bot's level: on a ramp's upper half that's the top of the ramp, on the lower half its foot.
-  // From the bottom landing, a load can swing straight onto or off the lower half of that ramp.
+  // From the bottom landing, a load can swing onto or off the lower half of that ramp, and across the lower half of a ramp beside it.
   const R0=rampAt(S.x,S.y),z=R0?R0.b+R0.part:S.z;
   return list.filter(([x,y])=>{const R=rampAt(x,y);
-    if(!R0&&R&&R.part===0&&R.b===S.z&&x-DX[R.r]===S.x&&y-DY[R.r]===S.y)return R.b>z+S.fork;
+    if(!R0&&R&&R.part===0&&R.b===S.z&&(x-S.x)*DX[R.r]+(y-S.y)*DY[R.r]===1)return R.b>z+S.fork;
     return loadH(x,y)>z+S.fork});
 }
 // cells the bot passes through for a move in direction m, each with the bot's height there; or a blocker
