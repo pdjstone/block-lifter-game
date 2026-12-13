@@ -232,7 +232,10 @@ function pathFrom(x,y,z,m){
   const nx=x+DX[m],ny=y+DY[m];
   if(!inb(nx,ny))return{why:'Edge of the floor',cells:[[nx,ny]]};
   const a=edgeH(x,y,m),R=rampAt(nx,ny),b=edgeH(nx,ny,(m+2)%4);
-  if(a===null||b===null)return{why:'Ramps are only driven straight up or down',cells:[[nx,ny]]};
+  // across a wide slope: from a ramp cell sideways onto the matching half of a ramp beside it (same direction and height)
+  if(a===null||b===null){const C=rampAt(x,y);
+    if(C&&R&&C.r===R.r&&C.part===R.part&&C.b===R.b&&a===null&&b===null)return{steps:[[nx,ny,R.b]]};
+    return{why:'Ramps are only driven straight up or down, or across onto the same half of a ramp beside them',cells:[[nx,ny]]}}
   if(b>a)return{why:R?(R.crate?'That ramp piece faces the wrong way or sits at the wrong height':'Too high to drive onto'):'Too high to drive onto',cells:[[nx,ny]]};
   if(b<a)return{why:R&&R.crate?'That ramp piece faces the wrong way or sits at the wrong height':"Can't drive off a ledge",cells:[[nx,ny]]};
   return{steps:[[nx,ny,R?R.b:top(nx,ny)]]};
