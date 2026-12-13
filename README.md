@@ -33,7 +33,7 @@ How the solver keeps the search small:
 - Driving empty-handed is free, so every spot the bot can drive to without a crate counts as one position per crate layout.
 - It searches most promising first, guided by a lower bound on the moves still needed. Each pad needs its own crate. A crate that isn't held needs a pick-up and a put-down, plus at least one move per cell it travels; on levels without ramps, that distance goes around walls too high to carry a crate over.
 
-If it can't find the fewest within 2,000,000 positions, it switches to a quicker search. That search reports a solution that may not be the shortest, together with the proven minimum.
+Check level runs two searches at once, each in its own Web Worker. The exact search finds the fewest moves. The quick search finds some solution fast, so Play solution is usually ready within seconds. If the exact search can't finish within 2,000,000 positions, you get the quick solution together with the proven minimum. Where workers aren't available, the page runs the exact search itself and switches to the quick one if the exact search runs out of room.
 
 Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
 
