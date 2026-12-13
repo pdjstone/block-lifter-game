@@ -477,6 +477,12 @@ function drawBot(cx,cy,z,ux,uy){
   ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(b[0],b[1]+2,rx*1.08,ry*1.08,0,0,7);ctx.fill();
   const g=ctx.createLinearGradient(b[0]-rx,0,b[0]+rx,0);g.addColorStop(0,'#f4f6f8');g.addColorStop(1,'#a9b2bc');
   ctx.fillStyle=g;ctx.fillRect(b[0]-rx,t[1],rx*2,b[1]-t[1]);ctx.beginPath();ctx.ellipse(b[0],b[1],rx,ry,0,0,Math.PI);ctx.fill();
+  // a band round the bot's middle: the left half green, the right half purple (only the side facing the camera is drawn)
+  {const dc=D(cx,cy),lx=uy,ly=-ux,N=48,z0=z+h*.47,z1=z+h*.6;
+    for(let i=0;i<N;i++){const a0=i/N*Math.PI*2,a1=(i+1)/N*Math.PI*2,am=(a0+a1)/2,mx=Math.cos(am),my=Math.sin(am);
+      if(D(cx+mx*r,cy+my*r)<=dc)continue;
+      const pts=[[a0,z0],[a1,z0],[a1,z1],[a0,z1]].map(([a,zz])=>P(cx+Math.cos(a)*r*1.01,cy+Math.sin(a)*r*1.01,zz));
+      ctx.fillStyle=mx*lx+my*ly>0?'#22b357':'#9a5cf5';ctx.beginPath();ctx.moveTo(...pts[0]);for(const q of pts.slice(1))ctx.lineTo(...q);ctx.closePath();ctx.fill();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.stroke()}}
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
   const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
