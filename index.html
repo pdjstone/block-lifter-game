@@ -308,7 +308,8 @@ function run(a){
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
-  if(!editing&&src==='mine'&&padSet.size&&!S.held&&allPadsOK())saveMySol(level,rec,S.moves);
+  // keep your fewest-move solution for this layout, on any level: Check level (also on an edited copy) starts from it
+  if(!editing&&padSet.size&&!S.held&&allPadsOK())saveMySol(level,rec,S.moves);
   if(!editing&&src!=='mine'&&padSet.size&&!S.held&&allPadsOK()){recordWin(level,S.moves);lvlButtons()}
   if(old.held&&!S.held){ // put down: lower the crate smoothly from where it was carried to where it now rests
     const fx=S.x+DX[S.d],fy=S.y+DY[S.d],layer=S.g[fy][fx].length-1,from=Math.max(old.z+old.fork,layer)+.19;
