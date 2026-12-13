@@ -74,6 +74,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-09.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
 | `level-10.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 54 moves (proven with a longer offline search: 3.2M positions) |
 | `level-11.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
+| `level-12.json` | 6×7 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | not solved yet (at least 57 moves) |
 
 ## Design notes
 
