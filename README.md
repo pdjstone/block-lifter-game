@@ -64,18 +64,19 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
 | `level-01.json` | 4×4 | Three crates, three pads, an L of wall in one corner, no Raise/Lower | 11 moves |
-| `level-02.json` | 4×4 | Level 01's layout with arrow crates and arrow pads (hardest of all 4,096 arrow combinations) | 18 moves |
-| `level-03.json` | 4×4 | Crates and pads round a 2×2 wall block; one corner tile missing | 18 moves |
-| `level-04.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
-| `level-05.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
-| `level-06.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
-| `level-07.json` | 6×6 | Level 06's layout with arrow and double-arrow crates and pads | 38 moves |
-| `level-08.json` | 6×5 | Two crates; one becomes the landing for a ramp so the other can reach a pad on a wall. No Raise/Lower | 27 moves |
-| `level-09.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
-| `level-10.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 69 moves (best found under the 13 Dec ramp rules; not proven) |
-| `level-11.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
-| `level-12.json` | 5×5 | One pad on a two-high wall between two fixed ramps; ramp crates to reposition; no Raise/Lower | not solved yet (no solution found within 10M positions) |
-| `level-13.json` | 6×6 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | 179 moves (Paul's 195-move solution, shortened offline; not proven) |
+| `level-02.json` | 6×6 | Four crates in a central square, one pad in each corner; no Raise/Lower | 24 moves |
+| `level-03.json` | 4×4 | Level 01's layout with arrow crates and arrow pads (hardest of all 4,096 arrow combinations) | 18 moves |
+| `level-04.json` | 4×4 | Crates and pads round a 2×2 wall block; one corner tile missing | 18 moves |
+| `level-05.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
+| `level-06.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
+| `level-07.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
+| `level-08.json` | 6×6 | Level 07's layout with arrow and double-arrow crates and pads | 38 moves |
+| `level-09.json` | 6×5 | Two crates; one becomes the landing for a ramp so the other can reach a pad on a wall. No Raise/Lower | 27 moves |
+| `level-10.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
+| `level-11.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 69 moves (best found under the 13 Dec ramp rules; not proven) |
+| `level-12.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
+| `level-13.json` | 5×5 | One pad on a two-high wall between two fixed ramps; ramp crates to reposition; no Raise/Lower | not solved yet (no solution found within 10M positions) |
+| `level-14.json` | 6×6 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | 179 moves (Paul's 195-move solution, shortened offline; not proven) |
 
 ## Design notes
 
