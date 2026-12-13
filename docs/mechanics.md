@@ -19,6 +19,7 @@ Agreed rules for the prototype (December 2026).
 ## Terrain and ramps
 - The bot drives on any flat top at its level, including crates, so crates can bridge gaps.
 - Ramps: 2:1 slope; a basic ramp is 2 cells long and rises 1. No stopping on a slope: one move goes from the bottom landing to the top landing. Straight on only.
+- A load at ramp-foot height can only be over the lower half of a ramp from the front, facing uphill. From the side, or swinging over it in a turn, it must be raised (Paul, 2026-12-13).
 - Carrying a load up or down a ramp never needs raise/lower; the load follows the slope.
 - Fixed ramps are terrain; crates can't be placed on them.
 

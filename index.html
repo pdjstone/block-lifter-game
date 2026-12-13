@@ -170,7 +170,9 @@ function reset(){
 }
 const top=(x,y)=>S.g[y][x].length;
 // height a carried load must clear: ramps count at their low edge, so loads glide along them
-const loadH=(x,y)=>{if(!inb(x,y))return 0;const R=rampAt(x,y);return R?R.b+R.part*.5:top(x,y)};
+// d: the way the load faces. A load at ramp-foot height can only be over the lower half of a ramp from the front,
+// facing uphill; from the side, or swinging round in a turn (d=-1), that half counts as half a level higher.
+const loadH=(x,y,d=-1)=>{if(!inb(x,y))return 0;const R=rampAt(x,y);return R?R.b+(R.part===0&&d!==R.r?.5:R.part*.5):top(x,y)};
 const standable=(x,y,z)=>inb(x,y)&&!rampAt(x,y)&&top(x,y)===z;
 function surfaceAt(px,py){
   const x=Math.floor(px),y=Math.floor(py);if(!inb(x,y))return 0;const R=rampAt(x,y);if(!R)return top(x,y);
@@ -246,7 +248,7 @@ function act(a){
   if(a==='fwd'||a==='back'){
     const k=a==='fwd'?1:-1,p=path(k===1?S.d:(S.d+2)%4);
     if(!p.steps)return{...p,dir:k};
-    if(S.held)for(const[x,y,h]of p.steps){const lx=x+DX[S.d],ly=y+DY[S.d];if(loadH(lx,ly)>h+S.fork)return{why:level.noLift?'Load would hit that':'Load would hit that. Raise the forks?',cells:[[lx,ly]],dir:k}}
+    if(S.held)for(const[x,y,h]of p.steps){const lx=x+DX[S.d],ly=y+DY[S.d];if(loadH(lx,ly,S.d)>h+S.fork)return{why:level.noLift?'Load would hit that':'Load would hit that. Raise the forks?',cells:[[lx,ly]],dir:k}}
     const e=p.steps[p.steps.length-1];S.x=e[0];S.y=e[1];S.z=e[2];return null;
   }
   if(a==='left'||a==='right'){
@@ -259,7 +261,7 @@ function act(a){
   if(a==='raise'){if(S.fork>=MAXF)return{why:'Forks at the top',cells:[]};S.fork++;return null}
   if(a==='lower'){
     if(S.fork<=0)return{why:'Forks at the bottom',cells:[]};
-    if(S.held&&S.z+S.fork-1<loadH(fx,fy))return{why:'The load is resting on that',cells:[[fx,fy]]};
+    if(S.held&&S.z+S.fork-1<loadH(fx,fy,S.d))return{why:'The load is resting on that',cells:[[fx,fy]]};
     S.fork--;return null;
   }
   if(a==='grab'){
