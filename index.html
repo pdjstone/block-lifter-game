@@ -62,6 +62,7 @@ button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
 button.arw{font:600 30px/1 Inter,sans-serif}
 .arw small{font:600 12px Inter,sans-serif;color:var(--mut);display:block;margin-top:3px}
+button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
 .ti{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 .stat{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .pips{display:flex;gap:5px}.pips i{width:22px;height:10px;border-radius:3px;background:var(--line)}.pips i.on{background:var(--cy)}
@@ -323,6 +324,7 @@ function run(a){
   if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
+  if(a==='left'||a==='right')blink={s:a==='left'?-1:1,t0:performance.now()};
   // keep your fewest-move solution for this layout, on any level: Check level (also on an edited copy) starts from it
   if(!editing&&padSet.size&&!S.held&&allPadsOK()){const best=saveMySol(level,rec,S.moves),e=mySol(level);
     if(src==='mine')say('Saved your '+S.moves+'-move solution. Check level in the editor starts from it'+(best||!e?'.':' (your best so far is '+e.best.moves+').'))}
@@ -478,7 +480,18 @@ function drawBot(cx,cy,z,ux,uy){
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
   const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
+  // turn indicators on the top rim: green on the left, purple on the right; the one for a turn blinks while it turns
+  const now=performance.now();
+  for(const[s,col]of[[-1,'34,179,87'],[1,'154,92,245']]){
+    const sx=s*-uy,sy=s*ux,q=P(cx+sx*r*.72,cy+sy*r*.72,z+h);let k=0;
+    if(blink&&blink.s===s){const t=(now-blink.t0)/650;if(t<1)k=Math.abs(Math.sin(t*Math.PI*2));else blink=null}
+    if(k>0){const gr=ctx.createRadialGradient(q[0],q[1],0,q[0],q[1],rx*.6);gr.addColorStop(0,'rgba('+col+','+(.75*k)+')');gr.addColorStop(1,'rgba('+col+',0)');
+      ctx.fillStyle=gr;ctx.beginPath();ctx.ellipse(q[0],q[1],rx*.6,rx*.6,0,0,7);ctx.fill()}
+    ctx.beginPath();ctx.ellipse(q[0],q[1],rx*.13,ry*.13,0,0,7);ctx.fillStyle='rgba('+col+','+(.7+.3*k)+')';ctx.fill();
+    if(k>0){ctx.beginPath();ctx.ellipse(q[0],q[1],rx*.06,ry*.06,0,0,7);ctx.fillStyle='rgba(255,255,255,'+k+')';ctx.fill()}
+  }
 }
+let blink=null; // which turn indicator is blinking: s -1 left, 1 right
 function drawForks(cx,cy,z,ux,uy,fz){
   const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(1.2,fz+.75);
   ctx.lineCap='round';ctx.strokeStyle='#2b3038';ctx.lineWidth=Math.max(2,TW*.05);
