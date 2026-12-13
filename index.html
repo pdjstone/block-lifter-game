@@ -95,7 +95,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     </div>
     <div class="card play-only gp-only" id="gpCard">
       <h2>Gamepad</h2>
-      <p class="note gpmap"><b>D-pad / left stick</b> drive and turn<br><b>A</b> pick up / put down<br><b class="lift-k">B</b><span class="lift-k"> raise / lower<br></span><b>Right stick</b> rotate the board<br><b>A / B / Start</b> next level, once complete<br><b>Hold X</b> reset</p>
+      <p class="note gpmap"><b>D-pad</b> drive and turn<br><b>Left stick</b> forward / back<br><b>Right stick</b> turn<br><b>A</b> pick up / put down<br><b class="lift-k">B</b><span class="lift-k"> raise / lower<br></span><b>LT / RT</b> rotate the board<br><b>A / B / Start</b> next level, once complete<br><b>Hold X</b> reset</p>
     </div>
     <div class="card play-only" id="ctlCard">
       <div class="pad">
@@ -499,7 +499,7 @@ addEventListener('keydown',e=>{if(e.key.toLowerCase()==='x'&&!e.metaKey&&!e.ctrl
 addEventListener('keyup',e=>{if(e.key.toLowerCase()==='x')holdStop()});
 addEventListener('blur',holdStop);
 // ---- gamepad (standard mapping): the on-screen controls hide while a pad is in use, and come back on touch or unplug ----
-{const GP={12:'fwd',13:'back',14:'left',15:'right',0:'grab',1:'lift',4:'camL',5:'camR'},prev={},rep={};
+{const GP={12:'fwd',13:'back',14:'left',15:'right',0:'grab',1:'lift'},prev={},rep={};
   const useGP=on=>{document.body.classList.toggle('gamepad',on);if(on)say('Gamepad ready')};
   addEventListener('gamepadconnected',()=>useGP(true));
   addEventListener('gamepaddisconnected',()=>{if(![...navigator.getGamepads()].some(Boolean))useGP(false)});
@@ -507,11 +507,13 @@ addEventListener('blur',holdStop);
   const poll=now=>{requestAnimationFrame(poll);
     const pads=navigator.getGamepads?[...navigator.getGamepads()].filter(Boolean):[];if(!pads.length)return;
     const down={};for(const g of pads){g.buttons.forEach((b,i)=>{if(b.pressed||b.value>.5)down[i]=1});
-      const ax=g.axes[0]||0,ay=g.axes[1]||0;if(ay<-.6)down[12]=1;if(ay>.6)down[13]=1;if(ax<-.6)down[14]=1;if(ax>.6)down[15]=1}
+      // left stick up/down drives (like the D-pad's up/down), right stick left/right turns (like its left/right)
+      const ay=g.axes[1]||0,rx=g.axes[2]||0;if(ay<-.6)down[12]=1;if(ay>.6)down[13]=1;if(rx<-.6)down[14]=1;if(rx>.6)down[15]=1}
     if(Object.keys(down).length&&!document.body.classList.contains('gamepad'))useGP(true);
-    {let rx=0;for(const g of pads)if(Math.abs(g.axes[2]||0)>Math.abs(rx))rx=g.axes[2]||0; // right stick turns the board, faster the further it's pushed
+    // LT / RT turn the board, faster the further they're pulled
+    {let rx=0;for(const g of pads){const t=((g.buttons[7]||{}).value||0)-((g.buttons[6]||{}).value||0);if(Math.abs(t)>Math.abs(rx))rx=t}
       const dt=Math.min(50,now-(poll.t||now));poll.t=now;
-      if(Math.abs(rx)>.2){const v=Math.sign(rx)*((Math.abs(rx)-.2)/.8)**1.5;camAnim=null;cam.yaw-=v*dt*.2;camTo={...camTo,yaw:cam.yaw};
+      if(Math.abs(rx)>.1){const v=Math.sign(rx)*((Math.abs(rx)-.1)/.9)**1.5;camAnim=null;cam.yaw-=v*dt*.2;camTo={...camTo,yaw:cam.yaw};
         if(!document.body.classList.contains('gamepad'))useGP(true)}}
     if(editing){Object.assign(prev,down);for(const k in prev)if(!down[k])delete prev[k];return}
     const fin=!$('nextBig').hidden; // level complete: A or B goes on to the next level
