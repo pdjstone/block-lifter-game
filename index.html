@@ -629,7 +629,7 @@ function edTarget(c,erase){
   const tx=c[0]+c.side[0],ty=c[1]+c.side[1];return inb(tx,ty)?[tx,ty]:null;
 }
 function setMode(ed){
-  stopPlayback();if(solver)stopSolve('');
+  stopPlayback();if(solver||par)stopSolve('');
   if(ed&&src!=='mine'){src='mine';level=mine;lvlButtons()}
   editing=ed;document.body.classList.toggle('editing',ed);hover=null;anim=null;pending=null;
   $('modeBtn').textContent=ed?'Play this level':'Edit level';
@@ -687,6 +687,7 @@ $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if
 // ---- solver: breadth-first search over every reachable position, using the real move rules ----
 // finds the fewest actions (moves, turns, pick-ups, put-downs, lifts) that fill every pad
 const SOLVE_LIMIT=2000000;
+let solveFallback=true,solveLB=null; // a worker running only the exact search turns the fallback off and reports the proven minimum instead
 let solver=null,solution=null,solutionCost=0,playT=null;
 const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c';
 function encState(T){const gs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)gs.push(T.g[y][x].map(enc).join(''));
@@ -695,8 +696,8 @@ function decState(k){const p=k.split(','),gs=p[6].split('|'),g=[];
   for(let y=0;y<GH;y++){const row=[];for(let x=0;x<GW;x++)row.push((gs[y*GW+x].match(/w|c|[abhl]\d/g)||[]).map(decode));g.push(row)}
   return{x:+p[0],y:+p[1],z:+p[2],d:+p[3],ang:0,fork:+p[4],held:p[5]==='-'?false:decode(p[5]),g,moves:0}}
 const allPadsOK=()=>[...padSet].every(k=>padOK(...k.split(',').map(Number)));
-function clearSolve(){if(solver)stopSolve('');solution=null;$('playSol').hidden=true}
-function stopSolve(m,bad){solver=null;$('checkBtn').textContent='Check level';if(m)say(m,bad)}
+function clearSolve(){if(solver||par)stopSolve('');solution=null;$('playSol').hidden=true}
+function stopSolve(m,bad){if(par){par.ws.forEach(w=>w.terminate());par=null}solver=null;$('checkBtn').textContent='Check level';if(m)say(m,bad)}
 const MOVEW=10000;
 // small binary min-heap of node indices keyed by cost
 class Heap{constructor(){this.c=[];this.v=[]}get size(){return this.c.length}
@@ -799,20 +800,70 @@ function solveStep(){
         else{const e=encState(S),R=region(S);add(u,'E'+R.canon+'#'+layoutKey(S),nc,a,e,hcost())}
       }
     }
-    if(s.idx.size>SOLVE_LIMIT){S=keep;
-      if(s.w===1){const lb=Math.floor(s.heap.c[0]/MOVEW);solver=null;startSolve(3,lb);return} // too big to find the shortest: look for any solution instead
+    if(s.idx.size>SOLVE_LIMIT){S=keep;const lb=Math.floor(s.heap.c[0]/MOVEW);
+      // too big to find the shortest: look for any solution instead
+      if(s.w===1&&solveFallback){solver=null;startSolve(3,lb);return}
+      solveLB=lb;
       stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);return}
   }
   S=keep;
   if(!s.heap.size){stopSolve('No solution. All '+s.idx.size.toLocaleString()+' reachable positions were tried.',true);return}
   say('Checking… '+s.idx.size.toLocaleString()+' positions so far');setTimeout(solveStep,0);
 }
+// ---- Check level runs both searches at once, each in its own Web Worker (so on its own core): the exact one finds the
+// fewest moves, the quick one finds some solution fast. The workers load this same script, with stand-ins for the page.
+let par=null,solverURL=null;
+function makeSolverURL(){
+  if(solverURL)return solverURL;
+  const code=document.querySelector('script:not([src])').textContent.trim().replace(/^\{/,'').replace(/\}$/,'');
+  const boot=`const ctxP=new Proxy({},{get:(t,k)=>k in t?t[k]:()=>({addColorStop(){}}),set:(t,k,v)=>{t[k]=v;return true}});
+const el=()=>({style:{},dataset:{},checked:true,hidden:false,closest:()=>null,children:[],firstChild:{},classList:{toggle(){},add(){},remove(){},contains:()=>false},
+  addEventListener(){},setPointerCapture(){},getContext:()=>ctxP,getBoundingClientRect:()=>({left:0,top:0,width:800,height:600}),focus(){},select(){},innerHTML:'',textContent:'',value:'',offsetWidth:0});
+self.window=self;self.document={body:el(),getElementById:el,querySelector:el,querySelectorAll:()=>[],addEventListener(){},documentElement:{dataset:{}}};
+self.localStorage={getItem:()=>null,setItem(){},removeItem(){}};self.sessionStorage=self.localStorage;
+self.ResizeObserver=class{observe(){}};self.requestAnimationFrame=()=>0;self.matchMedia=()=>({matches:false,addEventListener(){}});self.devicePixelRatio=1;self.LEVELS=[];
+`;
+  const tail=`
+solveFallback=false;let lastSize=0;
+say=function(){if(solver){lastSize=solver.idx.size;postMessage({type:'progress',positions:lastSize})}};
+stopSolve=function(m,bad){const n=solver?solver.idx.size:lastSize;solver=null;postMessage({type:'done',msg:m,bad:!!bad,solution,cost:solutionCost,lb:solveLB,positions:n})};
+onmessage=e=>{level=JSON.parse(e.data.level);solveLB=null;startSolve(e.data.w)};`;
+  return solverURL=URL.createObjectURL(new Blob([boot,code,tail],{type:'text/javascript'}))}
+function checkLevel(){
+  if(solver||par){stopSolve('Check stopped.');return}
+  stopPlayback();reset();
+  if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
+  if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
+  let ws;try{const u=makeSolverURL();ws=[new Worker(u),new Worker(u)]}catch(e){startSolve();return} // no workers here: search on the page instead
+  par={ws,pos:[0,0],heard:false,quick:null,exactLB:null};solution=null;solutionCost=0;$('playSol').hidden=true;
+  $('checkBtn').textContent='Stop checking';say('Checking…');
+  const L=JSON.stringify(level);
+  ws.forEach((w,i)=>{w.onmessage=e=>onCheck(i,e.data);w.onerror=e=>{e.preventDefault?.();if(par&&!par.heard){stopSolve('');startSolve()}else if(par)onCheck(i,{type:'done',msg:'',solution:null,lb:0})};w.postMessage({level:L,w:i?3:1})});
+}
+function onCheck(i,d){const P=par;if(!P)return;P.heard=true;
+  const setSol=(sol,cost)=>{solution=sol;solutionCost=cost;$('playSol').hidden=false;hud()};
+  if(d.type==='progress'){P.pos[i]=d.positions;
+    say(P.quick?'Solvable in '+P.quick.cost+' moves. Checking whether that\'s the fewest… ('+P.pos[0].toLocaleString()+' positions)':'Checking… '+(P.pos[0]+P.pos[1]).toLocaleString()+' positions so far');return}
+  P.ws[i].terminate();if(d.positions)P.pos[i]=d.positions;
+  if(i===0){ // the exact search
+    if(d.solution){setSol(d.solution,d.cost);stopSolve('Solvable in '+d.cost+' moves, the fewest possible (checked '+P.pos[0].toLocaleString()+' positions).');return}
+    if(d.lb==null){stopSolve(d.msg,true);return} // tried everything: no solution at all
+    P.exactLB=d.lb;
+  }else{ // the quick search
+    P.quick=d.solution?{cost:d.cost}:{fail:true};
+    if(d.solution&&!(solution&&solutionCost<=d.cost))setSol(d.solution,d.cost);
+  }
+  if(P.exactLB!=null&&P.quick){ // both finished without a proven answer
+    if(P.quick.fail)stopSolve('Gave up after '+SOLVE_LIMIT.toLocaleString()+' positions without a solution. The level may be too big to check fully.',true);
+    else stopSolve('Solvable in '+solutionCost+' moves. That may not be the fewest: at least '+P.exactLB+' are needed.');
+  }else if(P.quick&&!P.quick.fail)say('Solvable in '+solutionCost+' moves. Checking whether that\'s the fewest… ('+P.pos[0].toLocaleString()+' positions)');
+}
 function stopPlayback(){if(playT){clearInterval(playT);playT=null}}
 function playSolution(){
   if(!solution)return;const sol=solution;setMode(false);let i=0;say('Playing the solution. Press any key to stop.');
   playT=setInterval(()=>{if(i>=sol.length){stopPlayback();say('Solved in '+S.moves+' moves.');return}if(!anim&&!pending)run(sol[i++])},120);
 }
-$('checkBtn').addEventListener('click',()=>startSolve());
+$('checkBtn').addEventListener('click',()=>checkLevel());
 $('playSol').addEventListener('click',playSolution);
 addEventListener('keydown',()=>{if(playT){stopPlayback();say('Playback stopped.')}},true);
 $('testBtn').addEventListener('click',()=>setMode(false));
@@ -837,7 +888,7 @@ function lvlButtons(){
 
 }
 function playLevel(id){
-  stopPlayback();if(solver)stopSolve('');if(src==='mine')mine=level;
+  stopPlayback();if(solver||par)stopSolve('');if(src==='mine')mine=level;
   src=id;level=id==='mine'?mine:JSON.parse(JSON.stringify(REPO.find(L=>L.id===id)));
   solution=null;$('playSol').hidden=true;reset();lvlButtons();fig.focus({preventScroll:true});
   startView();say(id==='mine'?'Your level from the editor.':'');showTip();
