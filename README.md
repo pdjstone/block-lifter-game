@@ -72,7 +72,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-07.json` | 6×6 | Level 06's layout with arrow and double-arrow crates and pads | 38 moves |
 | `level-08.json` | 6×5 | Two crates; one becomes the landing for a ramp so the other can reach a pad on a wall. No Raise/Lower | 27 moves |
 | `level-09.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
-| `level-10.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 61 moves (best found since the 13 Dec ramp rule change; not proven) |
+| `level-10.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 70 moves (best found under the 13 Dec one-cell ramp rules; not proven) |
 | `level-11.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
 | `level-12.json` | 6×7 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | not solved yet |
 
