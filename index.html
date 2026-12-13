@@ -189,8 +189,8 @@ addEventListener('pagehide',savePlay);document.addEventListener('visibilitychang
 // your own fewest-move solution to each of your levels (by layout), which Check level starts from and tries to improve
 const MYSOL='lifterbot.mysol';
 function mySols(){try{return JSON.parse(localStorage.getItem(MYSOL)||'{}')||{}}catch(e){return{}}}
-function saveMySol(L,acts,moves){const all=mySols(),k=lvlHash(L);if(all[k]&&all[k].moves<=moves)return;all[k]={acts:[...acts],moves};
-  const keys=Object.keys(all);if(keys.length>30)delete all[keys[0]];try{localStorage.setItem(MYSOL,JSON.stringify(all))}catch(e){}}
+function saveMySol(L,acts,moves){const all=mySols(),k=lvlHash(L);if(all[k]&&all[k].moves<=moves)return false;all[k]={acts:[...acts],moves};
+  const keys=Object.keys(all);if(keys.length>30)delete all[keys[0]];try{localStorage.setItem(MYSOL,JSON.stringify(all));return true}catch(e){return false}}
 function recordWin(L,moves){const k=L.id;if(!prog[k]||moves<prog[k]){prog[k]=moves;try{localStorage.setItem(PKEY,JSON.stringify(prog))}catch(e){}}}
 // a level's tip shows in the status line when it starts, with a short flash so it reads as new
 function showTip(){if(!level.tip)return false;say(level.tip);void msgEl.offsetWidth;msgEl.classList.add('tip');return true}
@@ -309,7 +309,8 @@ function run(a){
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
   // keep your fewest-move solution for this layout, on any level: Check level (also on an edited copy) starts from it
-  if(!editing&&padSet.size&&!S.held&&allPadsOK())saveMySol(level,rec,S.moves);
+  if(!editing&&padSet.size&&!S.held&&allPadsOK()){const kept=saveMySol(level,rec,S.moves);
+    if(src==='mine')say(kept?'Saved your '+S.moves+'-move solution. Check level in the editor starts from it.':'Done. Check level will start from your earlier, shorter solution.')}
   if(!editing&&src!=='mine'&&padSet.size&&!S.held&&allPadsOK()){recordWin(level,S.moves);lvlButtons()}
   if(old.held&&!S.held){ // put down: lower the crate smoothly from where it was carried to where it now rests
     const fx=S.x+DX[S.d],fy=S.y+DY[S.d],layer=S.g[fy][fx].length-1,from=Math.max(old.z+old.fork,layer)+.19;
@@ -900,11 +901,11 @@ function checkLevel(){
   if(!padSet.size){say('Add some pads first. The solver looks for every pad filled.',true);return}
   if(allPadsOK()){say('Every pad is already filled at the start.',true);return}
   // your own solution from play-testing this layout, if it still works: shown at once, then improved
-  let known=mySols()[lvlHash(level)];if(known){let ok=Array.isArray(known.acts);if(ok)for(const a of known.acts)if(act(a)){ok=false;break}if(!ok||S.held||!allPadsOK())known=null;reset()}
+  let known=mySols()[lvlHash(level)],stale=0;if(known){let ok=Array.isArray(known.acts);if(ok)for(const a of known.acts)if(act(a)){ok=false;break}if(!ok||S.held||!allPadsOK()){stale=known.moves;known=null}reset()}
   let ws;try{const u=makeSolverURL();ws=[new Worker(u),new Worker(u)]}catch(e){startSolve();return} // no workers here: search on the page instead
   par={ws,pos:[0,0],heard:false,quick:null,exactLB:null,orig:known?known.moves:0,step:''};solution=null;solutionCost=0;$('playSol').hidden=true;
   if(known){solution=known.acts;solutionCost=known.moves;$('playSol').hidden=false;hud()}
-  $('checkBtn').textContent='Stop checking';say(known?'Your '+known.moves+'-move solution is ready to play. Looking for a shorter one…':'Checking…');
+  $('checkBtn').textContent='Stop checking';say(known?'Your '+known.moves+'-move solution is ready to play. Looking for a shorter one…':stale?'Your saved '+stale+'-move solution no longer works here, so checking from scratch…':'Checking… (no solution of yours for this layout yet)');
   const L=JSON.stringify(level);
   ws.forEach((w,i)=>{w.onmessage=e=>onCheck(i,e.data);w.onerror=e=>{e.preventDefault?.();if(par&&!par.heard){stopSolve('');startSolve()}else if(par)onCheck(i,{type:'done',msg:'',solution:null,lb:0})}});
   ws[0].postMessage({level:L,w:1,ub:known?known.moves:0}); // exact
