@@ -606,15 +606,17 @@ function pick(e){
   }
   // the camera-facing sides of stacks too: the result then carries .side (outward direction) and .layer (which block of the stack)
   if(!ghosts)for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){
-    if(!inb(x,y))continue;const H=top(x,y);if(!H)continue;
+    if(!inb(x,y))continue;const H=top(x,y),hc=(cx,cy)=>surfaceAt(Math.min(cx,x+.9999),Math.min(cy,y+.9999));
     for(const[nx,ny]of[[1,0],[0,1],[-1,0],[0,-1]]){
       if(nx*sa+ny*ca<=1e-6)continue;
       const a=nx>0?[x+1,y]:nx<0?[x,y+1]:ny>0?[x+1,y+1]:[x,y],b=nx>0?[x+1,y+1]:nx<0?[x,y]:ny>0?[x,y+1]:[x+1,y];
-      const q=[P(a[0],a[1],0),P(b[0],b[1],0),P(b[0],b[1],H),P(a[0],a[1],H)];
+      // the face reaches up to the surface along that edge, so the sloped sides and high back of a ramp count too
+      const ha=hc(...a),hb=hc(...b);if(Math.max(ha,hb)<=0)continue;
+      const q=[P(a[0],a[1],0),P(b[0],b[1],0),P(b[0],b[1],hb),P(a[0],a[1],ha)];
       let pos=0,neg=0;for(let i=0;i<4;i++){const[u,v]=[q[i],q[(i+1)%4]],c=(v[0]-u[0])*(my-u[1])-(v[1]-u[1])*(mx-u[0]);if(c>0)pos++;else if(c<0)neg++}
       if((pos&&neg)||pos+neg<3)continue;
-      const d=D(x+.5+nx*.5,y+.5+ny*.5)+H*.01;
-      if(d>bd){bd=d;const bot=(q[0][1]+q[1][1])/2,tp=(q[2][1]+q[3][1])/2,layer=Math.max(0,Math.min(H-1,Math.floor((bot-my)/(bot-tp)*H)));
+      const d=D(x+.5+nx*.5,y+.5+ny*.5)+Math.max(ha,hb)*.01;
+      if(d>bd){bd=d;const bot=(q[0][1]+q[1][1])/2,tp=(q[2][1]+q[3][1])/2,layer=Math.max(0,Math.min(H-1,Math.floor((bot-my)/(bot-tp)*(ha+hb)/2)));
         best=Object.assign([x,y],{side:[nx,ny],layer})}
     }
   }
