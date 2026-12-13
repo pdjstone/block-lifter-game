@@ -207,7 +207,12 @@ function startView(){camTo={...camTo,yaw:typeof level.yaw==='number'?level.yaw:4
 function turnCells(s){const nd=(S.d+s+4)%4;return{dest:[S.x+DX[nd],S.y+DY[nd]],corner:[S.x+DX[S.d]+DX[nd],S.y+DY[S.d]+DY[nd]]}}
 function turnBlockers(s){
   const c=turnCells(s),list=[c.dest,c.corner];
-  return list.filter(([x,y])=>loadH(x,y)>S.z+S.fork);
+  // the swing counts from the bot's level: on a ramp's upper half that's the top of the ramp, on the lower half its foot.
+  // From the bottom landing, a load can swing straight onto or off the lower half of that ramp.
+  const R0=rampAt(S.x,S.y),z=R0?R0.b+R0.part:S.z;
+  return list.filter(([x,y])=>{const R=rampAt(x,y);
+    if(!R0&&R&&R.part===0&&R.b===S.z&&x-DX[R.r]===S.x&&y-DY[R.r]===S.y)return R.b>z+S.fork;
+    return loadH(x,y)>z+S.fork});
 }
 // cells the bot passes through for a move in direction m, each with the bot's height there; or a blocker
 // a crate on top of a stack can be a ramp piece: 'lo' (wedge, 0 to 1/2) or 'hi' (block, 1/2 to 1); r is its uphill direction
@@ -221,9 +226,9 @@ function rampAt(x,y){
 function edgeH(x,y,m){const R=rampAt(x,y);if(!R)return top(x,y);
   return m===R.r?R.b+(R.part+1)*.5:m===(R.r+2)%4?R.b+R.part*.5:null}
 // height a carried load sits at (forks down): on a ramp facing uphill it's level with the cell's high edge, facing downhill
-// with its low edge, and side-on it counts at the ramp's foot
+// with its low edge, and side-on it counts at the ramp's foot on the lower half and at its top on the upper half
 function loadBase(x,y,z,d){const R=rampAt(x,y);if(!R)return z;
-  return d===R.r?R.b+(R.part+1)*.5:d===(R.r+2)%4?R.b+R.part*.5:R.b}
+  return d===R.r?R.b+(R.part+1)*.5:d===(R.r+2)%4?R.b+R.part*.5:R.b+R.part}
 const baseNow=()=>loadBase(S.x,S.y,S.z,S.d);
 // one move is one cell. A ramp is driven straight up or down, a cell at a time, and the bot can stop on either half.
 // On a ramp cell the bot's height (z) is the ramp's foot.
