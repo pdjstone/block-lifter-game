@@ -70,7 +70,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-05.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
 | `level-06.json` | 8×5 | Three coloured crates in a row, carried round a wall to pads in a different colour order; no Raise/Lower | 66 moves |
 | `level-07.json` | 4×4 | Level 02's layout with arrow crates and arrow pads (hardest of all 4,096 arrow combinations) | 18 moves |
-| `level-08.json` | 2×10 | Four coloured arrow crates down a one-wide corridor to matching pads, with a two-wide passing place; no Raise/Lower | 48 moves |
+| `level-08.json` | 3×10 | Four coloured arrow crates down a one-wide corridor beside a wall to matching pads, with a two-wide passing place; no Raise/Lower | 48 moves |
 | `level-09.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
 | `level-10.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
 | `level-11.json` | 6×6 | Level 10's layout with arrow and double-arrow crates and pads | 38 moves |
