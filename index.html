@@ -326,7 +326,7 @@ function run(a){
     const snap0=JSON.stringify(S),f0=S.fork,ok=!act('grab'),f1=S.fork;S=JSON.parse(snap0);
     if(ok&&f1!==f0){hist.push(JSON.parse(snap0));S.fork=f1;anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};pending='grab';hud();return}}
   const snap=JSON.stringify(S),r=act(a);if(!r)drop=null;
-  if(r){S=JSON.parse(snap);say(r.why,true);flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
+  if(r){S=JSON.parse(snap);say(r.why,true);if(a==='grab'&&S.held)shake={t0:performance.now()};flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
   if(a==='left'||a==='right')blink={s:a==='left'?-1:1,t0:performance.now()};
@@ -493,6 +493,8 @@ function drawBot(cx,cy,z,ux,uy){
       const pts=[[a0,z0],[a1,z0],[a1,z1],[a0,z1]].map(([a,zz])=>P(cx+Math.cos(a)*r*1.01,cy+Math.sin(a)*r*1.01,zz));
       ctx.fillStyle=mx*lx+my*ly>0?'#22b357':'#9a5cf5';ctx.beginPath();ctx.moveTo(...pts[0]);for(const q of pts.slice(1))ctx.lineTo(...q);ctx.closePath();ctx.fill();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.stroke()}}
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
+  // a refused put-down: the head (sensor and lights on top) shakes no, side to side, settling over half a second
+  if(shake){const st=(performance.now()-shake.t0)/600;if(st>=1)shake=null;else{const a=Math.sin(st*Math.PI*6)*(1-st*.7)*.9,ca=Math.cos(a),sa2=Math.sin(a);[ux,uy]=[ux*ca-uy*sa2,ux*sa2+uy*ca]}}
   const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
   // turn indicators on the top rim: green on the left, purple on the right; the one for a turn blinks while it turns
@@ -506,7 +508,7 @@ function drawBot(cx,cy,z,ux,uy){
     if(k>0){ctx.beginPath();ctx.ellipse(q[0],q[1],rx*.06,ry*.06,0,0,7);ctx.fillStyle='rgba(255,255,255,'+k+')';ctx.fill()}
   }
 }
-let blink=null; // which turn indicator is blinking: s -1 left, 1 right
+let blink=null,shake=null; // which turn indicator is blinking: s -1 left, 1 right
 function drawForks(cx,cy,z,ux,uy,fz){
   const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(1.2,fz+.75);
   ctx.lineCap='round';ctx.strokeStyle='#2b3038';ctx.lineWidth=Math.max(2,TW*.05);
