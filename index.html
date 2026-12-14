@@ -586,7 +586,7 @@ function rampIndexAt(x,y){return level.ramps.findIndex(([rx,ry,r])=>(rx===x&&ry=
 function applyTool(x,y,erase,layer){
   const t=erase?'erase':tool,k=x+','+y,cells=level.cells,st=cells[k]||[],before=JSON.stringify(level);
   const ri=rampIndexAt(x,y),tc=st[st.length-1],sloped=!!tc&&/^[lh]/.test(tc),botHere=level.bot[0]===x&&level.bot[1]===y;
-  let err=null;
+  let err=null,note='';
   if(t==='wall'&&ri>=0){
     // a wall placed on a fixed ramp goes underneath it, raising both halves of the ramp by one
     const[rx,ry,rd]=level.ramps[ri],k2=(rx+DX[rd])+','+(ry+DY[rd]),a=cells[rx+','+ry]||[],b2=cells[k2]||[];
@@ -596,13 +596,14 @@ function applyTool(x,y,erase,layer){
     err=ri>=0?"Fixed ramps can't have things on top":sloped?"Can't stack on a sloped top":botHere?'The bot starts here. Move it first':st.length>=4?'Stacks go up to 4 high':null;
     if(!err){st.push(t==='wall'?'w':t==='crate'?'c':{arrow:'a',bar:'b',lo:'l',hi:'h'}[t]+edDir);cells[k]=st}
   }else if(t==='ramp'){
-    const ux=x+DX[edDir],uy=y+DY[edDir],st2=cells[ux+','+uy]||[],t2=st2[st2.length-1];
-    if(!inb(ux,uy))err='The upper half would be off the board';
-    else if(ri>=0||rampIndexAt(ux,uy)>=0)err='Another ramp is in the way';
-    else if(st2.length!==st.length)err='Both ramp cells need the same stack height';
-    else if(sloped||(t2&&/^[lh]/.test(t2)))err="Can't put a ramp on a sloped top";
-    else if(botHere||(level.bot[0]===ux&&level.bot[1]===uy))err='The bot starts there. Move it first';
-    else level.ramps.push([x,y,edDir]);
+    // try the chosen direction first; if the upper half doesn't fit that way, use the next direction clockwise that does
+    const why=d=>{const ux=x+DX[d],uy=y+DY[d],st2=cells[ux+','+uy]||[],t2=st2[st2.length-1];
+      return !inb(ux,uy)?'The upper half would be off the board':ri>=0||rampIndexAt(ux,uy)>=0?'Another ramp is in the way':
+        st2.length!==st.length?'Both ramp cells need the same stack height':sloped||(t2&&/^[lh]/.test(t2))?"Can't put a ramp on a sloped top":
+        botHere||(level.bot[0]===ux&&level.bot[1]===uy)?'The bot starts there. Move it first':null};
+    err=why(edDir);
+    if(err&&ri<0&&!botHere&&!sloped)for(const k of[1,2,3]){const d=(edDir+k)%4;if(!why(d)){err=null;level.ramps.push([x,y,d]);setDir(d);note='Facing '+'NESW'[d]+': the ramp had no room facing '+'NESW'[(d-k+4)%4]+'.';break}}
+    else if(!err)level.ramps.push([x,y,edDir]);
   }else if(t==='mark'){
     // one tool cycles symbols: a crate on top goes plain → arrow → double arrow; an empty tile goes no pad → pad → arrow pad → double-arrow pad
     if(tc&&tc!=='w'&&!sloped){const b=codeBase(tc);st[st.length-1]=withK(b==='c'?'a'+edDir:b[0]==='a'?'b'+b[1]:'c',codeK(tc))}
@@ -653,7 +654,7 @@ function applyTool(x,y,erase,layer){
     else{const n=level.pads.length;level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);if(n===level.pads.length)err='Nothing to erase'}
   }
   if(err){say(err,true);flash={cells:[[x,y]],t0:performance.now()};return}
-  edHist.push(before);commit();
+  edHist.push(before);commit();if(note)say(note);
 }
 // store a floor set: crop to its bounding box and shift every coordinate so the corner is 0,0
 function setFloor(L,f){
