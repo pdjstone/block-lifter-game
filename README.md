@@ -6,6 +6,8 @@ An isometric grid puzzle game prototype. A small futuristic lifter bot drives ar
 
 Open `index.html` in a browser. It loads the levels from `levels/levels.js`, so keep the two together; no server is needed.
 
+Served over https (e.g. GitHub Pages) it is an installable app (PWA): `manifest.webmanifest`, `icons/` and the service worker `sw.js`. The service worker fetches the game's files network-first, so an online visit always gets the latest version and refreshes the offline copy; offline, the cached copy is used. Bump `CACHE` in `sw.js` only if you need to throw the old cache away.
+
 ## Controls
 
 | Key | Action |

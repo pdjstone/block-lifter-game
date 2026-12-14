@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lifter Bot</title>
 <meta name="claude:search" content="A playable isometric grid puzzle prototype where a small futuristic lifter bot drives around a 10 by 10 warehouse floor with ramps up to raised decks, picks up crates, raises and lowers its forks and turns while carrying a load. It tests rotation rules where the load swings around the bot and needs the swept corner cell to be clear. Includes a built-in level designer for laying floor tiles in any shape and placing walls, crates, ramps, pads and the start point, with copyable level text. Similar to sokoban-style block puzzles.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#14161b">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Lifter Bot">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -119,6 +125,10 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     <button id="modeBtn">Edit level</button>
   </aside>
 </main>
+<script>
+/* installable app: works offline, updates when online (see sw.js); quietly skipped where service workers aren't allowed */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
 <script src="levels/levels.js?v=8d17bb3159"></script>
 <script>
 {
