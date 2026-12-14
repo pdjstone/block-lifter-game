@@ -75,7 +75,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-10.json` | 6×6 | Four crates, four pads, no Raise/Lower | 33 moves |
 | `level-11.json` | 6×6 | Level 10's layout with arrow and double-arrow crates and pads | 38 moves |
 | `level-12.json` | 6×5 | Two crates; one becomes the landing for a ramp so the other can reach a pad on a wall. No Raise/Lower | 27 moves |
-| `level-13.json` | 7×5 | Two ramps over a wall; six crates (a coloured stack of three) to six pads, some coloured; no Raise/Lower | 126 moves (Paul's; not proven) |
+| `level-13.json` | 7×5 | Two ramps over a wall; six crates (a coloured stack of three) to six pads, some coloured; no Raise/Lower | 122 moves (best found; at least 107) |
 | `level-14.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
 | `level-15.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
 | `level-16.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 69 moves (best found under the 13 Dec ramp rules; not proven) |
