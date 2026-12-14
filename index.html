@@ -140,15 +140,18 @@ function fromLegacy(L){
   for(const[x,y,sy,r]of L.crates)add(x,y,sy?{arrow:'a',bar:'b',lo:'l',hi:'h'}[sy]+(r||0):'c');
   return{v:1,bot:[...L.bot],cells,ramps:L.ramps.map(r=>[...r]),pads:L.pads.map(p=>[...p])};
 }
-const decode=c=>c==='w'?'w':c==='c'?{s:null,r:0,ramp:null}:{s:{a:'arrow',b:'bar'}[c[0]]||null,r:+c[1],ramp:{l:'lo',h:'hi'}[c[0]]||null};
-const validCode=c=>c==='w'||c==='c'||/^[abhl][0-3]$/.test(c);
+// cell codes: w wall; c crate; aR / bR arrow / double-arrow crate facing R; lR / hR ramp crate pieces.
+// A crate's colour (0 orange, 1 blue, 2 pink, 3 teal) is an optional last digit: c2, a13. Orange is written without one.
+const decode=c=>c==='w'?'w':c[0]==='c'?{s:null,r:0,ramp:null,k:+(c[1]||0)}:{s:{a:'arrow',b:'bar'}[c[0]]||null,r:+c[1],ramp:{l:'lo',h:'hi'}[c[0]]||null,k:+(c[2]||0)};
+const validCode=c=>/^(w|c[0-3]?|[ab][0-3][0-3]?|[hl][0-3])$/.test(c);
+const codeK=c=>c==='w'||/^[lh]/.test(c)?0:+(c[0]==='c'?c[1]||0:c[2]||0),codeBase=c=>c[0]==='c'?'c':c.slice(0,2),withK=(b,k)=>b+(k?k:'');
 const LSKEY='lifterbot.level.v1';
 let level=fromLegacy(LEVEL);
 try{const t=localStorage.getItem(LSKEY);if(t)level=JSON.parse(t)}catch(e){}
 let padSet,PADS;
 const isCrate=t=>typeof t==='object';
 function padOK(x,y){const pad=PADS.get(x+','+y),st=S.g[y][x];let b=0;while(st[b]==='w')b++;const c=st[b];
-  if(!pad||!isCrate(c))return false;if(!pad.s)return true;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
+  if(!pad||!isCrate(c)||c.ramp||(c.k||0)!==pad.k)return false;if(!pad.s)return true;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
 const ing=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH;
 const inb=(x,y)=>ing(x,y)&&(!FLOOR||FLOOR.has(x+','+y)); // on a floor tile; holes count as the edge
 function floorSetOf(L){const w=L.w||N,h=L.h||N,f=new Set();for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!L.floor||(L.floor[y]||'')[x]==='#')f.add(x+','+y);return f}
@@ -166,7 +169,7 @@ function reset(){
   RAMP=[...Array(GH)].map(()=>Array(GW).fill(null));
   for(const[x,y,r]of level.ramps){if(!ing(x,y))continue;const b=S.g[y][x].length;RAMP[y][x]={r,part:0,b};if(ing(x+DX[r],y+DY[r]))RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
-  PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0}]));
+  PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0,k:p[4]||0}]));
   hist=[];rec=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
   document.body.classList.toggle('nolift',!!level.noLift);  $('liftOpt').checked=!level.noLift;$('tipIn').value=level.tip||'';$('liftBtn').disabled=!!level.noLift;$('liftBtn').style.visibility=level.noLift?'hidden':'';$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
 }
@@ -388,7 +391,11 @@ function rprism(cx,cy,hw,rot,zb,h,col,edge){
   poly([A,B,C,D4].map(p=>P(p[0],p[1],h(...p))),col[0],edge);
 }
 const cube=(x,y,z,s,col)=>prism(x,y,x+s,y+s,z,()=>z+s,col,'rgba(0,0,0,.18)');
-const CRATE=['#ffa057','#e8670f','#c4540a'],CRATE_ON=['#ffd36b','#e8a20f','#c4860a'],WALL=['#b9c0c8','#8e969f','#737b84'],RAMPC=['#dfe5ea','#9aa3ad','#7d868f'];
+const CRATE=['#ffa057','#e8670f','#c4540a'],CRATE_ON=['#ffd36b','#e8a20f','#c4860a'],
+  // crate colours: orange (above), blue, pink, teal; each with a lighter look when it's on its pad, and the pad ring colour
+  CRATES=[CRATE,['#7fb0ff','#3a7bff','#2a5fcc'],['#ff8cc6','#f0479a','#c4307b'],['#6fe0d4','#1fb5a6','#168f84']],
+  CRATES_ON=[CRATE_ON,['#c2dcff','#74a3ff','#5584e0'],['#ffc9e4','#f77ab8','#d85a9a'],['#b8f4ec','#56d3c6','#3aaea2']],
+  PADCOL=['255,211,107','143,184,255','255,159,208','127,232,220'],WALL=['#b9c0c8','#8e969f','#737b84'],RAMPC=['#dfe5ea','#9aa3ad','#7d868f'];
 const SYM={arrow:[[.32,0],[0,.22],[0,.09],[-.3,.09],[-.3,-.09],[0,-.09],[0,-.22]],bar:[[.34,0],[.12,.2],[.12,.08],[-.12,.08],[-.12,.2],[-.34,0],[-.12,-.2],[-.12,-.08],[.12,-.08],[.12,-.2]]};
 // draw a symbol flat at height z, centred on (cx,cy), pointing at angle deg (0 deg = +x)
 function sym(cx,cy,z,kind,deg,sc,fill,stroke){const a=deg*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
@@ -406,7 +413,7 @@ function crate(x,y,z,s,on,c,deg,dark,rot){
   if(c&&c.ramp){rampCrate(x,y,z,s,c,deg??c.r*90-90,dark,rot);return}
   // crates are 0.9 of a cell across (centred in the cell) and a full level tall, the same height as a wall
   // rot turns the whole crate about its centre (a carried crate swinging round with the bot)
-  const col=on?CRATE_ON:CRATE,w=s*.9,cx=x+s/2,cy=y+s/2,r=(rot||0)*Math.PI/180,rc=Math.cos(r),rs=Math.sin(r);
+  const K=c&&c.k||0,col=(on?CRATES_ON:CRATES)[K],w=s*.9,cx=x+s/2,cy=y+s/2,r=(rot||0)*Math.PI/180,rc=Math.cos(r),rs=Math.sin(r);
   rprism(cx,cy,w/2,rot||0,z,()=>z+s,col,'rgba(0,0,0,.18)');
   const m=w*.3;poly([[-m,-m],[m,-m],[m,m],[-m,m]].map(([u,v])=>P(cx+u*rc-v*rs,cy+u*rs+v*rc,z+s)),null,'rgba(80,30,0,.35)');
   if(c&&c.s)sym(x+s/2,y+s/2,z+s+.005,c.s,deg??c.r*90-90,w,'#2a1606');
@@ -450,7 +457,7 @@ function draw(now){
     st.forEach((t,z0)=>{const z=dz(x,y,z0);L.push({k,z,f:faded(hides(x,y,z+1),()=>t==='w'?cube(x,y,z,1,WALL):crate(x,y,z,1,z0===base&&padOK(x,y),t,undefined,t.ramp&&z0===st.length-1&&!slopeOK(x,y)))})});
     if(RAMP[y][x])L.push({k,z:RAMP[y][x].b,f:faded(hides(x,y,RAMP[y][x].b+1),()=>ramp(x,y,RAMP[y][x]))});
     if(padSet.has(x+','+y))L.push({k,z:base-.02,f:()=>{const ring=[];for(let i=0;i<24;i++){const t=i/24*Math.PI*2;ring.push(P(x+.5+Math.cos(t)*.38,y+.5+Math.sin(t)*.38,base))}
-      ctx.lineWidth=2.5;poly(ring,null,'#ffd36b');ctx.lineWidth=1;const pd=PADS.get(x+','+y);if(pd.s)sym(x+.5,y+.5,base+.005,pd.s,pd.r*90-90,.8,'rgba(255,211,107,.85)')}});
+      const pd=PADS.get(x+','+y),pc=PADCOL[pd.k];ctx.lineWidth=2.5;poly(ring,null,'rgb('+pc+')');ctx.lineWidth=1;if(pd.s)sym(x+.5,y+.5,base+.005,pd.s,pd.r*90-90,.8,'rgba('+pc+',.85)')}});
   }
   L.push({k:bd,z:bz+.001,f:()=>drawBot(bx,by,bz,ux,uy)});
   // forks stow along the bot's sides when empty and swing out in front to carry
@@ -565,7 +572,7 @@ addEventListener('blur',holdStop);
   requestAnimationFrame(poll)}
 // ---- level designer ----
 const TOOLS=[['floor','Floor tile'],['wall','Wall'],['crate','Crate'],['mark','Pad / arrow'],['lo','Ramp crate, lower'],['hi','Ramp crate, upper'],
-  ['ramp','Fixed ramp'],['bot','Bot start'],['spin','Rotate item'],['erase','Erase']];
+  ['ramp','Fixed ramp'],['bot','Bot start'],['spin','Rotate item'],['colour','Colour'],['erase','Erase']];
 const DIRTOOLS=['mark','lo','hi','ramp','bot'];
 let editing=false,tool='wall',edDir=0,hover=null,edHist=[];
 $('tools').innerHTML=TOOLS.map(([id,n])=>`<button data-tool="${id}">${n}</button>`).join('');
@@ -591,16 +598,17 @@ function applyTool(x,y,erase,layer){
     else level.ramps.push([x,y,edDir]);
   }else if(t==='mark'){
     // one tool cycles symbols: a crate on top goes plain → arrow → double arrow; an empty tile goes no pad → pad → arrow pad → double-arrow pad
-    if(tc&&tc!=='w'&&!sloped){st[st.length-1]=tc==='c'?'a'+edDir:tc[0]==='a'?'b'+tc[1]:'c'}
+    if(tc&&tc!=='w'&&!sloped){const b=codeBase(tc);st[st.length-1]=withK(b==='c'?'a'+edDir:b[0]==='a'?'b'+b[1]:'c',codeK(tc))}
     else if(tc&&tc!=='w')err="Ramp crates can't carry a symbol"; // a wall top takes a pad, which sits on the wall
     else if(ri>=0)err="Ramps can't have pads";
     else{const old=level.pads.find(p=>p[0]===x&&p[1]===y);level.pads=level.pads.filter(p=>p!==old);
-      if(!old)level.pads.push([x,y]);else if(!old[2])level.pads.push([x,y,'arrow',edDir]);else if(old[2]==='arrow')level.pads.push([x,y,'bar',old[3]||0]);}
+      const ok=old&&old[4]||0,pad=(sy,r)=>ok?[x,y,sy,r,ok]:sy?[x,y,sy,r]:[x,y];
+      if(!old)level.pads.push([x,y]);else if(!old[2])level.pads.push(pad('arrow',edDir));else if(old[2]==='arrow')level.pads.push(pad('bar',old[3]||0));else if(ok)level.pads.push(pad(null,0));}
   }else if(t==='bot'){
     if(ri>=0||sloped)err='The bot has to start on flat ground';else level.bot=[x,y,edDir];
   }else if(t==='spin'){
     const pad=level.pads.find(p=>p[0]===x&&p[1]===y&&p[2]);
-    if(tc&&tc.length===2)st[st.length-1]=tc[0]+(+tc[1]+1)%4;
+    if(tc&&/^[abhl]/.test(tc))st[st.length-1]=tc[0]+(+tc[1]+1)%4+tc.slice(2);
     else if(ri>=0){
       // turn the ramp about the cell that was clicked, to the next direction clockwise that has room (so a blocked quarter turn skips ahead, e.g. to anticlockwise)
       const r=level.ramps[ri],up=!(r[0]===x&&r[1]===y),h=(cells[x+','+y]||[]).length;level.ramps.splice(ri,1);
@@ -613,6 +621,14 @@ function applyTool(x,y,erase,layer){
     else if(pad)pad[3]=(pad[3]+1)%4;
     else if(botHere)level.bot[2]=(level.bot[2]+1)%4;
     else err='Nothing here to rotate';
+  }else if(t==='colour'){
+    // cycles a crate on top, or else a pad, through orange, blue, pink and teal
+    const pad=level.pads.find(p=>p[0]===x&&p[1]===y);
+    if(tc&&tc!=='w'&&!sloped)st[st.length-1]=withK(codeBase(tc),(codeK(tc)+1)%4);
+    else if(sloped)err="Ramp crates don't come in colours";
+    else if(pad){const k=((pad[4]||0)+1)%4;pad.length=Math.max(pad.length,2);if(pad.length<4){pad[2]=pad[2]||null;pad[3]=pad[3]||0}
+      if(k)pad[4]=k;else{pad.length=4;if(!pad[2])pad.length=2}}
+    else err='Nothing here to colour';
   }else if(t==='floor'){
     const f=floorSetOf(level),key=x+','+y;
     if(f.has(key)){
@@ -735,11 +751,11 @@ $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if
 const SOLVE_LIMIT=2000000;
 let solveFallback=true,solveLB=null; // a worker running only the exact search turns the fallback off and reports the proven minimum instead
 let solver=null,solution=null,solutionCost=0,playT=null;
-const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c';
+const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:withK(t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c',t.k);
 function encState(T){const gs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)gs.push(T.g[y][x].map(enc).join(''));
   return[T.x,T.y,T.z,T.d,T.fork,T.held?enc(T.held):'-',gs.join('|')].join(',')}
 function decState(k){const p=k.split(','),gs=p[6].split('|'),g=[];
-  for(let y=0;y<GH;y++){const row=[];for(let x=0;x<GW;x++)row.push((gs[y*GW+x].match(/w|c|[abhl]\d/g)||[]).map(decode));g.push(row)}
+  for(let y=0;y<GH;y++){const row=[];for(let x=0;x<GW;x++)row.push((gs[y*GW+x].match(/w|c[1-3]?|[ab]\d[1-3]?|[hl]\d/g)||[]).map(decode));g.push(row)}
   return{x:+p[0],y:+p[1],z:+p[2],d:+p[3],ang:0,fork:+p[4],held:p[5]==='-'?false:decode(p[5]),g,moves:0}}
 const allPadsOK=()=>[...padSet].every(k=>padOK(...k.split(',').map(Number)));
 function clearSolve(){if(solver||par)stopSolve('');solution=null;$('playSol').hidden=true}
@@ -785,7 +801,7 @@ function hcost(){
   if(S.held&&!S.held.ramp)cs.push([S.x+DX[S.d],S.y+DY[S.d],S.held,1]);
   const C=[]; // every pad, so the bound changes by at most one per move: a crate already filling a pad costs nothing there
   for(const k of padSet){const[px,py]=k.split(',').map(Number),pad=PADS.get(k),st=S.g[py][px];let w=0;while(st[w]==='w')w++;const on=padOK(px,py)?st[w]:null;
-    const D=hFar&&padDist.get(k);C.push(cs.map(([x,y,c,b])=>c===on?0:pad.s&&c.s!==pad.s?1e6:b+(D?D[(y+1)*(GW+2)+x+1]:0)))}
+    const D=hFar&&padDist.get(k);C.push(cs.map(([x,y,c,b])=>c===on?0:(pad.s&&c.s!==pad.s)||(c.k||0)!==pad.k?1e6:b+(D?D[(y+1)*(GW+2)+x+1]:0)))}
   if(!C.length)return 0;if(C.length>cs.length)return Infinity;
   const h=assignCost(C);return h>=1e6?Infinity:h} // each unfilled pad gets a different crate
 function assignCost(a){ // Hungarian algorithm: cheapest way to give each row (pad) its own column (crate); rows <= columns

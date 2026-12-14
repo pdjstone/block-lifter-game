@@ -42,3 +42,7 @@ Agreed rules for the prototype (December 2026).
 
 ## Design principle
 - Avoid player busy-work.
+
+## Colours
+
+- Crates and pads come in four colours: orange (default), blue, pink and teal. A crate fills a pad only if the colours match, and the symbol and orientation too where the pad has one (Paul, 2026-12-14). The editor's Colour tool cycles the top crate of a cell, or else its pad. Ramp crates have no colour.
