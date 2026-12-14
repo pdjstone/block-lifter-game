@@ -330,7 +330,8 @@ function run(a){
     const snap0=JSON.stringify(S),f0=S.fork,ok=!act('grab'),f1=S.fork;S=JSON.parse(snap0);
     if(ok&&f1!==f0){hist.push(JSON.parse(snap0));S.fork=f1;anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};pending='grab';hud();return}}
   const snap=JSON.stringify(S),r=act(a);if(!r)drop=null;
-  if(r){S=JSON.parse(snap);say(r.why,true);if(a==='grab'&&S.held)shake={t0:performance.now()};flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
+  /* refusals show no text: the red cell flash, the jolt, the head shake (put-down) or the fork judder (pick-up, Raise/Lower) say it */
+  if(r){S=JSON.parse(snap);say('');if(a==='grab'&&S.held)shake={t0:performance.now()};if((a==='grab'&&!S.held)||a==='lift'||a==='raise'||a==='lower')judder={t0:performance.now()};flash={cells:r.cells,t0:performance.now()};bump={dir:r.dir||0,spin:r.spin||0,t0:performance.now()};return}
   const old=JSON.parse(snap),dist=Math.abs(S.x-old.x)+Math.abs(S.y-old.y);
   hist.push(old);rec.push(a);if(countsAsMove(a,old.held))S.moves++;say('');
   if(a==='left'||a==='right')blink={s:a==='left'?-1:1,t0:performance.now()};
@@ -467,7 +468,9 @@ function draw(now){
   const sh=bump?Math.max(0,1-(now-bump.t0)/260):0;if(bump&&!sh)bump=null;
   const a=(vis.ang+(bump?bump.spin*Math.sin(sh*Math.PI)*8:0))*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a);
   const jig=bump?bump.dir*Math.sin(sh*Math.PI*2)*.06:0;
-  const bx=vis.x+.5+ux*jig,by=vis.y+.5+uy*jig,bz=surfaceAt(bx,by),fz=vis.fork;
+  const bx=vis.x+.5+ux*jig,by=vis.y+.5+uy*jig,bz=surfaceAt(bx,by);
+  /* fork judder: a refused pick-up or Raise/Lower twitches the forks up and down */
+  let fz=vis.fork;if(judder){const jt=(now-judder.t0)/450;if(jt>=1)judder=null;else fz+=Math.sin(jt*Math.PI*4)*(1-jt)*.09}
   const lz=Math.max(bz+fz,surfaceAt(bx+ux,by+uy)),bd=D(bx,by),bs=P(bx,by,bz),fade=false; // fading blocks in front of the bot is switched off
   // fade blocks that sit between the camera and the bot
   const hides=(x,y,ztop)=>fade&&ztop>bz+.05&&D(x+.5,y+.5)>bd+.3&&Math.abs(P(x+.5,y+.5,0)[0]-bs[0])<SC*1.15;
@@ -529,7 +532,7 @@ function drawBot(cx,cy,z,ux,uy){
     if(k>0){ctx.beginPath();ctx.ellipse(q[0],q[1],rx*.06,ry*.06,0,0,7);ctx.fillStyle='rgba(255,255,255,'+k+')';ctx.fill()}
   }
 }
-let blink=null,shake=null; // which turn indicator is blinking: s -1 left, 1 right
+let blink=null,shake=null,judder=null; // which turn indicator is blinking: s -1 left, 1 right
 function drawForks(cx,cy,z,ux,uy,fz){
   const px=-uy,py=ux,mx=cx+ux*.4,my=cy+uy*.4,top=Math.max(1.2,fz+.75);
   ctx.lineCap='round';ctx.strokeStyle='#2b3038';ctx.lineWidth=Math.max(2,TW*.05);
