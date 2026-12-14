@@ -69,7 +69,7 @@ button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
 label{display:flex;gap:10px;align-items:center;min-height:36px;cursor:pointer}
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--cy)}
 ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li b{color:var(--ink)}
-@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.fig{min-height:0;aspect-ratio:1.1}}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);padding-left:6px;padding-right:6px}.fig{min-height:0;aspect-ratio:.95}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -170,6 +170,7 @@ function reset(){
   for(const[x,y,r]of level.ramps){if(!ing(x,y))continue;const b=S.g[y][x].length;RAMP[y][x]={r,part:0,b};if(ing(x+DX[r],y+DY[r]))RAMP[y+DY[r]][x+DX[r]]={r,part:1,b}}
   padSet=new Set(level.pads.map(p=>p[0]+','+p[1]));
   PADS=new Map(level.pads.map(p=>[p[0]+','+p[1],{s:p[2]||null,r:p[3]||0,k:p[4]||0}]));
+  EXT=null; /* the board's size is worked out afresh for each level start */
   hist=[];rec=[];vis={x:S.x,y:S.y,ang:S.ang,fork:S.fork};say('');hud();
   document.body.classList.toggle('nolift',!!level.noLift);  $('liftOpt').checked=!level.noLift;$('tipIn').value=level.tip||'';$('liftBtn').disabled=!!level.noLift;$('liftBtn').style.visibility=level.noLift?'hidden':'';$('liftBtn').title=level.noLift?'Raise/Lower is turned off in this level':'';
 }
@@ -366,10 +367,26 @@ function setCam(i,rot,hs){const c=CAMS[i];if(hs==null)hs=camI===i&&rot!==camRot?
   camTo={yaw:c.yaw+90*rot,pitch:c.pitch,hs};camAnim={from:{...cam},to:camTo,t0:performance.now()};
   document.querySelectorAll('[data-ci]').forEach(b=>b.classList.toggle('on',+b.dataset.ci===i));
 }
+// In play the board is sized to the level's real outline and heights (with room for the bot on any square), at the
+// largest scale that still fits at every camera angle, so it stays the same size while it turns; it's centred for the current angle.
+let EXT=null;
+function extents(){
+  const pts=[],add=(x,y,z)=>pts.push([x-GW/2,y-GH/2,z]);
+  for(let y=0;y<GH;y++)for(let x=0;x<GW;x++){if(!inb(x,y))continue;const R=RAMP[y][x],h=Math.max(top(x,y),R?R.b+1:0)+1.25;
+    for(const[a,b]of[[x,y],[x+1,y],[x,y+1],[x+1,y+1]]){add(a,b,-.15);add(a,b,h)}}
+  return pts;
+}
+function box(pts,yaw){const c=Math.cos(yaw),s=Math.sin(yaw);let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(const[x,y,z]of pts){const X=x*c-y*s,Y=(x*s+y*c)*sp-z*cp*cam.hs;if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y}return[x0,x1,y0,y1]}
 function fit(){
   const yr=cam.yaw*Math.PI/180,pr=cam.pitch*Math.PI/180;ca=Math.cos(yr);sa=Math.sin(yr);sp=Math.sin(pr);cp=Math.cos(pr);
-  const R=(Math.hypot(GW,GH)+2)/2;const zc=cp*cam.hs;SC=Math.min((W-24)/(2*R),(Hh-30)/(2*R*sp+3.2*zc));TW=SC*Math.SQRT2;
-  OX=W/2;OY=Hh/2+3.2*zc*SC/2;
+  const zc=cp*cam.hs;
+  if(editing){const R=(Math.hypot(GW,GH)+2)/2;SC=Math.min((W-24)/(2*R),(Hh-30)/(2*R*sp+3.2*zc));TW=SC*Math.SQRT2;OX=W/2;OY=Hh/2+3.2*zc*SC/2;return}
+  const key=W+'x'+Hh+'|'+cam.pitch+'|'+cam.hs;
+  if(!EXT||EXT.key!==key){const pts=extents();let w=0,h=0;for(let k=0;k<72;k++){const[x0,x1,y0,y1]=box(pts,k*Math.PI/36);w=Math.max(w,x1-x0);h=Math.max(h,y1-y0)}
+    EXT={key,pts,sc:Math.min((W-(W<600?8:28))/w,(Hh-(W<600?80:96))/h)}}
+  SC=EXT.sc;TW=SC*Math.SQRT2;const[x0,x1,y0,y1]=box(EXT.pts,yr);
+  OX=W/2-(x0+x1)/2*SC;OY=(Hh+44-30)/2-(y0+y1)/2*SC;
 }
 const P=(x,y,z)=>{const cx=x-GW/2,cy=y-GH/2;return[OX+(cx*ca-cy*sa)*SC,OY+(cx*sa+cy*ca)*SC*sp-z*SC*cp*cam.hs]};
 const D=(x,y)=>(x-GW/2)*sa+(y-GH/2)*ca; // larger = nearer the camera
