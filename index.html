@@ -306,7 +306,7 @@ let driveHold=null;
 const easeOf=(A,t)=>A.ease==='in'?t*t:A.ease==='lin'?t:A.ease==='out'?1-(1-t)**2:t<.5?2*t*t:1-(-2*t+2)**2/2;
 function startDrive(a,ease){const before=anim;run(a);if(anim&&anim!==before){anim.ease=ease;if(ease==='in')anim.dur*=2;return true}return false}
 function chainDrive(last){if(!startDrive(driveHold,last.ease==='in'||last.ease==='lin'?'lin':'in'))driveHold=null} // blocked: stop until pressed again
-function holdDrive(a){if(editing||driveHold===a)return;driveHold=a;if(anim){pending=a;return} // a press during a move still counts: it goes next
+function holdDrive(a){if(editing||driveHold===a)return;if(playT){stopPlayback();say('Playback stopped.');return}driveHold=a;if(anim){pending=a;return} // a press during a move still counts: it goes next
   if(!startDrive(a,'in'))driveHold=null}
 function releaseDrive(a){if(a&&driveHold!==a)return;driveHold=null;
   if(!anim||(anim.ease!=='in'&&anim.ease!=='lin'))return;const now=performance.now(),t=Math.min(1,(now-anim.t0)/anim.dur);
@@ -317,6 +317,8 @@ function run(a){
   if(a==='camL'||a==='camR'){ // step to the next 45+90k view in that direction, even after free rotation
     const f=(cam.yaw-45)/90,k=a==='camR'?Math.floor(f+1e-3)+1:Math.ceil(f-1e-3)-1;
     camTo={...camTo,yaw:45+90*k};camAnim={from:{...cam},to:camTo,t0:performance.now()};if(editing)saveLevel();return}
+  // any move by the player (button, pad, touch) stops a solution playing back, so the two can't mix
+  if(playT&&!playing){stopPlayback();say('Playback stopped.');return}
   if(a==='reset'){reset();return}
   if(a==='undo'){if(hist.length){S=hist.pop();anim={from:{...vis},to:{x:S.x,y:S.y,ang:S.ang,fork:S.fork},t0:performance.now(),dur:170};say('');hud()}return}
   if(anim){pending=a;return}
@@ -431,7 +433,7 @@ function draw(now){
   ctx.clearRect(0,0,W,Hh);
   if(camAnim){const t=Math.min(1,(now-camAnim.t0)/380),e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in cam)cam[k]=camAnim.from[k]+(camAnim.to[k]-camAnim.from[k])*e;if(t>=1)camAnim=null}
   fit();
-  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(pending){const p=pending;pending=null;if(p===driveHold)chainDrive(last);else run(p)}else if(driveHold)chainDrive(last);else if(playT)playStep()}}
+  if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(playT){driveHold=null;if(pending){const p=pending;pending=null;playing=true;try{run(p)}finally{playing=false}}else playStep()}else if(pending){const p=pending;pending=null;if(p===driveHold)chainDrive(last);else run(p)}else if(driveHold)chainDrive(last)}}
   const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
   // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
   const M=editing&&tool==='floor'?GHOSTM:editing?1:0,FT=[];for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
@@ -991,11 +993,12 @@ const SMOOTH=new Set(['fwd','back','left','right']);
 function playStep(){const P=playT;if(!P||anim||pending)return;
   if(P.i>=P.sol.length){stopPlayback();say('Solved in '+S.moves+' moves.');return}
   const i=P.i++,a=P.sol[i],before=anim,run0=SMOOTH.has(a),fromPrev=run0&&P.sol[i-1]===a,toNext=run0&&P.sol[i+1]===a;
-  run(a);if(!anim||anim===before){if(msgEl.className==='bad'){stopPlayback();return}setTimeout(playStep,0);return}
+  playing=true;try{run(a)}finally{playing=false}if(!anim||anim===before){if(msgEl.className==='bad'){stopPlayback();return}setTimeout(playStep,0);return}
   if(fromPrev||toNext){anim.ease=fromPrev?(toNext?'lin':'out'):'in';if(anim.ease!=='lin')anim.dur*=2}
 }
+let playing=false; /* true while playback itself runs a step */
 function playSolution(){
-  if(!solution)return;const sol=solution;setMode(false);playT={sol,i:0};say('Playing the solution. Press any key to stop.');playStep();
+  if(!solution)return;const sol=solution;setMode(false);driveHold=null;pending=null;playT={sol,i:0};say('Playing the solution. Press any key to stop.');playStep();
 }
 // the best known solution as JSON (with its level), to share or paste elsewhere
 const ACODE={fwd:'F',back:'B',left:'L',right:'R',grab:'G',lift:'T',raise:'U',lower:'D'};
