@@ -495,7 +495,7 @@ function draw(now){
   if(paint)for(const k of paint.cells){const[x,y]=k.split(',').map(Number);ov.push({cell:[x,y],col:paint.mode==='add'?'rgba(22,201,189,.6)':'rgba(229,72,77,.55)'})}
   const hv=editing&&!paint?edTarget(hover):null;
   if(hv){const[hx,hy]=hv,cells=tool==='ramp'?[hv,[hx+DX[edDir],hy+DY[edDir]]]:[hv];
-    for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)',arrow:DIRTOOLS.includes(tool)&&cell===hv})}
+    for(const cell of cells)if(inb(...cell)||tool==='floor')ov.push({cell,col:tool==='erase'||(tool==='floor'&&inb(...cell))?'rgba(229,72,77,.45)':'rgba(22,201,189,.5)'})}
   for(const o of ov){const[x,y]=o.cell,RR=rampAt(x,y),z=!inb(x,y)?0:RR?RR.b+RR.part*.5+.5:top(x,y);
     L.push({k:D(x+.5,y+.5),z:z+.5,f:()=>{tileOverlay(x,y,z+.01,o.col);if(o.arrow)sym(x+.5,y+.5,z+.02,'arrow',edDir*90-90,.8,'#ffffff','rgba(0,0,0,.4)')}})}
   // depth first, then height; depths are rounded so float noise (e.g. sin(360°) ≈ -2e-16 after a full turn) can't flip a carried crate below the block it's over
