@@ -107,7 +107,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
       </div>
     </div>
     <div class="card play-only" id="levelsCard">
-      <h2>Levels</h2>
+      <h2 id="lvlH">Levels</h2>
       <div class="lvls" id="lvls"></div>
       <button id="copyLvl" style="width:100%" hidden>Edit a copy</button>
     </div>
@@ -1110,7 +1110,14 @@ const showEd=()=>{$('copyLvl').hidden=!edOn||REPO.findIndex(L=>L.id===src)<0};sh
   // touch events on phones (a long press there otherwise turns into text selection or a menu and cancels the hold), mouse elsewhere
   tt.addEventListener('touchstart',down,{passive:false});tt.addEventListener('touchend',up);tt.addEventListener('touchcancel',up);
   tt.addEventListener('mousedown',down);tt.addEventListener('mouseup',up);tt.addEventListener('mouseleave',up);
-  tt.addEventListener('contextmenu',e=>e.preventDefault());} // open on Level 1; the editor's own level stays under My level
+  tt.addEventListener('contextmenu',e=>e.preventDefault());}
+/* hold the Levels heading for 2 seconds to clear completed levels (and their best scores) in this browser */
+{let t=null;const h=$('lvlH');Object.assign(h.style,{userSelect:'none',webkitUserSelect:'none',webkitTouchCallout:'none',touchAction:'none',transition:'opacity .3s'});
+  const down=e=>{if(e.cancelable)e.preventDefault();clearTimeout(t);h.style.opacity=.5;t=setTimeout(()=>{t=null;h.style.opacity='';prog={};try{localStorage.setItem(PKEY,'{}')}catch(e){}lvlButtons();hud();say('Completed levels reset.')},2000)};
+  const up=()=>{clearTimeout(t);t=null;h.style.opacity=''};
+  h.addEventListener('touchstart',down,{passive:false});h.addEventListener('touchend',up);h.addEventListener('touchcancel',up);
+  h.addEventListener('mousedown',down);h.addEventListener('mouseup',up);h.addEventListener('mouseleave',up);
+  h.addEventListener('contextmenu',e=>e.preventDefault());} // open on Level 1; the editor's own level stays under My level
 }
 </script>
 </body>
