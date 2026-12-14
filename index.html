@@ -27,7 +27,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:10p
 #msg.bad{color:#e5484d}
 body.nolift .lift-k{display:none}
 #msg.tip{animation:tipIn 1.8s ease-out}@keyframes tipIn{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none;color:var(--acc)}30%{color:var(--ink)}45%{color:var(--acc)}65%,100%{color:var(--ink)}}
-#msg:empty::before{content:'Swipe to rotate the board';color:var(--mut);font-weight:500}body.editing #msg:empty::before{content:none}
+#msg:empty::before{content:'Swipe horizontally to rotate the board';color:var(--mut);font-weight:500}body.editing #msg:empty::before{content:none}
 #hud{position:absolute;top:12px;left:14px;display:flex;align-items:baseline;gap:6px;pointer-events:none;font-size:15px;color:var(--mut)}
 #hud b{font:600 34px/1 "Chakra Petch",sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
 #hud.done b{color:var(--acc)}
