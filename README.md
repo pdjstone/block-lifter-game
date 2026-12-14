@@ -79,7 +79,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-14.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
 | `level-15.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
 | `level-16.json` | 8×5 | Seven pads, two up on wall tops reached by a ramp; stacked crates | 69 moves (best found under the 13 Dec ramp rules; not proven) |
-| `level-17.json` | 5×5 | Four coloured arrow crates on corner walls; build a ramp from the two ramp crates to fetch them; no Raise/Lower | 121 moves (Paul's 125, shortened offline; not proven) |
+| `level-17.json` | 5×5 | Four coloured arrow crates on corner walls; build a ramp from the two ramp crates to fetch them; no Raise/Lower | 109 moves (Paul's 125, shortened offline; not proven) |
 | `level-18.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
 | `level-19.json` | 5×5 | One pad on a two-high wall between two fixed ramps; ramp crates to reposition; no Raise/Lower | not solved yet (no solution found within 10M positions) |
 | `level-20.json` | 6×6 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | 179 moves (Paul's 195-move solution, shortened offline; not proven) |
