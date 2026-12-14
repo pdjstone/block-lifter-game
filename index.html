@@ -616,7 +616,8 @@ function applyTool(x,y,erase,layer){
     if(ri>=0||sloped)err='The bot has to start on flat ground';else level.bot=[x,y,edDir];
   }else if(t==='spin'){
     const pad=level.pads.find(p=>p[0]===x&&p[1]===y&&p[2]);
-    if(tc&&/^[abhl]/.test(tc))st[st.length-1]=tc[0]+(+tc[1]+1)%4+tc.slice(2);
+    const si=layer!=null&&layer<st.length&&/^[abhl]/.test(st[layer])?layer:st.length-1,sc=st[si];
+    if(sc&&/^[abhl]/.test(sc))st[si]=sc[0]+(+sc[1]+1)%4+sc.slice(2);
     else if(ri>=0){
       // turn the ramp about the cell that was clicked, to the next direction clockwise that has room (so a blocked quarter turn skips ahead, e.g. to anticlockwise)
       const r=level.ramps[ri],up=!(r[0]===x&&r[1]===y),h=(cells[x+','+y]||[]).length;level.ramps.splice(ri,1);
@@ -632,8 +633,11 @@ function applyTool(x,y,erase,layer){
   }else if(t==='colour'){
     // cycles a crate on top, or else a pad, through orange, blue, pink and teal
     const pad=level.pads.find(p=>p[0]===x&&p[1]===y);
-    if(tc&&tc!=='w'&&!sloped)st[st.length-1]=withK(codeBase(tc),(codeK(tc)+1)%4);
-    else if(sloped)err="Ramp crates don't come in colours";
+    // a tap on the side of a stack picks that block; otherwise the top one
+    const li=layer!=null&&layer<st.length?layer:st.length-1,lc=st[li];
+    if(lc&&lc!=='w'&&!/^[lh]/.test(lc))st[li]=withK(codeBase(lc),(codeK(lc)+1)%4);
+    else if(lc&&/^[lh]/.test(lc))err="Ramp crates don't come in colours";
+    else if(lc==='w'&&layer!=null&&layer<st.length-1)err='Walls have no colour';
     else if(pad){const k=((pad[4]||0)+1)%4;pad.length=Math.max(pad.length,2);if(pad.length<4){pad[2]=pad[2]||null;pad[3]=pad[3]||0}
       if(k)pad[4]=k;else{pad.length=4;if(!pad[2])pad.length=2}}
     else err='Nothing here to colour';
@@ -741,7 +745,7 @@ fig.addEventListener('pointermove',e=>{if(!spin)return;
   if(!spin.moved&&Math.hypot(e.clientX-spin.x,e.clientY-spin.y)>6){spin.moved=true;camAnim=null;spin.yaw=cam.yaw;fig.style.cursor='grabbing'}
   if(spin.moved){cam.yaw=spin.yaw-(e.clientX-spin.x)*.4;camTo={...camTo,yaw:cam.yaw}}});
 fig.addEventListener('pointerup',e=>{if(!spin)return;const sp=spin;spin=null;fig.style.cursor='';if(sp.moved&&editing)saveLevel();
-  if(!sp.moved&&editing&&!sp.shift){const er=sp.btn===2,c=pick(e),tg=edTarget(c,er);if(tg)applyTool(tg[0],tg[1],er,(er||tool==='erase')&&c.side?c.layer:undefined)}});
+  if(!sp.moved&&editing&&!sp.shift){const er=sp.btn===2,c=pick(e),tg=edTarget(c,er);if(tg)applyTool(tg[0],tg[1],er,(er||tool==='erase'||tool==='colour'||tool==='spin')&&c.side?c.layer:undefined)}});
 fig.addEventListener('pointercancel',()=>{if(spin){spin=null;fig.style.cursor=''}});
 // stop the page scrolling or selecting text while painting
 for(const ev of['touchmove','touchstart'])fig.addEventListener(ev,e=>{if(e.target.closest('button'))return;if(editing&&tool==='floor')e.preventDefault()},{passive:false}); // in play the browser keeps vertical swipes (page scroll, via touch-action:pan-y); sideways swipes come to us and turn the board
