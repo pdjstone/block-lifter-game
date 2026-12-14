@@ -393,9 +393,9 @@ function rprism(cx,cy,hw,rot,zb,h,col,edge){
 const cube=(x,y,z,s,col)=>prism(x,y,x+s,y+s,z,()=>z+s,col,'rgba(0,0,0,.18)');
 const CRATE=['#ffa057','#e8670f','#c4540a'],CRATE_ON=['#ffd36b','#e8a20f','#c4860a'],
   // crate colours: orange (above), blue, pink, teal; each with a lighter look when it's on its pad, and the pad ring colour
-  CRATES=[CRATE,['#7fb0ff','#3a7bff','#2a5fcc'],['#ff8cc6','#f0479a','#c4307b'],['#6fe0d4','#1fb5a6','#168f84']],
-  CRATES_ON=[CRATE_ON,['#c2dcff','#74a3ff','#5584e0'],['#ffc9e4','#f77ab8','#d85a9a'],['#b8f4ec','#56d3c6','#3aaea2']],
-  PADCOL=['255,211,107','143,184,255','255,159,208','127,232,220'],WALL=['#b9c0c8','#8e969f','#737b84'],RAMPC=['#dfe5ea','#9aa3ad','#7d868f'];
+  CRATES=[CRATE,['#7fb0ff','#3a7bff','#2a5fcc'],['#f282ea','#cf33c6','#a1229a'],['#6fe0d4','#1fb5a6','#168f84']],
+  CRATES_ON=[CRATE_ON,['#c2dcff','#74a3ff','#5584e0'],['#fbc6f6','#e277db','#c158ba'],['#b8f4ec','#56d3c6','#3aaea2']],
+  PADCOL=['255,211,107','143,184,255','240,140,232','127,232,220'],WALL=['#b9c0c8','#8e969f','#737b84'],RAMPC=['#dfe5ea','#9aa3ad','#7d868f'];
 const SYM={arrow:[[.32,0],[0,.22],[0,.09],[-.3,.09],[-.3,-.09],[0,-.09],[0,-.22]],bar:[[.34,0],[.12,.2],[.12,.08],[-.12,.08],[-.12,.2],[-.34,0],[-.12,-.2],[-.12,-.08],[.12,-.08],[.12,-.2]]};
 // draw a symbol flat at height z, centred on (cx,cy), pointing at angle deg (0 deg = +x)
 function sym(cx,cy,z,kind,deg,sc,fill,stroke){const a=deg*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a);
