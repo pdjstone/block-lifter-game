@@ -494,7 +494,7 @@ function drawBot(cx,cy,z,ux,uy){
       ctx.fillStyle=mx*lx+my*ly>0?'#22b357':'#9a5cf5';ctx.beginPath();ctx.moveTo(...pts[0]);for(const q of pts.slice(1))ctx.lineTo(...q);ctx.closePath();ctx.fill();ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.stroke()}}
   ctx.fillStyle='#ffffff';ctx.beginPath();ctx.ellipse(t[0],t[1],rx,ry,0,0,7);ctx.fill();ctx.strokeStyle='rgba(0,0,0,.15)';ctx.stroke();
   // a refused put-down: the head (sensor and lights on top) shakes no, side to side, settling over half a second
-  if(shake){const st=(performance.now()-shake.t0)/600;if(st>=1)shake=null;else{const a=Math.sin(st*Math.PI*6)*(1-st*.7)*.9,ca=Math.cos(a),sa2=Math.sin(a);[ux,uy]=[ux*ca-uy*sa2,ux*sa2+uy*ca]}}
+  if(shake){const st=(performance.now()-shake.t0)/600;if(st>=1)shake=null;else{const a=Math.sin(st*Math.PI*6)*(1-st*.7)*.45,ca=Math.cos(a),sa2=Math.sin(a);[ux,uy]=[ux*ca-uy*sa2,ux*sa2+uy*ca]}}
   const v=P(cx+ux*.2,cy+uy*.2,z+h);ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.32,ry*.32,0,0,7);ctx.fillStyle='#16c9bd';ctx.fill();
   ctx.beginPath();ctx.ellipse(v[0],v[1],rx*.14,ry*.14,0,0,7);ctx.fillStyle='#e9fffd';ctx.fill();
   // turn indicators on the top rim: green on the left, purple on the right; the one for a turn blinks while it turns
