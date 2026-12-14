@@ -60,6 +60,9 @@ body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-us
 button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
 kbd{font:600 12px Inter,sans-serif;color:var(--mut);display:block}
+/* keyboard hints only where there is likely a keyboard (mouse/trackpad); hidden on touch screens */
+@media (hover:none),(pointer:coarse){.k{display:none!important}}
+.arw kbd{font-size:11px;opacity:.75;margin-top:1px}
 button.arw{font:600 30px/1 Inter,sans-serif}
 .arw small{font:600 12px Inter,sans-serif;color:var(--mut);display:block;margin-top:3px}
 button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
@@ -81,7 +84,7 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     <div class="card edit-only">
       <h2>Level designer</h2>
       <div class="tools" id="tools"></div>
-      <div class="seg"><button id="dirBtn">Facing N<kbd>R to turn</kbd></button><button id="edUndo">Undo<kbd>Z</kbd></button></div>
+      <div class="seg"><button id="dirBtn">Facing N<kbd class="k">R to turn</kbd></button><button id="edUndo">Undo<kbd class="k">Z</kbd></button></div>
       <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
       <input id="tipIn" type="text" maxlength="200" placeholder="Level tip (optional, shown when the level starts)" aria-label="Level tip" style="width:100%;box-sizing:border-box;margin:6px 0 8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line,#ccc);font:inherit;background:transparent;color:inherit">
       <div class="seg"><button id="checkBtn">Check level</button><button id="playSol" hidden>Play solution</button></div>
@@ -101,9 +104,9 @@ ul{margin:0;padding-left:18px;color:var(--mut);font-size:14px}li{margin:3px 0}li
     </div>
     <div class="card play-only" id="ctlCard">
       <div class="pad">
-        <button data-a="lift" id="liftBtn">Raise<kbd>R / F</kbd></button><button data-a="fwd" class="arw" aria-label="Forward" title="Forward (W / ↑)">↑<small>Forward</small></button><span></span>
-        <button data-a="left" class="arw" aria-label="Turn left" title="Turn left (A / ←)"><svg class="ti" viewBox="0 0 24 24"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn left</small></button><button data-a="grab" class="hot" id="grabBtn">Pick up<kbd>Space</kbd></button><button data-a="right" class="arw" aria-label="Turn right" title="Turn right (D / →)"><svg class="ti" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn right</small></button>
-        <span></span><button data-a="back" class="arw" aria-label="Back" title="Back (S / ↓)">↓<small>Back</small></button><button id="resetBtn" class="hold">Reset<kbd>hold 2s · X</kbd></button>
+        <button data-a="lift" id="liftBtn">Raise<kbd class="k">R / F</kbd></button><button data-a="fwd" class="arw" aria-label="Forward" title="Forward (W / ↑)">↑<small>Forward</small><kbd class="k">W / ↑</kbd></button><span></span>
+        <button data-a="left" class="arw" aria-label="Turn left" title="Turn left (A / ←)"><svg class="ti" viewBox="0 0 24 24"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn left</small><kbd class="k">A / ←</kbd></button><button data-a="grab" class="hot" id="grabBtn">Pick up<kbd class="k">Space</kbd></button><button data-a="right" class="arw" aria-label="Turn right" title="Turn right (D / →)"><svg class="ti" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn right</small><kbd class="k">D / →</kbd></button>
+        <span></span><button data-a="back" class="arw" aria-label="Back" title="Back (S / ↓)">↓<small>Back</small><kbd class="k">S / ↓</kbd></button><button id="resetBtn" class="hold">Reset<kbd>hold 2s<span class="k"> · X</span></kbd></button>
       </div>
     </div>
     <div class="card play-only" id="levelsCard">
