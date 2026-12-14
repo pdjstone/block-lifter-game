@@ -587,7 +587,12 @@ function applyTool(x,y,erase,layer){
   const t=erase?'erase':tool,k=x+','+y,cells=level.cells,st=cells[k]||[],before=JSON.stringify(level);
   const ri=rampIndexAt(x,y),tc=st[st.length-1],sloped=!!tc&&/^[lh]/.test(tc),botHere=level.bot[0]===x&&level.bot[1]===y;
   let err=null;
-  if(['wall','crate','arrow','bar','lo','hi'].includes(t)){
+  if(t==='wall'&&ri>=0){
+    // a wall placed on a fixed ramp goes underneath it, raising both halves of the ramp by one
+    const[rx,ry,rd]=level.ramps[ri],k2=(rx+DX[rd])+','+(ry+DY[rd]),a=cells[rx+','+ry]||[],b2=cells[k2]||[];
+    if(a.length>=4||b2.length>=4)err='Stacks go up to 4 high';
+    else{a.push('w');b2.push('w');cells[rx+','+ry]=a;cells[k2]=b2}
+  }else if(['wall','crate','arrow','bar','lo','hi'].includes(t)){
     err=ri>=0?"Fixed ramps can't have things on top":sloped?"Can't stack on a sloped top":botHere?'The bot starts here. Move it first':st.length>=4?'Stacks go up to 4 high':null;
     if(!err){st.push(t==='wall'?'w':t==='crate'?'c':{arrow:'a',bar:'b',lo:'l',hi:'h'}[t]+edDir);cells[k]=st}
   }else if(t==='ramp'){
