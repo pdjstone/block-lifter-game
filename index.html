@@ -13,8 +13,7 @@
    PICTURE: the isometric field itself, large, with the bot, crates
    COLOUR and TYPE: slate floor, safety-orange crates, white bot with cyan visor; Chakra Petch + Inter
    LAYOUT: field left, control console right; stacks to field then console below 820px */
-:root{color-scheme:light dark;--bg:light-dark(#eceae4,#14161b);--ink:light-dark(#1b1d22,#e9eaee);--mut:light-dark(#5d626c,#9aa0ab);--panel:light-dark(#ffffff,#1e2128);--line:light-dark(#d6d3cb,#2d313a);--acc:#ff7a1a;--cy:#16c9bd}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:light-dark(#eceae4,#14161b);--ink:light-dark(#1b1d22,#e9eaee);--mut:light-dark(#5d626c,#9aa0ab);--panel:light-dark(#ffffff,#1e2128);--line:light-dark(#d6d3cb,#2d313a);--acc:#ff7a1a;--cy:#16c9bd}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1{font:600 clamp(28px,4vw,40px)/1.05 "Chakra Petch",sans-serif;margin:0;text-wrap:balance}
@@ -56,6 +55,7 @@ body:not(.editing) .fig{cursor:grab}
 body.editing .fig{cursor:crosshair;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:contain}
 [hidden]{display:none!important}
 .lvls{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}.lvls button{min-height:40px;font-size:15px}.lvls [data-lvl=mine]{grid-column:1/-1;font-size:13px}
+.lvls button.won{background:#1f4d2e;border-color:#2f7044;color:#e6f5ea}
 .lvls button.on{background:var(--cy);color:#04201e;border-color:var(--cy)}
 button:disabled{opacity:.4;cursor:not-allowed}
 button.hot{background:var(--acc);color:#1a1006;border-color:var(--acc)}
@@ -434,7 +434,7 @@ function draw(now){
   if(camAnim){const t=Math.min(1,(now-camAnim.t0)/380),e=t<.5?2*t*t:1-(-2*t+2)**2/2;for(const k in cam)cam[k]=camAnim.from[k]+(camAnim.to[k]-camAnim.from[k])*e;if(t>=1)camAnim=null}
   fit();
   if(anim){let t=Math.min(1,(now-anim.t0)/anim.dur);const e=easeOf(anim,t);for(const k in vis)vis[k]=anim.from[k]+(anim.to[k]-anim.from[k])*e;if(t>=1){const last=anim;anim=null;if(playT){driveHold=null;if(pending){const p=pending;pending=null;playing=true;try{run(p)}finally{playing=false}}else playStep()}else if(pending){const p=pending;pending=null;if(p===driveHold)chainDrive(last);else run(p)}else if(driveHold)chainDrive(last)}}
-  const th=document.documentElement.dataset.theme,dark=th==='dark'||(th!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+  const dark=true; /* the game has one look: dark */
   // floor tiles, far to near, each a thin slab; in edit mode empty cells around them show as outlines
   const M=editing&&tool==='floor'?GHOSTM:editing?1:0,FT=[];for(let y=-M;y<GH+M;y++)for(let x=-M;x<GW+M;x++)FT.push([x,y]);FT.sort((p,q)=>D(p[0]+.5,p[1]+.5)-D(q[0]+.5,q[1]+.5));
   const slab=dark?['#353b47','#262b34','#1c2028']:['#5c6676','#4a5260','#3a414d'];
@@ -1038,7 +1038,7 @@ let src='mine',mine=level; // src: 'mine' (the editor's level) or a repo level i
 function bestKnown(){return typeof solution!=='undefined'&&solution?solutionCost:level.best||0}
 function lvlName(id){const i=REPO.findIndex(L=>L.id===id);return i<0?'My level':'Level '+(i+1)}
 function lvlButtons(){
-  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,String(i+1)+(prog[L.id]?' ✓':''),prog[L.id]]),['mine','My level']].map(([id,n,pb])=>`<button data-lvl="${id}" class="${id===src?'on':''}"${pb?` title="Done, your best ${pb} moves"`:''}>${n}</button>`).join('');
+  $('lvls').innerHTML=[...REPO.map((L,i)=>[L.id,String(i+1)+(prog[L.id]?' ✓':''),prog[L.id]]),['mine','My level']].map(([id,n,pb])=>`<button data-lvl="${id}" class="${id===src?'on':pb?'won':''}"${pb?` title="Done, your best ${pb} moves"`:''}>${n}</button>`).join('');
   document.querySelectorAll('[data-lvl]').forEach(b=>b.addEventListener('click',()=>playLevel(b.dataset.lvl)));
   try{showEd()}catch(e){} // not defined yet during start-up
 
