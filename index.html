@@ -638,7 +638,10 @@ function applyTool(x,y,erase,layer){
     }else f.add(key);
     if(!err)err=setFloor(level,f);
   }else if(t==='erase'){
+    const padHere=level.pads.some(p=>p[0]===x&&p[1]===y);
     if(ri>=0)level.ramps.splice(ri,1);
+    // a pad on top of a wall goes before the wall (a crate sitting on a pad still goes first)
+    else if(padHere&&tc==='w'&&(layer==null||layer>=st.length-1))level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);
     else if(st.length){if(layer!=null&&layer<st.length-1)st.splice(layer,1);else st.pop();if(!st.length)delete cells[k]}
     else{const n=level.pads.length;level.pads=level.pads.filter(p=>p[0]!==x||p[1]!==y);if(n===level.pads.length)err='Nothing to erase'}
   }
