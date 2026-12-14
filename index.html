@@ -383,10 +383,11 @@ function fit(){
   const zc=cp*cam.hs;
   if(editing){const R=(Math.hypot(GW,GH)+2)/2;SC=Math.min((W-24)/(2*R),(Hh-30)/(2*R*sp+3.2*zc));TW=SC*Math.SQRT2;OX=W/2;OY=Hh/2+3.2*zc*SC/2;return}
   const key=W+'x'+Hh+'|'+cam.pitch+'|'+cam.hs;
-  if(!EXT||EXT.key!==key){const pts=extents();let w=0,h=0;for(let k=0;k<72;k++){const[x0,x1,y0,y1]=box(pts,k*Math.PI/36);w=Math.max(w,x1-x0);h=Math.max(h,y1-y0)}
-    EXT={key,pts,sc:Math.min((W-(W<600?8:28))/w,(Hh-(W<600?80:96))/h)}}
-  SC=EXT.sc;TW=SC*Math.SQRT2;const[x0,x1,y0,y1]=box(EXT.pts,yr);
-  OX=W/2-(x0+x1)/2*SC;OY=(Hh+44-30)/2-(y0+y1)/2*SC;
+  /* one fixed scale and centre for every camera angle, so the board doesn't jump about while it rotates */
+  if(!EXT||EXT.key!==key){const pts=extents();let X0=1e9,X1=-1e9,Y0=1e9,Y1=-1e9;for(let k=0;k<72;k++){const[x0,x1,y0,y1]=box(pts,k*Math.PI/36);X0=Math.min(X0,x0);X1=Math.max(X1,x1);Y0=Math.min(Y0,y0);Y1=Math.max(Y1,y1)}
+    EXT={key,cx:(X0+X1)/2,cy:(Y0+Y1)/2,sc:Math.min((W-(W<600?8:28))/(X1-X0),(Hh-(W<600?80:96))/(Y1-Y0))}}
+  SC=EXT.sc;TW=SC*Math.SQRT2;
+  OX=W/2-EXT.cx*SC;OY=(Hh+44-30)/2-EXT.cy*SC;
 }
 const P=(x,y,z)=>{const cx=x-GW/2,cy=y-GH/2;return[OX+(cx*ca-cy*sa)*SC,OY+(cx*sa+cy*ca)*SC*sp-z*SC*cp*cam.hs]};
 const D=(x,y)=>(x-GW/2)*sa+(y-GH/2)*ca; // larger = nearer the camera
