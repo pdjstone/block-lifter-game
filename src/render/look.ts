@@ -86,6 +86,7 @@ export const PALETTES: Record<string, { name: string; off: [string, string][]; o
   a: { name: 'A: darker, glows today\'s colours', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.3)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.35 },
   b: { name: 'B: darker, glows pastel', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.3)) as [string, string] : p), on: [GOLD, ...BASE.slice(1).map(p => p.map(c => shade(c, 0.35)) as [string, string])], glow: 0.3 },
   c: { name: 'C: deep, glows bright', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1).map(p => p.map(c => shade(c, 0.15)) as [string, string])], glow: 0.5 },
+  d: { name: 'D: like C, glow keeps colour', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.3 },
 };
 let paletteVersion = 0;
 export function usePalette(key: string): void {
@@ -102,7 +103,10 @@ export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Materia
       return [side, side, top, side, side, side];
     }
     // on its pad a crate lights up: orange turns gold, the others glow brighter in their own colour
-    const [light, mid] = LOOK.cratesOn[k], glow = mid, ei = LOOK.onGlow;
+    // darker colours glow harder, so every crate on its pad looks as bright as a gold one (bloom only catches the bright)
+    const [light, mid] = LOOK.cratesOn[k], glow = mid;
+    const lum = (c: string) => { const v = new THREE.Color(c); return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b; };
+    const ei = LOOK.onGlow * Math.min(3, Math.max(1, lum(LOOK.cratesOn[0][1]) / lum(mid)));
     const side = mat('#ffffff', { map: faceTex(mid), emissive: glow, ei }), top = mat('#ffffff', { map: faceTex(light, c.s), emissive: glow, ei });
     return [side, side, top, side, side, side];
   });
