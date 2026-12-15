@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { DX, DY, isCrate, type Action, type Crate, type Game, type Pad, type Refusal, type Result } from '../core/rules.ts';
-import { HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
+import { HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, ARM_STOW, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
 
 const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
 const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -43,7 +43,7 @@ function setStencil(m: THREE.Material, ref: number): THREE.Material {
 }
 const stencilAll = (ms: THREE.Material[], ref: number) => ms.map(m => stencil(m, ref));
 
-export const TIMING = { drive: 190, turn: 230, lift: 170, grab: 150, drop: 170, undo: 150 };
+export const TIMING = { drive: 190, turn: 230, lift: 170, reach: 170, grab: 150, drop: 170, undo: 150 };
 
 export class View {
   host: HTMLElement;
@@ -70,6 +70,9 @@ export class View {
   vis = { x: 0, y: 0, ang: 0, fork: 0 };
   /** a carried crate rises this much (world units) as it's picked up */
   lift = 0;
+  /** the arms: 0 slid out in front (carrying), 1 stowed along the bot's sides; eases towards stowTo each frame */
+  stow = 1;
+  stowTo = 1;
   last = performance.now();
   crates = new Map<number, THREE.Group>();
   padMeshes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
@@ -184,7 +187,7 @@ export class View {
     for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) S.g[y][x].forEach((t, i) => { if (isCrate(t)) this.placeCrate(t, x, y, i); });
     if (S.held) this.holdCrate(S.held);
     Object.assign(this.vis, { x: S.x, y: S.y, ang: S.ang, fork: S.fork });
-    this.lift = 0;
+    this.lift = 0; this.stow = this.stowTo = S.held ? 0 : 1;
     this.refreshPads();
   }
   placeCrate(c: Crate, x: number, y: number, layer: number): void {
@@ -273,6 +276,7 @@ export class View {
     if (a === 'grab' && !P.held) { // pick-up: forks to the crate, then lift it onto them
       const c = S.held!, m = this.crates.get(c.id)!;
       if (P.fork !== S.fork) { const f0 = v.fork; await this.tween(TIMING.lift, t => { v.fork = f0 + (S.fork - f0) * t; }); }
+      this.stowTo = 0; await this.tween(TIMING.reach, () => {}); // the arms slide out under the crate
       this.holdCrate(c);
       await this.tween(TIMING.grab, t => { this.lift = 0.05 * Math.sin(t * Math.PI / 2); m.position.y = 0; });
       this.refreshPads();
@@ -284,6 +288,7 @@ export class View {
       this.placeCrate(c, fx, fy, layer);
       const to = m.position.y, f0 = v.fork, l0 = this.lift;
       await this.tween(TIMING.drop, t => { m.position.y = from + (to - from) * t; v.fork = f0 + (S.fork - f0) * t; this.lift = l0 * (1 - t); });
+      this.stowTo = 1; // the arms slide back while the bot carries on
       this.refreshPads();
       return;
     }
@@ -298,8 +303,9 @@ export class View {
     const cut = this.tweens; this.tweens = []; this.lift = 0;
     for (const tw of cut) tw.res(); // anything waiting on a cut animation carries on
     for (const m of this.crates.values()) m.removeFromParent();
+    const s0 = this.stow;
     this.sync();
-    Object.assign(v, f);
+    Object.assign(v, f); this.stow = s0; // the arms ease out or back to match
     await this.tween(TIMING.undo, t => { v.x = f.x + (S.x - f.x) * t; v.y = f.y + (S.y - f.y) * t; v.ang = f.ang + (S.ang - f.ang) * t; v.fork = f.fork + (S.fork - f.fork) * t; });
   }
 
@@ -386,7 +392,7 @@ export class View {
     this.yaw += (this.yawTo - this.yaw) * Math.min(1, dt * 10);
     if (Math.abs(this.yawTo - this.yaw) < 0.01) this.yaw = this.yawTo;
     this.placeCamera();
-    this.drawBot(now);
+    this.drawBot(now, dt);
     if (this.useBloom) { this.renderGlow(); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
   }
 
@@ -432,7 +438,7 @@ export class View {
     this.glowSwap.clear(); this.glowHidden.length = 0;
   }
 
-  drawBot(now: number): void {
+  drawBot(now: number, dt = 0.016): void {
     const g = this.g, S = g.state, v = this.vis, B = this.bot;
     let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0;
     this.fx = this.fx.filter(f => {
@@ -466,6 +472,11 @@ export class View {
     let fz = v.fork + judder;
     if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.surfaceAt(bx + ux, by + uy)) - bz;
     B.carriage.position.y = fz * HU + this.lift;
+    // the arms ease out or back; stowed, they ride a little higher, along the bot's sides
+    this.stow += (this.stowTo - this.stow) * Math.min(1, dt * 16);
+    if (Math.abs(this.stowTo - this.stow) < 0.002) this.stow = this.stowTo;
+    const st = ease(this.stow);
+    B.arms.position.set(0, st * 0.25 * HU, st * ARM_STOW);
     for (const pm of this.padMeshes) pm.material.color.setScalar(1.35 + (pm.userData.ok ? 0.5 : 0) + padPulse * 0.8);
   }
 
