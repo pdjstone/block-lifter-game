@@ -1,0 +1,378 @@
+// The 3D view of a Game: builds the board, places the bot and crates from the game state, and animates each action.
+// It never changes the game; the caller runs game.do(a) and hands the result here.
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { DX, DY, isCrate, type Action, type Crate, type Game, type Pad, type Refusal, type Result } from '../core/rules.ts';
+import { HU, LOOK, canvasTex, crateModel, crateMats, floorTile, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
+
+const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
+const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
+export type Ease = 'inout' | 'in' | 'lin' | 'out';
+const EASE: Record<Ease, (t: number) => number> = { inout: ease, in: t => t * t, lin: t => t, out: t => 1 - (1 - t) ** 2 };
+const rad = (d: number) => d * Math.PI / 180;
+export type Quality = 'high' | 'low';
+
+interface Tween { t0: number; dur: number; fn: (t: number) => void; ease: (t: number) => number; res: () => void }
+/** short effects that play alongside the tweens */
+type Fx = { t0: number; dur: number } & (
+  | { kind: 'bump'; dir: number; spin: number }
+  | { kind: 'judder' | 'shake' | 'win' }
+  | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
+  | { kind: 'blink'; lm: THREE.MeshStandardMaterial });
+type SuccessResult = Extract<Result, { ok: true }>;
+
+export const TIMING = { drive: 190, turn: 230, lift: 170, grab: 150, drop: 170, undo: 150 };
+
+export class View {
+  host: HTMLElement;
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  camera: THREE.OrthographicCamera;
+  sun: THREE.DirectionalLight;
+  world: THREE.Group;
+  composer: EffectComposer;
+  bloom: UnrealBloomPass;
+  quality: Quality = 'high';
+  useBloom = true;
+  game?: Game;
+  /** camera angle in degrees (as level.yaw); 45 + 90k are the snapped views */
+  yaw = 45;
+  yawTo = 45;
+  fitCy: number[] = [];
+  tweens: Tween[] = [];
+  fx: Fx[] = [];
+  /** the bot as drawn: position, facing (degrees, as state.ang) and fork height, which tweens move towards the state */
+  vis = { x: 0, y: 0, ang: 0, fork: 0 };
+  /** a carried crate rises this much (world units) as it's picked up */
+  lift = 0;
+  last = performance.now();
+  crates = new Map<number, THREE.Group>();
+  padMeshes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
+  bot!: Bot;
+  flashes!: THREE.Group;
+
+  constructor(host: HTMLElement, { quality = 'high' as Quality } = {}) {
+    this.host = host;
+    const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = LOOK.light.exp;
+    host.appendChild(renderer.domElement);
+    const scene = this.scene = new THREE.Scene();
+    scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = LOOK.light.env;
+    scene.background = canvasTex('bg', (g, z) => {
+      const r = g.createRadialGradient(z / 2, z * .38, 0, z / 2, z * .38, z * .62);
+      r.addColorStop(0, LOOK.bg[0]); r.addColorStop(1, LOOK.bg[1]); g.fillStyle = r; g.fillRect(0, 0, z, z);
+    }, 512);
+    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+    const hemi = new THREE.HemisphereLight('#ffffff', '#3a4250', LOOK.light.hemi);
+    const sun = this.sun = new THREE.DirectionalLight('#ffffff', LOOK.light.sun);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+    scene.add(hemi, sun, sun.target);
+    this.world = new THREE.Group(); scene.add(this.world);
+    this.composer = new EffectComposer(renderer);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.bloom.strength, LOOK.bloom.radius, LOOK.bloom.threshold);
+    this.composer.addPass(new RenderPass(scene, this.camera));
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+    this.setQuality(quality);
+    new ResizeObserver(() => this.resize()).observe(host);
+    renderer.setAnimationLoop(t => this.frame(t));
+  }
+
+  setQuality(q: Quality): void {
+    this.quality = q;
+    this.renderer.shadowMap.enabled = q !== 'low';
+    this.useBloom = q !== 'low';
+    if (this.game) this.load(this.game, true);
+  }
+
+  /* ---------- board ---------- */
+  get g(): Game { if (!this.game) throw new Error('No level loaded'); return this.game; }
+  wx(x: number): number { return x - this.g.w / 2 + 0.5; }
+  wz(y: number): number { return y - this.g.h / 2 + 0.5; }
+
+  /** build everything for a game (a new level, or after a reset) */
+  load(game: Game, keepView = false): void {
+    this.game = game;
+    this.tweens = []; this.fx = [];
+    const world = this.world, S = game.state;
+    world.clear();
+    for (const k of game.floor) {
+      const [x, y] = k.split(',').map(Number), t = floorTile();
+      t.position.set(this.wx(x), 0, this.wz(y)); world.add(t);
+    }
+    // walls never move: one column per run of walls in a stack
+    for (let y = 0; y < game.h; y++) for (let x = 0; x < game.w; x++) {
+      const st = S.g[y][x];
+      for (let i = 0; i < st.length;) {
+        if (st[i] !== 'w') { i++; continue; }
+        let n = 0; while (st[i + n] === 'w') n++;
+        const m = wallModel(n); m.position.x = this.wx(x); m.position.y += i * HU; m.position.z = this.wz(y); world.add(m);
+        i += n;
+      }
+    }
+    // fixed ramp halves never move either
+    for (let y = 0; y < game.h; y++) for (let x = 0; x < game.w; x++) S.g[y][x].forEach((t, i) => {
+      if (typeof t !== 'string' || t === 'w') return;
+      const m = rampHalfModel(t[0] === 'H' ? 1 : 0); m.position.set(this.wx(x), i * HU, this.wz(y)); m.rotation.y = -+t[1] * Math.PI / 2; world.add(m);
+    });
+    this.padMeshes = [];
+    for (const p of game.pads.values()) {
+      const m = padModel(p); m.userData.pad = p; world.add(m); this.padMeshes.push(m);
+    }
+    this.crates = new Map();
+    const addCrate = (c: Crate) => { const m = crateModel(c); this.crates.set(c.id, m); world.add(m); };
+    for (const row of S.g) for (const st of row) for (const t of st) if (isCrate(t)) addCrate(t);
+    if (S.held) addCrate(S.held);
+    this.bot = botModel(); world.add(this.bot.root);
+    this.flashes = new THREE.Group(); world.add(this.flashes);
+    if (!keepView) { this.yaw = this.yawTo = typeof game.level.yaw === 'number' ? game.level.yaw : 45; }
+    this.sync();
+    this.resize();
+  }
+
+  /** put every crate where the state says, and the bot there too (no animation) */
+  sync(): void {
+    const g = this.g, S = g.state;
+    for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) S.g[y][x].forEach((t, i) => { if (isCrate(t)) this.placeCrate(t, x, y, i); });
+    if (S.held) this.holdCrate(S.held);
+    Object.assign(this.vis, { x: S.x, y: S.y, ang: S.ang, fork: S.fork });
+    this.lift = 0;
+    this.refreshPads();
+  }
+  placeCrate(c: Crate, x: number, y: number, layer: number): void {
+    const m = this.crates.get(c.id)!;
+    if (m.parent !== this.world) this.world.add(m);
+    m.position.set(this.wx(x), layer * HU, this.wz(y));
+    m.rotation.set(0, -c.r * Math.PI / 2, 0);
+  }
+  holdCrate(c: Crate): void {
+    const m = this.crates.get(c.id)!, S = this.g.state;
+    this.bot.load.add(m);
+    m.position.set(0, 0, 0);
+    m.rotation.set(0, -(c.r - S.d) * Math.PI / 2, 0);
+  }
+  /** crates on their pads turn yellow; the pads under them glow brighter */
+  refreshPads(): number {
+    const g = this.g, S = g.state;
+    for (const [id, m] of this.crates) if (m.userData.box) m.userData.box.material = crateMats(this.crateById(id), false);
+    let n = 0;
+    for (const pm of this.padMeshes) {
+      const p: Pad = pm.userData.pad, st = S.g[p.y][p.x];
+      let b = 0; while (st[b] === 'w') b++;
+      pm.position.set(this.wx(p.x), b * HU + 0.004, this.wz(p.y));
+      const ok = g.padOK(p.x, p.y);
+      const c = st[b];
+      if (ok && isCrate(c)) { n++; const m = this.crates.get(c.id)!; if (m.userData.box) m.userData.box.material = crateMats(c, true); }
+      pm.userData.ok = ok;
+    }
+    return n;
+  }
+  crateById(id: number): Crate {
+    const S = this.g.state;
+    if (S.held && S.held.id === id) return S.held;
+    for (const row of S.g) for (const st of row) for (const t of st) if (isCrate(t) && t.id === id) return t;
+    throw new Error('No crate ' + id);
+  }
+
+  /* ---------- animation ---------- */
+  get busy(): boolean { return this.tweens.length > 0; }
+  tween(dur: number, fn: (t: number) => void, { ease: e = 'inout' as Ease, delay = 0 } = {}): Promise<void> {
+    return new Promise<void>(res => this.tweens.push({ t0: performance.now() + delay, dur, fn, ease: EASE[e], res }));
+  }
+
+  /** animate a successful action. res = game.do(a). ease: inout (default), or in / lin / out for hold-to-drive */
+  async play(a: Action, res: SuccessResult, { ease: e = 'inout' as Ease } = {}): Promise<void> {
+    const S = this.g.state, P = res.prev, v = this.vis;
+    if (a === 'fwd' || a === 'back') {
+      const x0 = v.x, y0 = v.y, dur = TIMING.drive * (e === 'in' ? 1.6 : e === 'out' ? 1.3 : 1);
+      await this.tween(dur, t => { v.x = x0 + (S.x - x0) * t; v.y = y0 + (S.y - y0) * t; }, { ease: e });
+      return;
+    }
+    if (a === 'left' || a === 'right') {
+      const a0 = v.ang, lm = this.bot.lights[a === 'left' ? 0 : 1];
+      await this.tween(TIMING.turn, t => { v.ang = a0 + (S.ang - a0) * t; }, {});
+      this.blink(lm);
+      return;
+    }
+    if (a === 'grab' && !P.held) { // pick-up: forks to the crate, then lift it onto them
+      const c = S.held!, m = this.crates.get(c.id)!;
+      if (P.fork !== S.fork) { const f0 = v.fork; await this.tween(TIMING.lift, t => { v.fork = f0 + (S.fork - f0) * t; }); }
+      this.holdCrate(c);
+      await this.tween(TIMING.grab, t => { this.lift = 0.05 * Math.sin(t * Math.PI / 2); m.position.y = 0; });
+      this.refreshPads();
+      return;
+    }
+    if (a === 'grab') { // put-down: the forks lower if they need to and the crate settles onto the stack
+      const c = P.held!, fx = S.x + DX[S.d], fy = S.y + DY[S.d], layer = S.g[fy][fx].length - 1, m = this.crates.get(c.id)!;
+      const from = m.getWorldPosition(new THREE.Vector3()).y;
+      this.placeCrate(c, fx, fy, layer);
+      const to = m.position.y, f0 = v.fork, l0 = this.lift;
+      await this.tween(TIMING.drop, t => { m.position.y = from + (to - from) * t; v.fork = f0 + (S.fork - f0) * t; this.lift = l0 * (1 - t); });
+      this.refreshPads();
+      return;
+    }
+    // raise / lower
+    const f0 = v.fork;
+    await this.tween(TIMING.lift, t => { v.fork = f0 + (S.fork - f0) * t; });
+  }
+
+  /** after undo or anything that jumps the state: glide the bot there, put the crates straight in place */
+  async jump(): Promise<void> {
+    const S = this.g.state, v = this.vis, f = { ...v };
+    const cut = this.tweens; this.tweens = []; this.lift = 0;
+    for (const tw of cut) tw.res(); // anything waiting on a cut animation carries on
+    for (const m of this.crates.values()) m.removeFromParent();
+    this.sync();
+    Object.assign(v, f);
+    await this.tween(TIMING.undo, t => { v.x = f.x + (S.x - f.x) * t; v.y = f.y + (S.y - f.y) * t; v.ang = f.ang + (S.ang - f.ang) * t; v.fork = f.fork + (S.fork - f.fork) * t; });
+  }
+
+  /** a refused action: the cells that block it flash red, and the bot jolts, wobbles, shakes its head or judders its forks */
+  refuse(a: Action, r: Refusal): void {
+    const S = this.g.state, now = performance.now();
+    for (const [x, y] of r.cells || []) this.flash(x, y);
+    if (a === 'grab' && S.held) this.fx.push({ kind: 'shake', t0: now, dur: 600 });
+    else if (a === 'grab' || a === 'lift' || a === 'raise' || a === 'lower') this.fx.push({ kind: 'judder', t0: now, dur: 450 });
+    else this.fx.push({ kind: 'bump', t0: now, dur: 260, dir: r.dir || 0, spin: r.spin || 0 });
+  }
+  flash(x: number, y: number): void {
+    const g = this.g, R = g.inb(x, y) ? g.rampAt(x, y) : null;
+    const z = !g.inb(x, y) ? 0 : R ? R.b + R.part * 0.5 + 0.5 : g.top(x, y);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color: LOOK.flash, transparent: true, opacity: 0.7, depthWrite: false, toneMapped: false }));
+    f.rotation.x = -Math.PI / 2; f.position.set(this.wx(x), z * HU + 0.02, this.wz(y)); f.renderOrder = 3;
+    this.flashes.add(f);
+    this.fx.push({ kind: 'flash', mesh: f, t0: performance.now(), dur: 600 });
+  }
+  blink(lm: THREE.MeshStandardMaterial): void { this.fx.push({ kind: 'blink', lm, t0: performance.now(), dur: 650 }); }
+
+  /** every pad filled: the bot hops and spins, the pads pulse */
+  celebrate(): void { this.fx.push({ kind: 'win', t0: performance.now(), dur: 1400 }); }
+
+  /* ---------- camera ---------- */
+  /** step to the next snapped view (45 + 90k degrees) in direction s (-1 / 1), even after free rotation */
+  snapView(s: number): void {
+    const f = (this.yawTo - 45) / 90, k = s > 0 ? Math.floor(f + 1e-3) + 1 : Math.ceil(f - 1e-3) - 1;
+    this.yawTo = 45 + 90 * k;
+  }
+  setYaw(y: number, instant = false): void { this.yawTo = y; if (instant) this.yaw = y; }
+
+  resize(): void {
+    if (!this.game) return;
+    const w = this.host.clientWidth, h = this.host.clientHeight, g = this.game;
+    if (!w || !h) return;
+    this.renderer.setSize(w, h); this.composer.setSize(w, h);
+    let maxH = 1;
+    for (const row of g.state.g) for (const st of row) maxH = Math.max(maxH, st.length + 1);
+    // the board's size on screen at each of the four snapped views; the camera fits the largest, so it doesn't zoom as it turns
+    let bw = 0, bh = 0; this.fitCy = [];
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + k * Math.PI / 2, rx = Math.cos(a), rz = -Math.sin(a);
+      const ux = -Math.sin(a) * Math.sin(EL), uy = Math.cos(EL), uz = -Math.cos(a) * Math.sin(EL);
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const X of [-g.w / 2, g.w / 2]) for (const Z of [-g.h / 2, g.h / 2]) for (const Y of [-0.5, Math.max(maxH * HU, 1.2) + 0.1]) {
+        const px = X * rx + Z * rz, py = X * ux + Y * uy + Z * uz;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      bw = Math.max(bw, x1 - x0); bh = Math.max(bh, y1 - y0); this.fitCy.push((y0 + y1) / 2);
+    }
+    const asp = w / h, m = 1.06; let vw = bw * m, vh = bh * m;
+    if (vw / vh > asp) vh = vw / asp; else vw = vh * asp;
+    Object.assign(this.camera, { left: -vw / 2, right: vw / 2, top: vh / 2, bottom: -vh / 2 });
+    this.camera.updateProjectionMatrix();
+    const s = Math.max(g.w, g.h) * 0.9 + 2;
+    Object.assign(this.sun.shadow.camera, { left: -s, right: s, top: s, bottom: -s, near: 0.5, far: 60 });
+    this.sun.shadow.camera.updateProjectionMatrix();
+  }
+  placeCamera(): void {
+    const az = rad(this.yaw), q = (((az - Math.PI / 4) / (Math.PI / 2)) % 4 + 4) % 4, k0 = Math.floor(q), f = q - k0;
+    const cy = this.fitCy[k0] * (1 - f) + this.fitCy[(k0 + 1) % 4] * f, d = 40;
+    const t = new THREE.Vector3(-Math.sin(az) * Math.sin(EL) * cy, Math.cos(EL) * cy, -Math.cos(az) * Math.sin(EL) * cy);
+    this.camera.position.set(t.x + Math.sin(az) * Math.cos(EL) * d, t.y + Math.sin(EL) * d, t.z + Math.cos(az) * Math.cos(EL) * d);
+    this.camera.lookAt(t);
+    const la = az + 0.75;
+    this.sun.position.set(Math.sin(la) * 12, 16, Math.cos(la) * 12);
+  }
+
+  /* ---------- each frame ---------- */
+  frame(now: number): void {
+    if (!this.game || !this.fitCy.length) return;
+    const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    // tweens run one after another
+    while (this.tweens.length) {
+      const tw = this.tweens[0], p = Math.max(0, Math.min(1, (now - tw.t0) / tw.dur));
+      tw.fn(tw.ease(p));
+      if (p < 1) break;
+      this.tweens.shift();
+      if (this.tweens[0]) this.tweens[0].t0 = now;
+      tw.res();
+    }
+    this.yaw += (this.yawTo - this.yaw) * Math.min(1, dt * 10);
+    if (Math.abs(this.yawTo - this.yaw) < 0.01) this.yaw = this.yawTo;
+    this.placeCamera();
+    this.drawBot(now);
+    if (this.useBloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+  }
+
+  drawBot(now: number): void {
+    const g = this.g, S = g.state, v = this.vis, B = this.bot;
+    let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0;
+    this.fx = this.fx.filter(f => {
+      const p = (now - f.t0) / f.dur;
+      if (p >= 1) {
+        if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
+        if (f.kind === 'blink') f.lm.emissiveIntensity = 0.3;
+        return false;
+      }
+      if (f.kind === 'bump') { jolt += f.dir * Math.sin(p * Math.PI) * 0.09; spin += f.spin * Math.sin(p * Math.PI) * 8; }
+      if (f.kind === 'judder') judder += Math.sin(p * Math.PI * 4) * (1 - p) * 0.09;
+      if (f.kind === 'shake') shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45;
+      if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
+      if (f.kind === 'blink') f.lm.emissiveIntensity = 0.3 + 3 * Math.abs(Math.sin(p * Math.PI * 2));
+      if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
+      return true;
+    });
+    const a = rad(v.ang + spin), ux = Math.cos(a), uy = Math.sin(a);
+    const bx = v.x + 0.5 + ux * jolt, by = v.y + 0.5 + uy * jolt, bz = g.surfaceAt(bx, by);
+    B.root.position.set(this.wx(bx - 0.5), bz * HU + hop, this.wz(by - 0.5));
+    B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl);
+    B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);
+    B.head.rotation.y = shake;
+    B.eyes.scale.y = (now % 4200) > 4050 ? 0.15 : 1;
+    B.eyeM.emissiveIntensity = 1.6 + Math.sin(now / 1000 * 3) * 0.25;
+    // the outline fades in while walls or crates hide the bot from the camera
+    const hidden = this.botHidden(), op = B.ghost.opacity;
+    B.ghost.opacity = op + ((hidden ? 0.4 : 0) - op) * 0.2;
+    B.ghost.visible = B.ghost.opacity > 0.01;
+    // the forks: a carried load rides at fork height, or on the slope in front if that's higher
+    let fz = v.fork + judder;
+    if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.surfaceAt(bx + ux, by + uy)) - bz;
+    B.carriage.position.y = fz * HU + this.lift;
+    for (const pm of this.padMeshes) pm.material.color.setScalar(1.35 + (pm.userData.ok ? 0.5 : 0) + padPulse * 0.8);
+  }
+
+  /** is something between the camera and the bot? Checked along rays to a few points on the bot. */
+  ray = new THREE.Raycaster();
+  botHidden(): boolean {
+    const B = this.bot, pts = [0.15, 0.45, 0.7].map(y => B.root.localToWorld(new THREE.Vector3(0, y, 0)));
+    const dir = this.camera.getWorldDirection(new THREE.Vector3());
+    const blockers = this.world.children.filter(o => o !== B.root && o !== this.flashes && !this.padMeshes.includes(o as never));
+    for (const p of pts) {
+      this.ray.set(p.clone().addScaledVector(dir, -60), dir);
+      const hit = this.ray.intersectObjects(blockers, true)[0];
+      if (hit && hit.distance < 60 - 0.05) return true;
+    }
+    return false;
+  }
+
+  /** draw one frame now (for screenshots with the loop stopped) */
+  renderOnce(t = performance.now()): void { this.frame(t); }
+  stop(): void { this.renderer.setAnimationLoop(null); }
+}

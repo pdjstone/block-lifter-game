@@ -1,0 +1,112 @@
+// Test page: the new game core and 3D view with keyboard and on-screen controls, a level picker and a HUD.
+// The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
+import { Game, type Action } from './core/rules.ts';
+import { View, type Quality } from './render/view.ts';
+
+/** an element the page is known to have */
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const LEVELS = Array.isArray(window.LEVELS) ? window.LEVELS : [];
+const view = new View($('stage'), { quality: (localStorage.getItem('lifterbot.v1.quality') as Quality) || 'high' });
+type Input = Action | 'undo';
+let game: Game, idx = 0, busy = false, queued: Input | null = null, hold: Input | null = null, won = false;
+
+function start(i: number): void {
+  idx = (i + LEVELS.length) % LEVELS.length;
+  game = new Game(LEVELS[idx]);
+  view.load(game);
+  won = false; queued = null; busy = false;
+  document.querySelectorAll('#lvls button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === idx)));
+  $('lift').style.visibility = game.noLift ? 'hidden' : '';
+  $('tip').textContent = LEVELS[idx].tip || '';
+  hud();
+}
+function hud(): void {
+  $('hl').textContent = 'Level ' + (idx + 1);
+  $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
+  $('mv').textContent = String(game.state.moves);
+  $('best').textContent = LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
+  $('win').hidden = !won;
+  $<HTMLButtonElement>('undo').disabled = !game.history.length;
+}
+
+/** one player action. Actions pressed during an animation wait their turn (one at a time). */
+async function act(a: Input): Promise<void> {
+  if (won && a !== 'undo') return;
+  if (busy) { queued = a; return; }
+  if (a === 'undo') {
+    if (!game.undo()) return;
+    won = false; hud();
+    busy = true;
+    try { await view.jump(); } finally { busy = false; }
+    return next();
+  }
+  const r = game.do(a);
+  if (!r.ok) { // blocked: stop driving until the key is pressed again (as in the prototype)
+    view.refuse(a, r);
+    if (hold === a) hold = null;
+    return next();
+  }
+  hud();
+  busy = true;
+  try { await view.play(a, r); } finally { busy = false; }
+  if (game.won) { won = true; view.celebrate(); hud(); return; }
+  next();
+}
+function next(): Promise<void> | void {
+  if (queued) { const a = queued; queued = null; return act(a); }
+  if (hold) act(hold); // holding Forward or Back keeps driving
+}
+
+/* ---------- keys ---------- */
+const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back', s: 'back', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'grab', r: 'lift', f: 'lift', z: 'undo', backspace: 'undo' };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'q' || k === 'e') { view.snapView(k === 'e' ? 1 : -1); e.preventDefault(); return; }
+  if (k === 'enter' && won) { start(idx + 1); return; }
+  const a = KEYS[k];
+  if (!a) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (a === 'fwd' || a === 'back') hold = a;
+  act(a);
+});
+addEventListener('keyup', e => { const a = KEYS[e.key.toLowerCase()]; if (a && a === hold) hold = null; });
+addEventListener('blur', () => { hold = null; });
+
+/* ---------- on-screen buttons ---------- */
+document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
+  const a = b.dataset.a as Input | 'camL' | 'camR';
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (a === 'camL' || a === 'camR') { view.snapView(a === 'camR' ? 1 : -1); return; }
+    if (a === 'fwd' || a === 'back') hold = a;
+    act(a);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (hold === a) hold = null; });
+});
+let resetT: ReturnType<typeof setTimeout> | undefined;
+$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); start(idx); }, 1200); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('reset').addEventListener(ev, () => { clearTimeout(resetT); $('reset').classList.remove('on'); });
+$('nextBtn').onclick = () => start(idx + 1);
+const quality = $<HTMLSelectElement>('quality');
+quality.value = view.quality;
+quality.onchange = () => { view.setQuality(quality.value as Quality); localStorage.setItem('lifterbot.v1.quality', quality.value); };
+
+/* ---------- drag the board to turn the view ---------- */
+let drag: { x: number; yaw: number; moved: boolean } | null = null;
+const stage = $('stage');
+stage.addEventListener('pointerdown', e => { if (e.button === 0) { drag = { x: e.clientX, yaw: view.yawTo, moved: false }; stage.setPointerCapture(e.pointerId); } });
+stage.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
+  if (drag.moved) view.setYaw(drag.yaw - (e.clientX - drag.x) * 0.4, true);
+});
+for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { drag = null; });
+
+/* ---------- level picker ---------- */
+$('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1}</button>`).join('');
+$('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
+
+window.__lb = { view, get game() { return game; }, start, act };
+start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));

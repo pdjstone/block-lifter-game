@@ -1,0 +1,18 @@
+{
+  "name": "lifter-bot-v1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/run.ts",
+    "typecheck": "tsc",
+    "build": "node build.ts",
+    "levels": "node tools/build-levels.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.170.0",
+    "esbuild": "^0.28.2",
+    "three": "0.170.0",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,230 @@
+{
+ "6h0aqujc": {
+  "file": "level-01",
+  "best": 16,
+  "solutions": [
+   {
+    "moves": 16,
+    "solution": "FFRFGBRGRFGLFGLBRFFGLFGLBRFFGLFG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "zfpqxj1q": {
+  "file": "level-02",
+  "best": 11,
+  "solutions": [
+   {
+    "moves": 11,
+    "solution": "BLGBGLGBLLGLFFFRGRG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "a4t24fop": {
+  "file": "level-03",
+  "best": 18,
+  "solutions": [
+   {
+    "moves": 18,
+    "solution": "GRRBGBRFGRRBGBRFGRRBGBRFGBG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "r4lfau6x": {
+  "file": "level-04",
+  "best": 24,
+  "solutions": [
+   {
+    "moves": 24,
+    "solution": "RGLFFLGLFLFFRGLFFLGLFLFFRGLFFLGLFLFFRGLFFLG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "3hpa391j": {
+  "file": "level-05",
+  "best": 34,
+  "solutions": [
+   {
+    "moves": 34,
+    "solution": "BLFGBBRFFLGLFFLBBBLGLBBBRFGBLFFFRFGBLBBBRRBGLFLBRGRBGLGFRG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "rm850smf": {
+  "file": "level-06",
+  "best": 66,
+  "solutions": [
+   {
+    "moves": 66,
+    "solution": "FFFFLFFLFFLBBBBLFGBLBBBBRFFRFFRFFFFRFFFGBBBLBBBBLBBLBBLFFFFFRFGBLBBBBBRFFRFFRFFFFRFFGBBLBBBBLBBLBBLFFFRFGBLBBBRFFRFFRFFFFRFG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "va7k9aue": {
+  "file": "level-07",
+  "best": 45,
+  "solutions": [
+   {
+    "moves": 47,
+    "solution": "LGLGRFGBGLBBLBBBLBBBRFFGBBLFFFFLGLFLFFFLBBLGLBBGLBBBLBBLBBRGBLFFFLGLFFLFGBRFGLFLBLGFFLGLFFGFGLFLBLGFFLG",
+    "source": "prototype solver (quick)",
+    "proven": false
+   }
+  ]
+ },
+ "nuhtf5f7": {
+  "file": "level-08",
+  "best": 18,
+  "solutions": [
+   {
+    "moves": 18,
+    "solution": "BLGRGBRGRBLBGLFFLBLGLGBLLGRBLBG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "x97y9fgd": {
+  "file": "level-09",
+  "best": 48,
+  "solutions": [
+   {
+    "moves": 48,
+    "solution": "BRGBGLFLBLGRGLFLFGBBGLGLFFFGBBBLBLFRGRGLFLFFGBBBGLGLFFGBBLBLFRGRGLFLFFFGBBBBGLGLFGBLBLFRGRGLFLBLGLG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "n4a7fc22": {
+  "file": "level-10",
+  "best": 37,
+  "solutions": [
+   {
+    "moves": 37,
+    "solution": "FFFFLFFLGBBGLFFLBBLFFRGFFGBBBLLGBBBGLFFLBBLFFRGFGBLBBLFFFFRFGLLBGLGFFFFGBBBBRGRBBBBGLFFLBBBBLFFRFFGFG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "2l0p7eq6": {
+  "file": "level-11",
+  "best": 33,
+  "solutions": [
+   {
+    "moves": 33,
+    "solution": "RGFFGLGFFRRBLGLBBBRGLFFGBBLFFGBBBRGLFLBLGLGBLFFRGLBBBRG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "vfiynq0x": {
+  "file": "level-12",
+  "best": 38,
+  "solutions": [
+   {
+    "moves": 38,
+    "solution": "RGFFFRRGLBRGRRRGLBRGBBLGLBBBRGLFFGBBLFFGBBBRGLFLBLGLGBLFFRGLBBBRG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "hry8b5hp": {
+  "file": "level-13",
+  "best": 44,
+  "solutions": [
+   {
+    "moves": 44,
+    "solution": "LFFGBRFGLBBBLBLBBBLFRGRFRBBBLFGLBBBLGBLBBRGRGBBLFGBLBBBLBRGLBRFFFFFRGLBBBBBLFLBBBLGBLLG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "mqhjxf11": {
+  "file": "level-14",
+  "best": 122,
+  "solutions": [
+   {
+    "moves": 122,
+    "solution": "BBLLGBLLGBBRGFLFFFFFGBBBBBLFRFFGBBRFLFFFFGBBBBLFRFFFFFGBBBBBRFLFFFGBBBLFGBRFFGBBLFLBBBLFLFFFLGRBBBLFRBGBBLBRFFGBRGLFFGBRGLFFGBBBBLFFRFLGLFLFFLFFFFFGBRGLFFLGRBRGLBBBBBLFRFFGBBLBRFFFFFFLFFLFRGLBLFFLBBBBRGLBBLFRFFGBBLBLBBBBLGRFLLFFFLG",
+    "source": "prototype solver (quick)",
+    "proven": false
+   }
+  ]
+ },
+ "u88moya9": {
+  "file": "level-15",
+  "best": 21,
+  "solutions": [
+   {
+    "moves": 21,
+    "solution": "FFLBBLGTFRGLBLFFLBBBBLFFRGTLBRGLFLBLGLLGLFLFFLFFFFLFFFFLFLGLGBBRGRG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
+ },
+ "v28jcqxo": {
+  "file": "level-17",
+  "best": 71,
+  "solutions": [
+   {
+    "moves": 72,
+    "solution": "LFGRFGLFLGBBTRFFGBBLFFFRGBBRFFFRGLBLGRFFRGLBLFFFLGTRGLFGBLFGBRFGBBTRFFFLGLFFFLBBBLBBBLBBLGRFLLGBBLFFGBRTFGBLBBLBBBLBBRGBTRGLFLFFLBBBLFFFLBBBLGTFLGRGTFG",
+    "source": "prototype solver (quick)",
+    "proven": false
+   }
+  ]
+ },
+ "l69qppsw": {
+  "file": "level-19",
+  "best": 101,
+  "solutions": [
+   {
+    "moves": 114,
+    "solution": "FGBRRBLGLGFTFGLFLBBLFRGLFFGLBBLBBLFGBLBBLGLBBLFGBTLBBLGLBBLFFRGLBLLGBLGLBTLLGBLFGLLFLGLFGLLGBLLGFFLBBGLBLFFRFFFGFFGBBRGLFGBRGTLGLBBRFGBLFGBRFGBTLGLBBLGTLBBLLBRGLBLFGTLGLBLFFFFRGFTFRGLBBLBBBBLBBRFFGBGRGLBGLFLGLG",
+    "source": "prototype solver (quick)",
+    "proven": false
+   }
+  ]
+ },
+ "sa4jjwv6": {
+  "file": "level-21",
+  "best": 179,
+  "solutions": [
+   {
+    "moves": 179,
+    "solution": "RFGBLFRGLBBBRFGBRBBRBBGLGFFRFFLBBBBBRBGLFLBLGRGLFLBLFFFGBBBRFRBBBGRGFGBLBBLBBRFGBGLFFRFFGFGRGRFGBLLGBRFGBRGBLGLBRFGBGLFFFLBLFFFFLFFLGRRGBBBBLFLBBBLGBRFFGBBLFFFGFFLGLFLGLBBBBRRBLFFFLGLFFFLBBBLFGBLBBBBRFRBRBGLFLBBLFFFFFLGRBBBGLGLFGLGFFGLBRGRBRFFRGLFRFGBGRFFFGRRGBRGLGLFLBLGRGLFLBLGBLBBBRBLFGBLBLBBBLFRFGBLBLBBBLFRGLBLFGBLBLFFG",
+    "source": "project file level-12-179.json",
+    "proven": false
+   }
+  ]
+ },
+ "j58mu2ce": {
+  "file": "level-16",
+  "best": 138,
+  "solutions": [
+   {
+    "moves": 138,
+    "solution": "GLBBBBLBBBRBBRBBBLFLGLFLFFFLFFLFFFLBBBBRFGBRBBBBLBBBRBBRBBBLGLBBBLBBLBBBLFFFFRFGBLBBBBLBBBRBBRGLFFLFFFLBBBRFGBRBBBLBBBRBBGRGBGBBLGFRFFFRFFLGLFFLFFFGBBBLFGBLBBBLBRFFGBBLGLBBBRGFFLFGBLFFLBBBLGFRFRBBBRBBBLFGBLBBBLBBBLFLFLFFFLFFLFGBRBBRBBBLFLFFRFFFRG",
+    "source": "project file level-14-138.json",
+    "proven": false
+   }
+  ]
+ }
+}

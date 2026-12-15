@@ -1,1 +1,28 @@
-{"id":"sa4jjwv6","v":1,"w":6,"h":6,"bot":[0,3,0],"cells":{"2,2":["w"],"2,1":["w"],"2,0":["w","w"],"3,5":["w"],"4,5":["w"],"1,4":["w","c"],"3,3":["c","c"],"3,4":["c"],"5,5":["w"],"5,4":["w"],"2,4":["l0"],"2,5":["c"],"2,3":["h2"]},"ramps":[[3,1,2]],"pads":[[2,0]],"yaw":136,"noLift":true,"best":179}
+{
+  "id": "sa4jjwv6",
+  "v": 2,
+  "w": 6,
+  "h": 6,
+  "bot": [0,3,0],
+  "cells": {
+    "2,0": ["w","w","p:c"],
+    "2,1": ["w"],
+    "3,1": ["L2"],
+    "2,2": ["w"],
+    "3,2": ["H2"],
+    "2,3": ["h2"],
+    "3,3": ["c","c"],
+    "1,4": ["w","c"],
+    "2,4": ["l0"],
+    "3,4": ["c"],
+    "5,4": ["w"],
+    "2,5": ["c"],
+    "3,5": ["w"],
+    "4,5": ["w"],
+    "5,5": ["w"]
+  },
+  "noLift": true,
+  "yaw": 136,
+  "best": 179,
+  "solution": "RFGBLFRGLBBBRFGBRBBRBBGLGFFRFFLBBBBBRBGLFLBLGRGLFLBLFFFGBBBRFRBBBGRGFGBLBBLBBRFGBGLFFRFFGFGRGRFGBLLGBRFGBRGBLGLBRFGBGLFFFLBLFFFFLFFLGRRGBBBBLFLBBBLGBRFFGBBLFFFGFFLGLFLGLBBBBRRBLFFFLGLFFFLBBBLFGBLBBBBRFRBRBGLFLBBLFFFFFLGRBBBGLGLFGLGFFGLBRGRBRFFRGLFRFGBGRFFFGRRGBRGLGLFLBLGRGLFLBLGBLBBBRBLFGBLBLBBBLFRFGBLBLBBBLFRGLBLFGBLBLFFG"
+}

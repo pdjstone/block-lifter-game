@@ -2,7 +2,7 @@
    The game's own files are fetched network-first, so an online visit always gets the latest version
    (and refreshes the cache); offline, the cached copy is used. Google Fonts are cache-first. */
 const CACHE = 'lifterbot-v1';
-const CORE = ['./', 'index.html', 'levels/levels.js', 'manifest.webmanifest',
+const CORE = ['./', 'index.html', 'levels-v1.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -22,8 +22,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req, {cache: 'no-cache'}).then(res => {
       if (res.ok) {
         const copy = res.clone();
-        /* levels.js?v=<hash>: keep one copy, under the plain name, so offline finds it whatever the hash */
-        const key = url.pathname.endsWith('/levels/levels.js') ? new Request(new URL('levels/levels.js', self.registration.scope)) : req;
+        /* levels-v1.js?v=<hash>: keep one copy, under the plain name, so offline finds it whatever the hash */
+        const key = url.pathname.endsWith('/levels-v1.js') ? new Request(new URL('levels-v1.js', self.registration.scope)) : req;
         caches.open(CACHE).then(c => c.put(key, copy));
       }
       return res;

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lifter Bot v1 (work in progress)</title>
+<meta name="claude:search" content="A work-in-progress 3D version of the Lifter Bot puzzle game, built in Three.js. Drive a small forklift robot round an isometric warehouse floor, pick up coloured and arrow-marked crates, carry them up ramps and set them down on matching glowing pads in as few moves as possible. A Sokoban-like block-moving puzzle with 21 levels.">
+<meta name="theme-color" content="#14161b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14161b;--ink:#e9eaee;--mut:#9aa0ab;--panel:#1e2128;--line:#2d313a;--acc:#ff7a1a;--cy:#16c9bd}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:14px 20px 6px;max-width:1240px;margin:auto}
+h1{font:700 30px/1.05 'Chakra Petch',sans-serif;margin:0}
+header p{margin:0;color:var(--mut)}
+main{max-width:1240px;margin:auto;padding:0 16px 24px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:10px;padding:0 8px 20px}}
+#stage{position:relative;height:min(68vh,680px,max(320px,90vw));border-radius:16px;overflow:hidden;background:#0c0f17;touch-action:pan-y;cursor:grab}
+#stage canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;left:16px;top:12px;display:flex;align-items:baseline;gap:6px;pointer-events:none;text-shadow:0 1px 6px #0008;color:var(--mut)}
+#hud b{font:700 30px/1 'Chakra Petch',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+#hl{font:600 17px 'Chakra Petch',sans-serif;color:var(--ink);margin-right:8px}
+#mv{font:600 20px 'Chakra Petch',sans-serif;color:var(--ink);margin-left:10px}
+#tip{position:absolute;left:16px;right:16px;bottom:12px;margin:0;font-weight:600;pointer-events:none;text-shadow:0 1px 6px #000}
+#win{position:absolute;right:16px;bottom:16px;display:flex;gap:10px;align-items:center;font:700 20px 'Chakra Petch',sans-serif}
+#win[hidden]{display:none}
+aside{display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.card h2{font:600 13px Inter,sans-serif;color:var(--mut);margin:0 0 8px}
+button,select{font:600 14px Inter,sans-serif;min-height:46px;border-radius:10px;border:1px solid var(--line);background:#272b33;color:var(--ink);cursor:pointer;padding:4px 6px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:hover{border-color:#4a505c}button:disabled{opacity:.4}
+button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+button[aria-pressed=true]{background:var(--cy);color:#04201e;border-color:var(--cy)}
+.hot{background:var(--acc);border-color:var(--acc);color:#1a1006}
+.pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pad .l{color:#22b357}.pad .r{color:#9a5cf5}.pad .big{font-size:24px}
+#reset{background-image:linear-gradient(#e5484d55,#e5484d55);background-repeat:no-repeat;background-size:0% 100%}
+#reset.on{background-size:100% 100%;transition:background-size 1.2s linear}
+.lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}
+.keys{font-size:13px;color:var(--mut);margin:8px 0 0}
+kbd{font:600 12px ui-monospace,Menlo,monospace;background:#272b33;border:1px solid var(--line);border-radius:5px;padding:0 5px}
+@media (hover:none),(pointer:coarse){.keys{display:none}}
+label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
+</style>
+</head>
+<body>
+<header><h1>Lifter Bot</h1><p>v1 work in progress: new game core and 3D view</p></header>
+<main>
+  <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best" style="margin-left:8px"></span></div>
+    <p id="tip"></p><div id="win" hidden>Level complete! <button id="nextBtn" class="hot">Next level</button></div></div>
+  <aside>
+    <div class="card">
+      <div class="pad">
+        <button id="lift" data-a="lift">Raise / Lower</button><button data-a="fwd" class="big" aria-label="Forward">▲</button><button data-a="undo" id="undo">Undo</button>
+        <button data-a="left" class="l big" aria-label="Turn left">⟲</button><button data-a="grab" class="hot">Pick up / Put down</button><button data-a="right" class="r big" aria-label="Turn right">⟳</button>
+        <button data-a="camL">View ⟲</button><button data-a="back" class="big" aria-label="Back">▼</button><button data-a="camR">View ⟳</button>
+      </div>
+      <button id="reset" style="width:100%;margin-top:6px">Hold to reset</button>
+      <p class="keys"><kbd>↑↓←→</kbd>/<kbd>WASD</kbd> drive · <kbd>Space</kbd> pick up/put down · <kbd>R</kbd> raise/lower · <kbd>Z</kbd> undo · <kbd>Q</kbd><kbd>E</kbd> view · drag to turn the board</p>
+    </div>
+    <div class="card"><h2>Levels</h2><div class="lv" id="lvls"></div></div>
+    <div class="card"><label>Graphics <select id="quality"><option value="high">High (shadows, glow)</option><option value="low">Low (faster)</option></select></label></div>
+  </aside>
+</main>
+<!--LEVELS-->
+<!--GAME-->
+</body>
+</html>

@@ -4,9 +4,22 @@ An isometric grid puzzle game prototype. A small futuristic lifter bot drives ar
 
 ## Play
 
-Open `index.html` in a browser. It loads the levels from `levels/levels.js`, so keep the two together; no server is needed.
+This branch holds **v1**, a rewrite in TypeScript and Three.js with polished 3D graphics, sound and a short tutorial (in progress; see the spec in the project). The original prototype is in [prototype/](prototype/) until the level editor has been redone in v1.
 
-Served over https (e.g. GitHub Pages) it is an installable app (PWA): `manifest.webmanifest`, `icons/` and the service worker `sw.js`. The service worker fetches the game's files network-first, so an online visit always gets the latest version and refreshes the offline copy; offline, the cached copy is used. Bump `CACHE` in `sw.js` only if you need to throw the old cache away.
+- **v1:** open `index.html` (it loads `game.js` and `levels/levels.js`; no server needed).
+- **Prototype:** open `prototype/index.html`. It loads `prototype/levels-v1.js`, the same levels in the old format. Served over https (e.g. GitHub Pages) it is an installable app (PWA): `manifest.webmanifest`, `icons/` and the service worker `sw.js`, all in `prototype/`. The service worker fetches the game's files network-first, so an online visit always gets the latest version and refreshes the offline copy; offline, the cached copy is used. Bump `CACHE` in `sw.js` only if you need to throw the old cache away.
+
+## Development (v1)
+
+```
+npm install
+npm run build       # src/ -> game.js and index.html (esbuild); node build.ts --single makes dist/single.html
+npm run typecheck   # tsc
+npm test            # the game rules against the prototype's own code, on every level
+npm run levels      # after adding or changing a level: see Levels below
+```
+
+Source: `src/core/` the rules and the level format, with no browser code; `src/render/` the Three.js view (`look.ts` models and materials, `view.ts` scene, camera and animation); `src/main.ts` the page. `npm test` loads the prototype's game code headless and checks, on every level, that each known solution wins in its move count in both, and that thousands of random moves leave both in exactly the same state. `node test/solve.ts <level.json>` runs the prototype's solver headless. Node 22.18 or later runs the TypeScript directly.
 
 ## Controls
 
@@ -39,29 +52,33 @@ Check level runs two searches at once, each in its own Web Worker. The exact sea
 
 Levels save in the browser as you edit. Copy the level text to keep or share it, and paste text to load a level.
 
-Level text format (JSON):
+Level text format (JSON), version 2:
 
 ```
-{"v":1, "w":W, "h":H, "floor":["##.#", ...], "bot":[x,y,dir], "cells":{"x,y":[codes bottom→top]}, "ramps":[[x,y,dir]], "pads":[[x,y,symbol?,dir?]]}
+{"id":…, "v":2, "w":W, "h":H, "floor":["##.#", ...], "bot":[x,y,dir], "cells":{"x,y":[codes bottom→top]}, "noLift":true, "yaw":45, "tip":"…", "best":N, "solution":"FBLRG…"}
 ```
 
 `w`/`h` give the board size (default 10, up to 20). `floor` has one row per y, with `#` for a floor tile and `.` for a hole, and is left out when every cell has a floor. Holes act like the edge of the board: the bot can't drive there and nothing can be put down there, but a carried crate can hang over them. The Floor tile tool paints tiles: press and drag from an empty cell to add tiles, or from a tile to remove them (cells with something on them are kept). The board crops itself to fit.
 
-Directions are 0 N, 1 E, 2 S, 3 W. Cell codes: `w` wall, `c` crate, `aN` arrow crate, `bN` double-arrow crate, `lN` lower ramp piece, `hN` upper ramp piece (N = direction). A crate's colour is an optional last digit (0 orange, the default, 1 blue, 2 pink, 3 teal): `c2`, `a13`. A pad's colour is its fifth entry: `[x,y,null,0,1]` is a plain blue pad. A crate only fills a pad of its own colour. A fixed ramp `[x,y,dir]` names its lower cell, and the upper cell is next to it in `dir`. Pad symbols are `arrow` or `bar`. A pad on a cell with walls sits on top of the walls, and needs its crate placed there. `"noLift": true` turns off Raise/Lower for that level (set with the checkbox in the designer).
+Directions are 0 N, 1 E, 2 S, 3 W. Everything on a cell is in its stack, bottom first. Cell codes: `w` wall; `c` crate, `aN` arrow crate, `bN` double-arrow crate; `lN` / `hN` movable ramp crate, lower / upper piece; `LN` / `HN` fixed ramp, lower / upper half; `p:<crate>` a pad that needs that crate (N = direction; for ramps, uphill). A crate's colour is an optional last digit (0 orange, the default, 1 blue, 2 pink, 3 teal): `c2`, `a13`. So `p:c1` is a plain blue pad and `p:a12` a pink arrow pad facing east. A crate only fills a pad of its own colour, and of its symbol and direction where the pad has one (a double arrow either way round). A pad sits on its cell's walls, before any crates: `["w","p:c","c3"]` is an orange pad on a wall with a teal crate on it. A fixed ramp is two halves, the upper next to the lower uphill, at the same height. `"noLift": true` turns off Raise/Lower for that level (set with the checkbox in the designer).
+
+The prototype's designer still reads and writes version 1, which kept fixed ramps in `"ramps":[[x,y,dir]]` (the lower cell) and pads in `"pads":[[x,y,symbol?,dir?,colour?]]` (symbol `arrow` or `bar`). v1 and `npm run levels` read it too and convert it.
 
 ## Levels
 
 Saved levels live in [levels/](levels/). They appear in the **Levels** panel in play mode, with a **Next level** button and **Edit a copy** to open one in the designer (your own level stays available as **My level**).
 
-The page loads them from `levels/levels.js`, which bundles the JSON files so it works when `index.html` is opened straight from disk. After adding or changing a level, rebuild it:
+The game loads them from `levels/levels.js`, which bundles the JSON files so it works when `index.html` is opened straight from disk. After adding or changing a level (a level pasted in the old format is fine), run:
 
 ```
-python3 tools/build_levels.py
+npm run levels
 ```
 
-Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play. Optional `"yaw"` is the camera angle in degrees the level opens at (the editor saves the angle you leave it at; default 45), and optional `"tip"` is a line of text shown, with a short flash, when the level starts.
+It rewrites each file in version 2 and the standard layout (one cell per line), gives a new level its id, checks each level's `"solution"`, and rebuilds `levels/levels.js` and `prototype/levels-v1.js`.
 
-Every level in the repo also has a permanent random `"id"` (8 letters and digits, never shown to players). `tools/build_levels.py` gives a new level one and writes it into the file. Players' ticks, personal bests and saved games are stored against it, so levels can be renumbered or reordered by renaming the files without mixing up anyone's progress. Never change or reuse an id. A level pasted into the editor drops its id, since a copy is a new level.
+Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play, and `"solution"`, a solution in exactly that many moves (the action letters of Copy best solution). Optional `"yaw"` is the camera angle in degrees the level opens at (the editor saves the angle you leave it at; default 45), and optional `"tip"` is a line of text shown, with a short flash, when the level starts.
+
+Every level in the repo also has a permanent random `"id"` (8 letters and digits, never shown to players). `npm run levels` gives a new level one and writes it into the file. Players' ticks, personal bests and saved games are stored against it, so levels can be renumbered or reordered by renaming the files without mixing up anyone's progress. Never change or reuse an id. A level pasted into the editor drops its id, since a copy is a new level.
 
 | File | Size | Notes | Shortest solution |
 | --- | --- | --- | --- |
