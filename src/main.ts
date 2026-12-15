@@ -134,6 +134,10 @@ const pal = $<HTMLSelectElement>('palette');
 pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
 pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
 pal.value = 'd'; usePalette('d'); // Paul chose D (2026-12-15)
+const armSel = $<HTMLSelectElement>('arms'); // temporary: comparing arm styles
+armSel.innerHTML = [['mast', 'Forklift mast'], ['a', 'A: side sleeves'], ['b', 'B: collar'], ['c', 'C: light blades']].map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+armSel.onchange = () => { LOOK.arms = armSel.value as typeof LOOK.arms; view.load(game, true); };
+armSel.value = LOOK.arms;
 
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {

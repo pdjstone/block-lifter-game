@@ -24,6 +24,8 @@ export const LOOK = {
   round: 0.05,
   light: { hemi: 0.75, sun: 1.9, env: 0.5, exp: 1 },
   /** only things marked with glow() bloom, each in its own colour (selective bloom) */
+  /** bot arm style, being compared: mast (forklift), a side sleeves, b collar, c light blades */
+  arms: 'mast' as 'mast' | 'a' | 'b' | 'c',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
@@ -257,19 +259,43 @@ export function botModel(): Bot {
   }
   const ant = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12), darkM); ant.position.set(0, 0.72, 0.12); head.add(ant);
   const antTip = mesh(new THREE.SphereGeometry(0.028, 12, 8), eyeM, false); antTip.position.set(0, 0.79, 0.12); head.add(antTip);
-  // mast: two rails at the front
-  const railM = mat(b.dark, { rough: 0.4, metal: 0.6 });
-  for (const sx of [-1, 1]) { const r = mesh(rbox(0.05, 1.05, 0.05, 0.02), railM); r.position.set(sx * 0.2, 0.53, -0.37); turn.add(r); }
-  const cap = mesh(rbox(0.46, 0.05, 0.06, 0.02), railM); cap.position.set(0, 1.06, -0.37); turn.add(cap);
   // carriage with two retractable arms (as in the prototype): stowed, they lie back along the bot's sides; to carry they
   // slide out in front, one under each side of the crate. arms.position.z: 0 out, ARM_STOW stowed (see view.ts)
+  const railM = mat(b.dark, { rough: 0.4, metal: 0.6 });
   const carriage = new THREE.Group(); turn.add(carriage);
-  const back = mesh(rbox(0.96, 0.1, 0.05, 0.02), railM); back.position.set(0, 0.07, -0.41); carriage.add(back);
-  const strip = mesh(new THREE.BoxGeometry(0.42, 0.025, 0.01), eyeM, false); strip.position.set(0, 0.08, -0.437); carriage.add(strip);
   const arms = new THREE.Group(); carriage.add(arms);
+  const style = LOOK.arms;
+  if (style === 'mast') { // forklift: a mast of two rails at the front, a back plate, forks
+    for (const sx of [-1, 1]) { const r = mesh(rbox(0.05, 1.05, 0.05, 0.02), railM); r.position.set(sx * 0.2, 0.53, -0.37); turn.add(r); }
+    const cap = mesh(rbox(0.46, 0.05, 0.06, 0.02), railM); cap.position.set(0, 1.06, -0.37); turn.add(cap);
+    const back = mesh(rbox(0.96, 0.1, 0.05, 0.02), railM); back.position.set(0, 0.07, -0.41); carriage.add(back);
+    const strip = mesh(new THREE.BoxGeometry(0.42, 0.025, 0.01), eyeM, false); strip.position.set(0, 0.08, -0.437); carriage.add(strip);
+  }
+  // a: a sleeve on each side that the arm telescopes out of, riding up and down a glowing track on the bot's flank
+  // b: the same sleeves hung from a collar that rings the bot and slides up and down its body
+  // c: no sleeves: a small glowing pod on each side, and the arms are blades of light
+  if (style === 'a' || style === 'b') {
+    for (const sx of [-1, 1]) {
+      const sl = mesh(rbox(0.085, 0.06, 0.86, 0.02), railM); sl.position.set(sx * ARM_X, 0.03, -0.02); carriage.add(sl);
+      const ln = mesh(new THREE.BoxGeometry(0.006, 0.018, 0.7), eyeM, false); ln.position.set(sx * (ARM_X + 0.043), 0.03, -0.02); carriage.add(ln);
+    }
+  }
+  if (style === 'a') for (const sx of [-1, 1]) {
+    const tr = mesh(rbox(0.05, 0.86, 0.1, 0.02), railM); tr.position.set(sx * 0.375, 0.5, -0.02); turn.add(tr);
+    const gl = mesh(new THREE.BoxGeometry(0.008, 0.74, 0.02), eyeM, false); gl.position.set(sx * 0.401, 0.5, -0.02); turn.add(gl);
+  }
+  if (style === 'b') {
+    const ring = mesh(new THREE.TorusGeometry(0.43, 0.035, 10, 48), railM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.03; carriage.add(ring);
+    const rl = mesh(new THREE.TorusGeometry(0.43, 0.008, 6, 64), eyeM, false); rl.rotation.x = Math.PI / 2; rl.position.y = 0.068; carriage.add(rl);
+  }
+  if (style === 'c') for (const sx of [-1, 1]) {
+    const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; pod.position.set(sx * ARM_X, 0.04, -0.05); carriage.add(pod);
+    const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), eyeM, false); ey.position.set(sx * ARM_X, 0.04, -0.19); carriage.add(ey);
+  }
+  const bladeM = style === 'c' ? glow(new THREE.MeshStandardMaterial({ color: b.eye, emissive: b.eye, emissiveIntensity: 1.1, toneMapped: false, transparent: true, opacity: 0.85 })) : railM;
   for (const sx of [-1, 1]) {
-    const f = mesh(rbox(0.06, 0.035, 0.86, 0.014), railM); f.position.set(sx * ARM_X, 0.018, -0.86); arms.add(f);
-    const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, 0.018, -1.27); arms.add(tip);
+    const f = mesh(style === 'c' ? rbox(0.03, 0.02, 0.84, 0.009) : rbox(0.06, 0.035, 0.86, 0.014), bladeM, style !== 'c'); f.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -0.86); arms.add(f);
+    if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
   body.scale.setScalar(1.1);
