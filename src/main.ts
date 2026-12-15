@@ -133,6 +133,7 @@ $('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start
 const pal = $<HTMLSelectElement>('palette');
 pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
 pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
+pal.value = 'e'; usePalette('e'); // Paul chose D (2026-12-15); trying it with a light in the middle
 
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {
