@@ -16,7 +16,7 @@ const EASE: Record<Ease, (t: number) => number> = { inout: ease, in: t => t * t,
 const rad = (d: number) => d * Math.PI / 180;
 export type Quality = 'high' | 'low';
 
-interface Tween { t0: number; dur: number; fn: (t: number) => void; ease: (t: number) => number; res: () => void }
+interface Tween { t0: number; dur: number; fn: (t: number) => void; ease: (t: number) => number; res: () => void; kind?: Ease }
 /** short effects that play alongside the tweens */
 type Fx = { t0: number; dur: number } & (
   | { kind: 'bump'; dir: number; spin: number }
@@ -220,20 +220,34 @@ export class View {
   /* ---------- animation ---------- */
   get busy(): boolean { return this.tweens.length > 0; }
   tween(dur: number, fn: (t: number) => void, { ease: e = 'inout' as Ease, delay = 0 } = {}): Promise<void> {
-    return new Promise<void>(res => this.tweens.push({ t0: performance.now() + delay, dur, fn, ease: EASE[e], res }));
+    // a move that follows straight on from the last one starts where it ended, so held moves run on without a hitch
+    const now = performance.now(), t0 = !this.tweens.length && now - this.lastEnd < 60 ? this.lastEnd : now;
+    return new Promise<void>(res => this.tweens.push({ t0: t0 + delay, dur, fn, ease: EASE[e], res, kind: e }));
+  }
+  lastEnd = 0;
+
+  /** the key or button for a held move was let go: a move speeding up or cruising (ease in / lin) eases to a stop
+   * instead, from its current speed, as in the prototype */
+  easeOut(): void {
+    const tw = this.tweens[0];
+    if (!tw || (tw.kind !== 'in' && tw.kind !== 'lin')) return;
+    const now = performance.now(), p = Math.max(0, Math.min(1, (now - tw.t0) / tw.dur)), e = tw.ease(p), r = 1 - e;
+    if (r <= 0) return;
+    const v = (tw.kind === 'in' ? 2 * p : 1) / tw.dur, fn = tw.fn, out = EASE.out;
+    Object.assign(tw, { t0: now, dur: v > 0 ? Math.min(300, Math.max(60, 2 * r / v)) : 170, ease: (t: number) => e + r * out(t), kind: 'out', fn });
   }
 
   /** animate a successful action. res = game.do(a). ease: inout (default), or in / lin / out for hold-to-drive */
   async play(a: Action, res: SuccessResult, { ease: e = 'inout' as Ease } = {}): Promise<void> {
     const S = this.g.state, P = res.prev, v = this.vis;
     if (a === 'fwd' || a === 'back') {
-      const x0 = v.x, y0 = v.y, dur = TIMING.drive * (e === 'in' ? 1.6 : e === 'out' ? 1.3 : 1);
+      const x0 = v.x, y0 = v.y, dur = TIMING.drive * (e === 'in' ? 2 : 1); // speeding up from rest takes twice as long
       await this.tween(dur, t => { v.x = x0 + (S.x - x0) * t; v.y = y0 + (S.y - y0) * t; }, { ease: e });
       return;
     }
     if (a === 'left' || a === 'right') {
       const a0 = v.ang, lm = this.bot.lights[a === 'left' ? 0 : 1];
-      await this.tween(TIMING.turn, t => { v.ang = a0 + (S.ang - a0) * t; }, {});
+      await this.tween(TIMING.turn * (e === 'in' ? 2 : 1), t => { v.ang = a0 + (S.ang - a0) * t; }, { ease: e });
       this.blink(lm);
       return;
     }
@@ -346,7 +360,8 @@ export class View {
       tw.fn(tw.ease(p));
       if (p < 1) break;
       this.tweens.shift();
-      if (this.tweens[0]) this.tweens[0].t0 = now;
+      this.lastEnd = tw.t0 + tw.dur;
+      if (this.tweens[0]) this.tweens[0].t0 = this.lastEnd;
       tw.res();
     }
     this.yaw += (this.yawTo - this.yaw) * Math.min(1, dt * 10);

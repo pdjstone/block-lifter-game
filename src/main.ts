@@ -1,7 +1,7 @@
 // Test page: the new game core and 3D view with keyboard and on-screen controls, a level picker and a HUD.
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
 import { Game, type Action } from './core/rules.ts';
-import { View, type Quality } from './render/view.ts';
+import { View, type Ease, type Quality } from './render/view.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -30,9 +30,10 @@ function hud(): void {
 }
 
 /** one player action. Actions pressed during an animation wait their turn (one at a time). */
+/** one player action */
 async function act(a: Input): Promise<void> {
   if (won && a !== 'undo') return;
-  if (busy) { queued = a; return; }
+  if (busy) { if (a !== hold) queued = a; return; } // a held move goes next anyway
   if (a === 'undo') {
     if (!game.undo()) return;
     won = false; hud();
@@ -48,13 +49,15 @@ async function act(a: Input): Promise<void> {
   }
   hud();
   busy = true;
-  try { await view.play(a, r); } finally { busy = false; }
+  let ease: Ease = 'inout';
+  if (hold === a) { ease = holdEase; holdEase = 'lin'; }
+  try { await view.play(a, r, { ease }); } finally { busy = false; }
   if (game.won) { won = true; view.celebrate(); hud(); return; }
   next();
 }
 function next(): Promise<void> | void {
   if (queued) { const a = queued; queued = null; return act(a); }
-  if (hold) act(hold); // holding Forward or Back keeps driving
+  if (hold) act(hold); // a held drive or turn carries on
 }
 
 /* ---------- keys ---------- */
@@ -68,11 +71,24 @@ addEventListener('keydown', e => {
   if (!a) return;
   e.preventDefault();
   if (e.repeat) return;
-  if (a === 'fwd' || a === 'back') hold = a;
-  act(a);
+  press(a);
 });
-addEventListener('keyup', e => { const a = KEYS[e.key.toLowerCase()]; if (a && a === hold) hold = null; });
-addEventListener('blur', () => { hold = null; });
+addEventListener('keyup', e => { const a = KEYS[e.key.toLowerCase()]; if (a) release(a); });
+addEventListener('blur', () => release(hold));
+
+/** drives and turns run on while held: speed up into the first, cruise through the next, ease to a stop on release */
+const HOLDABLE: Input[] = ['fwd', 'back', 'left', 'right'];
+/** how the held move's next step moves: speeding up from rest (in), then cruising (lin) */
+let holdEase: Ease = 'in';
+function press(a: Input): void {
+  if (HOLDABLE.includes(a)) { hold = a; holdEase = 'in'; }
+  act(a);
+}
+function release(a: Input | null): void {
+  if (!a || a !== hold) return;
+  hold = null;
+  view.easeOut();
+}
 
 /* ---------- on-screen buttons ---------- */
 document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
@@ -80,10 +96,9 @@ document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
   b.addEventListener('pointerdown', e => {
     e.preventDefault();
     if (a === 'camL' || a === 'camR') { view.snapView(a === 'camR' ? 1 : -1); return; }
-    if (a === 'fwd' || a === 'back') hold = a;
-    act(a);
+    press(a);
   });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (hold === a) hold = null; });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a !== 'camL' && a !== 'camR') release(a); });
 });
 let resetT: ReturnType<typeof setTimeout> | undefined;
 $('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); start(idx); }, 1200); });
