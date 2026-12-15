@@ -13,8 +13,10 @@ export const LOOK = {
   bg: ['#222a3a', '#0c0f17'],
   floor: '#323a4b', plinth: '#141821', wall: '#4e586b', wallTop: '#3e4759', ramp: '#5a6478', stripe: '#16c9bd',
   // crate colours: orange (default), blue, pink, teal. [top, sides]
-  crates: [['#ff9a4d', '#e8670f'], ['#6fa6ff', '#3a7bff'], ['#f07ce6', '#cf33c6'], ['#5fd8cb', '#1fb5a6']],
-  on: ['#ffd36b', '#ffc44d'], // an orange crate that fills its pad turns gold
+  crates: [['#ff9a4d', '#e8670f'], ['#6fa6ff', '#3a7bff'], ['#f07ce6', '#cf33c6'], ['#5fd8cb', '#1fb5a6']] as [string, string][],
+  /** the same crates on their pads (orange turns gold), and how strongly they glow there */
+  cratesOn: [['#ffd36b', '#ffc44d'], ['#6fa6ff', '#3a7bff'], ['#f07ce6', '#cf33c6'], ['#5fd8cb', '#1fb5a6']] as [string, string][],
+  onGlow: 0.22,
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
   left: '#22b357', right: '#9a5cf5', // turn colours
@@ -75,8 +77,24 @@ export function mesh(geo: THREE.BufferGeometry, material?: Mat, cast = true, rec
 }
 
 /** crate materials: sides, and a top with the crate's symbol pointing north (the mesh turns to the crate's rotation) */
+/* ---------- crate colour options (Paul is choosing, 2026-12-15) ---------- */
+const shade = (col: string, f: number) => '#' + new THREE.Color(col).lerp(new THREE.Color(f < 0 ? '#000000' : '#ffffff'), Math.abs(f)).getHexString();
+const BASE = LOOK.crates.map(p => [...p] as [string, string]), GOLD = LOOK.cratesOn[0];
+/** the palettes to compare: off-pad colours (orange unchanged), on-pad colours and glow */
+export const PALETTES: Record<string, { name: string; off: [string, string][]; on: [string, string][]; glow: number }> = {
+  now: { name: 'Now', off: BASE, on: [GOLD, ...BASE.slice(1)], glow: 0.22 },
+  a: { name: 'A: darker, glows today\'s colours', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.3)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.35 },
+  b: { name: 'B: darker, glows pastel', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.3)) as [string, string] : p), on: [GOLD, ...BASE.slice(1).map(p => p.map(c => shade(c, 0.35)) as [string, string])], glow: 0.3 },
+  c: { name: 'C: deep, glows bright', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1).map(p => p.map(c => shade(c, 0.15)) as [string, string])], glow: 0.5 },
+};
+let paletteVersion = 0;
+export function usePalette(key: string): void {
+  const p = PALETTES[key] || PALETTES.now;
+  LOOK.crates = p.off; LOOK.cratesOn = p.on; LOOK.onGlow = p.glow; paletteVersion++;
+}
+
 export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Material[] {
-  return M(['crate', c.k, c.s, on].join(), () => {
+  return M(['crate', c.k, c.s, on, paletteVersion].join(), () => {
     const k = c.k || 0;
     if (!on) {
       const [light, mid] = LOOK.crates[k];
@@ -84,8 +102,7 @@ export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Materia
       return [side, side, top, side, side, side];
     }
     // on its pad a crate lights up: orange turns gold, the others glow brighter in their own colour
-    const [light, mid] = k ? LOOK.crates[k] : LOOK.on;
-    const glow = k ? LOOK.crates[k][1] : LOOK.on[1], ei = 0.22;
+    const [light, mid] = LOOK.cratesOn[k], glow = mid, ei = LOOK.onGlow;
     const side = mat('#ffffff', { map: faceTex(mid), emissive: glow, ei }), top = mat('#ffffff', { map: faceTex(light, c.s), emissive: glow, ei });
     return [side, side, top, side, side, side];
   });

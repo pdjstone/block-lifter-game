@@ -2,6 +2,8 @@
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
 import { Game, type Action } from './core/rules.ts';
 import { View, type Ease, type Quality } from './render/view.ts';
+import { PALETTES, usePalette } from './render/look.ts';
+import type { Level } from './core/format.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -123,5 +125,12 @@ for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () =
 $('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1}</button>`).join('');
 $('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
 
-window.__lb = { view, get game() { return game; }, start, act };
+/* crate colour options, to compare (temporary) */
+const pal = $<HTMLSelectElement>('palette');
+pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
+pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
+
+/** play a level that isn't in the list (for tests and screenshots) */
+function playLevel(L: Level): void { game = new Game(L); view.load(game); won = false; hud(); }
+window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette };
 start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
