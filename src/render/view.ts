@@ -219,7 +219,8 @@ export class View {
   /** crates on their pads turn yellow; the pads under them glow brighter */
   refreshPads(): number {
     const g = this.g, S = g.state;
-    for (const [id, m] of this.crates) if (m.userData.box && S.held?.id !== id) m.userData.box.material = stencilAll(crateMats(this.crateById(id), false), 0);
+    // every crate starts unlit (a carried one keeps writing the bot's stencil value); those on their pads light up below
+    for (const [id, m] of this.crates) if (m.userData.box) m.userData.box.material = stencilAll(crateMats(this.crateById(id), false), S.held?.id === id ? BOT_STENCIL : 0);
     let n = 0;
     for (const pm of this.padMeshes) {
       const p: Pad = pm.userData.pad, st = S.g[p.y][p.x];
