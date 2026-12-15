@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Crate, Pad } from '../core/rules.ts';
 
-export const HU = 0.7; // height of one block (blocks are drawn at 70% height, as in the prototype)
+export const HU = 0.7;
+/** stencil value written by the bot and the crate it carries; everything else writes 0 */
+export const BOT_STENCIL = 1; // height of one block (blocks are drawn at 70% height, as in the prototype)
 
 export const LOOK = {
   bg: ['#222a3a', '#0c0f17'],
@@ -191,9 +193,12 @@ export function botModel(): Bot {
   const glowRing = mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 48), eyeM, false, false); glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.02; body.add(glowRing);
   const prof: THREE.Vector2[] = [[0, 0], [0.31, 0], [0.315, 0.02], [0.3, 0.44], [0.28, 0.5], [0.22, 0.545], [0.12, 0.565], [0, 0.57]].map(([r, y]) => new THREE.Vector2(r, y));
   const shell = mesh(new THREE.LatheGeometry(prof, 48), shellM); shell.position.y = 0.1; body.add(shell);
-  // a see-through outline where walls or crates hide the bot: drawn only where something nearer covers it
+  // a see-through outline where walls or crates hide the bot (or its load): drawn only where something nearer covers it,
+  // and not where that something is the bot or its load (they mark their pixels in the stencil buffer: see view.ts)
   const ghostM = new THREE.MeshBasicMaterial({ color: b.eye, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }); // pulled forward, so the bot's own surface never counts as hiding it
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, // pulled forward, so the bot's own surface never counts as hiding it
+    stencilWrite: true, stencilRef: BOT_STENCIL, stencilFunc: THREE.NotEqualStencilFunc,
+    stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
   for (const part of [shell, skirt]) { const gh = new THREE.Mesh(part.geometry, ghostM); gh.renderOrder = 5; part.add(gh); }
   // turn band: green on the left, purple on the right
   const band = (col: string, start: number) => mesh(new THREE.CylinderGeometry(0.306, 0.306, 0.045, 32, 1, true, start, Math.PI), mat(col, { emissive: col, ei: 0.25 }), false);

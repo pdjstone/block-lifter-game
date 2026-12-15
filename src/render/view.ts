@@ -7,7 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { DX, DY, isCrate, type Action, type Crate, type Game, type Pad, type Refusal, type Result } from '../core/rules.ts';
-import { HU, LOOK, canvasTex, crateModel, crateMats, floorTile, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
+import { HU, BOT_STENCIL, LOOK, canvasTex, crateModel, crateMats, floorTile, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
 
 const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
 const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -24,6 +24,23 @@ type Fx = { t0: number; dur: number } & (
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
   | { kind: 'blink'; lm: THREE.MeshStandardMaterial });
 type SuccessResult = Extract<Result, { ok: true }>;
+
+/** the same material set to write ref into the stencil buffer wherever it's drawn (0: changed in place; else a copy, kept) */
+const stencilCopies = new WeakMap<THREE.Material, THREE.Material>();
+function stencil(m: THREE.Material, ref: number): THREE.Material {
+  const base: THREE.Material = m.userData.stencilOf || m;
+  let out = base;
+  if (ref) {
+    out = stencilCopies.get(base) || base.clone();
+    out.userData.stencilOf = base;
+    stencilCopies.set(base, out);
+  }
+  return setStencil(out, ref);
+}
+function setStencil(m: THREE.Material, ref: number): THREE.Material {
+  return Object.assign(m, { stencilWrite: true, stencilRef: ref, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+}
+const stencilAll = (ms: THREE.Material[], ref: number) => ms.map(m => stencil(m, ref));
 
 export const TIMING = { drive: 190, turn: 230, lift: 170, grab: 150, drop: 170, undo: 150 };
 
@@ -57,7 +74,7 @@ export class View {
 
   constructor(host: HTMLElement, { quality = 'high' as Quality } = {}) {
     this.host = host;
-    const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, stencil: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -76,7 +93,7 @@ export class View {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
     scene.add(hemi, sun, sun.target);
     this.world = new THREE.Group(); scene.add(this.world);
-    this.composer = new EffectComposer(renderer);
+    this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.bloom.strength, LOOK.bloom.radius, LOOK.bloom.threshold);
     this.composer.addPass(new RenderPass(scene, this.camera));
     this.composer.addPass(this.bloom);
@@ -133,6 +150,10 @@ export class View {
     if (S.held) addCrate(S.held);
     this.bot = botModel(); world.add(this.bot.root);
     this.flashes = new THREE.Group(); world.add(this.flashes);
+    // the stencil buffer tells the outline what hides the bot: everything writes 0 where it's drawn, the bot writes 1
+    world.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m !== this.bot.ghost) stencil(m, 0); });
+    // (the bot's own materials are its alone, so they change in place: its eyes and lights keep animating)
+    this.bot.root.traverse(o => { if (o instanceof THREE.Mesh && o.material !== this.bot.ghost) for (const m of [o.material].flat()) setStencil(m, BOT_STENCIL); });
     if (!keepView) { this.yaw = this.yawTo = typeof game.level.yaw === 'number' ? game.level.yaw : 45; }
     this.sync();
     this.resize();
@@ -149,20 +170,34 @@ export class View {
   }
   placeCrate(c: Crate, x: number, y: number, layer: number): void {
     const m = this.crates.get(c.id)!;
-    if (m.parent !== this.world) this.world.add(m);
+    if (m.parent !== this.world) { this.world.add(m); this.carried(m, false); }
     m.position.set(this.wx(x), layer * HU, this.wz(y));
     m.rotation.set(0, -c.r * Math.PI / 2, 0);
   }
   holdCrate(c: Crate): void {
     const m = this.crates.get(c.id)!, S = this.g.state;
     this.bot.load.add(m);
+    this.carried(m, true);
     m.position.set(0, 0, 0);
     m.rotation.set(0, -(c.r - S.d) * Math.PI / 2, 0);
+  }
+  /** a carried crate draws as part of the bot (stencil 1) and gets the outline too; set down, it's back to normal */
+  carried(m: THREE.Group, on: boolean): void {
+    m.traverse(o => {
+      if (!(o instanceof THREE.Mesh) || o.material === this.bot.ghost) return;
+      if (on && !o.userData.ghost) {
+        o.userData.ghost = new THREE.Mesh(o.geometry, this.bot.ghost); o.userData.ghost.renderOrder = 5; o.userData.ghost.userData.isGhost = true;
+      }
+      if (o.userData.isGhost) return;
+      const mats = [o.material].flat().map(mm => stencil(mm, on ? BOT_STENCIL : 0));
+      o.material = Array.isArray(o.material) ? mats : mats[0];
+    });
+    m.traverse(o => { if (o.userData.ghost) { if (on) o.add(o.userData.ghost); else o.userData.ghost.removeFromParent(); } });
   }
   /** crates on their pads turn yellow; the pads under them glow brighter */
   refreshPads(): number {
     const g = this.g, S = g.state;
-    for (const [id, m] of this.crates) if (m.userData.box) m.userData.box.material = crateMats(this.crateById(id), false);
+    for (const [id, m] of this.crates) if (m.userData.box && S.held?.id !== id) m.userData.box.material = stencilAll(crateMats(this.crateById(id), false), 0);
     let n = 0;
     for (const pm of this.padMeshes) {
       const p: Pad = pm.userData.pad, st = S.g[p.y][p.x];
@@ -170,7 +205,7 @@ export class View {
       pm.position.set(this.wx(p.x), b * HU + 0.004, this.wz(p.y));
       const ok = g.padOK(p.x, p.y);
       const c = st[b];
-      if (ok && isCrate(c)) { n++; const m = this.crates.get(c.id)!; if (m.userData.box) m.userData.box.material = crateMats(c, true); }
+      if (ok && isCrate(c)) { n++; const m = this.crates.get(c.id)!; if (m.userData.box) m.userData.box.material = stencilAll(crateMats(c, true), 0); }
       pm.userData.ok = ok;
     }
     return n;
@@ -362,6 +397,7 @@ export class View {
   ray = new THREE.Raycaster();
   botHidden(): boolean {
     const B = this.bot, pts = [0.15, 0.45, 0.7].map(y => B.root.localToWorld(new THREE.Vector3(0, y, 0)));
+    if (this.g.state.held) for (const [x, z] of [[0, 0], [-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) pts.push(B.load.localToWorld(new THREE.Vector3(x, HU / 2, z)));
     const dir = this.camera.getWorldDirection(new THREE.Vector3());
     const blockers = this.world.children.filter(o => o !== B.root && o !== this.flashes && !this.padMeshes.includes(o as never));
     for (const p of pts) {
