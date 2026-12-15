@@ -14,7 +14,7 @@ export const LOOK = {
   floor: '#323a4b', plinth: '#141821', wall: '#4e586b', wallTop: '#3e4759', ramp: '#5a6478', stripe: '#16c9bd',
   // crate colours: orange (default), blue, pink, teal. [top, sides]
   crates: [['#ff9a4d', '#e8670f'], ['#6fa6ff', '#3a7bff'], ['#f07ce6', '#cf33c6'], ['#5fd8cb', '#1fb5a6']],
-  on: ['#ffd36b', '#ffc44d'], // a crate that fills its pad
+  on: ['#ffd36b', '#ffc44d'], // an orange crate that fills its pad turns gold
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
   left: '#22b357', right: '#9a5cf5', // turn colours
@@ -77,9 +77,16 @@ export function mesh(geo: THREE.BufferGeometry, material?: Mat, cast = true, rec
 /** crate materials: sides, and a top with the crate's symbol pointing north (the mesh turns to the crate's rotation) */
 export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Material[] {
   return M(['crate', c.k, c.s, on].join(), () => {
-    const [light, mid] = on ? LOOK.on : LOOK.crates[c.k || 0];
-    const side = mat('#ffffff', { map: faceTex(mid) });
-    const top = mat('#ffffff', { map: faceTex(light, c.s) });
+    const k = c.k || 0;
+    if (!on) {
+      const [light, mid] = LOOK.crates[k];
+      const side = mat('#ffffff', { map: faceTex(mid) }), top = mat('#ffffff', { map: faceTex(light, c.s) });
+      return [side, side, top, side, side, side];
+    }
+    // on its pad a crate lights up: orange turns gold, the others glow brighter in their own colour
+    const [light, mid] = k ? LOOK.crates[k] : LOOK.on;
+    const glow = k ? LOOK.crates[k][1] : LOOK.on[1], ei = 0.22;
+    const side = mat('#ffffff', { map: faceTex(mid), emissive: glow, ei }), top = mat('#ffffff', { map: faceTex(light, c.s), emissive: glow, ei });
     return [side, side, top, side, side, side];
   });
 }
