@@ -35,7 +35,17 @@ button:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 button[aria-pressed=true]{background:var(--cy);color:#04201e;border-color:var(--cy)}
 .hot{background:var(--acc);border-color:var(--acc);color:#1a1006}
 .pad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.pad .l{color:#22b357}.pad .r{color:#9a5cf5}.pad .big{font-size:24px}
+.pad button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px}
+.pad kbd{font-size:11px;color:var(--mut);background:none;border:0;padding:0}.pad .hot kbd{color:#5a3208}
+button.arw{font:600 28px/1 Inter,sans-serif}
+.arw small{font:600 12px Inter,sans-serif;color:var(--mut);display:block;margin-top:3px}
+button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
+.ti{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+@media (hover:none),(pointer:coarse){.k{display:none!important}}
+@media(max-width:860px),(pointer:coarse){.pad{gap:8px}.pad button{min-height:76px}}
+#viewBtns{position:absolute;right:12px;top:10px;display:flex;gap:6px}
+#hud{right:112px;flex-wrap:wrap}
+#viewBtns button{min-height:38px;width:42px;font-size:20px;background:#1e2128cc}
 #reset{background-image:linear-gradient(#e5484d55,#e5484d55);background-repeat:no-repeat;background-size:0% 100%}
 #reset.on{background-size:100% 100%;transition:background-size 1.2s linear}
 .lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}
@@ -49,15 +59,15 @@ label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
 <header><h1>Lifter Bot</h1><p>v1 work in progress: new game core and 3D view</p></header>
 <main>
   <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best" style="margin-left:8px"></span></div>
+    <div id="viewBtns"><button data-a="camL" aria-label="Turn view left" title="Turn view (Q)">⟲</button><button data-a="camR" aria-label="Turn view right" title="Turn view (E)">⟳</button></div>
     <p id="tip"></p><div id="win" hidden>Level complete! <button id="nextBtn" class="hot">Next level</button></div></div>
   <aside>
     <div class="card">
       <div class="pad">
-        <button id="lift" data-a="lift">Raise / Lower</button><button data-a="fwd" class="big" aria-label="Forward">▲</button><button data-a="undo" id="undo">Undo</button>
-        <button data-a="left" class="l big" aria-label="Turn left">⟲</button><button data-a="grab" class="hot">Pick up / Put down</button><button data-a="right" class="r big" aria-label="Turn right">⟳</button>
-        <button data-a="camL">View ⟲</button><button data-a="back" class="big" aria-label="Back">▼</button><button data-a="camR">View ⟳</button>
+        <button id="lift" data-a="lift"><span>Raise</span><kbd class="k">R / F</kbd></button><button data-a="fwd" class="arw" aria-label="Forward" title="Forward (W / ↑)">↑<small>Forward</small><kbd class="k">W / ↑</kbd></button><button data-a="undo" id="undo">Undo<kbd class="k">Z</kbd></button>
+        <button data-a="left" class="arw" aria-label="Turn left" title="Turn left (A / ←)"><svg class="ti" viewBox="0 0 24 24"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn left</small><kbd class="k">A / ←</kbd></button><button data-a="grab" class="hot" id="grab"><span>Pick up</span><kbd class="k">Space</kbd></button><button data-a="right" class="arw" aria-label="Turn right" title="Turn right (D / →)"><svg class="ti" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn right</small><kbd class="k">D / →</kbd></button>
+        <span></span><button data-a="back" class="arw" aria-label="Back" title="Back (S / ↓)">↓<small>Back</small><kbd class="k">S / ↓</kbd></button><button id="reset">Reset<kbd>hold</kbd></button>
       </div>
-      <button id="reset" style="width:100%;margin-top:6px">Hold to reset</button>
       <p class="keys"><kbd>↑↓←→</kbd>/<kbd>WASD</kbd> drive · <kbd>Space</kbd> pick up/put down · <kbd>R</kbd> raise/lower · <kbd>Z</kbd> undo · <kbd>Q</kbd><kbd>E</kbd> view · drag to turn the board</p>
     </div>
     <div class="card"><h2>Levels</h2><div class="lv" id="lvls"></div><button id="colourTest" style="width:100%;margin-top:6px">Colour test level</button></div>

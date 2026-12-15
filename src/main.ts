@@ -33,6 +33,8 @@ function hud(): void {
   $('best').textContent = !testLevel && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
   $('win').hidden = !won;
   $<HTMLButtonElement>('undo').disabled = !game.history.length;
+  $('grab').firstElementChild!.textContent = game.state.held ? 'Put down' : 'Pick up';
+  $('lift').firstElementChild!.textContent = game.state.fork ? 'Lower' : 'Raise';
 }
 
 /** one player action. Actions pressed during an animation wait their turn (one at a time). */
@@ -100,7 +102,7 @@ function release(a: Input | null): void {
 document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
   const a = b.dataset.a as Input | 'camL' | 'camR';
   b.addEventListener('pointerdown', e => {
-    e.preventDefault();
+    e.preventDefault(); e.stopPropagation(); // the view buttons sit on the board: a press there isn't a drag
     if (a === 'camL' || a === 'camR') { view.snapView(a === 'camR' ? 1 : -1); return; }
     press(a);
   });
