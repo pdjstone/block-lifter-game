@@ -18,6 +18,8 @@ export const LOOK = {
   cratesOn: [['#ffd36b', '#ffc44d'], ['#6fa6ff', '#3a7bff'], ['#f07ce6', '#cf33c6'], ['#5fd8cb', '#1fb5a6']] as [string, string][],
   onGlow: 0.22,
   centreGlow: false,
+  /** how hard darker colours glow to keep up with gold (by luminance ratio to this power): 2 so blue and pink reach the bloom too */
+  glowEven: 2,
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
   left: '#22b357', right: '#9a5cf5', // turn colours
@@ -114,7 +116,7 @@ export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Materia
     // darker colours glow harder, so every crate on its pad looks as bright as a gold one (bloom only catches the bright)
     const [light, mid] = LOOK.cratesOn[k], glow = mid;
     const lum = (c: string) => { const v = new THREE.Color(c); return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b; };
-    const ei = LOOK.onGlow * Math.min(3, Math.max(1, lum(LOOK.cratesOn[0][1]) / lum(mid)));
+    const ei = LOOK.onGlow * Math.min(8, Math.max(1, lum(LOOK.cratesOn[0][1]) / lum(mid)) ** LOOK.glowEven);
     // with centreGlow each face glows brightest in the middle, fading to its edges, as if lit from inside
     const emap = LOOK.centreGlow ? centreTex() : null, e2 = LOOK.centreGlow ? ei * 1.6 : ei;
     const side = mat('#ffffff', { map: faceTex(mid), emissive: glow, ei: e2, emap }), top = mat('#ffffff', { map: faceTex(light, c.s), emissive: glow, ei: e2, emap });

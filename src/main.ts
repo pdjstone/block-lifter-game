@@ -2,7 +2,7 @@
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
 import { Game, type Action } from './core/rules.ts';
 import { View, type Ease, type Quality } from './render/view.ts';
-import { PALETTES, usePalette } from './render/look.ts';
+import { LOOK, PALETTES, usePalette } from './render/look.ts';
 import type { Level } from './core/format.ts';
 import { TEST_LEVELS } from './test-levels.ts';
 
@@ -145,5 +145,5 @@ function playLevel(L: Level): void {
   hud();
 }
 $('colourTest').onclick = () => playLevel(TEST_LEVELS.colours);
-window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette };
+window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK };
 start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
