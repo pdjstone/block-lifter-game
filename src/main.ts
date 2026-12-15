@@ -4,6 +4,7 @@ import { Game, type Action } from './core/rules.ts';
 import { View, type Ease, type Quality } from './render/view.ts';
 import { PALETTES, usePalette } from './render/look.ts';
 import type { Level } from './core/format.ts';
+import { TEST_LEVELS } from './test-levels.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -12,7 +13,10 @@ const view = new View($('stage'), { quality: (localStorage.getItem('lifterbot.v1
 type Input = Action | 'undo';
 let game: Game, idx = 0, busy = false, queued: Input | null = null, hold: Input | null = null, won = false;
 
+/** a level from outside the list being played (see playLevel), or null */
+let testLevel: Level | null = null;
 function start(i: number): void {
+  testLevel = null;
   idx = (i + LEVELS.length) % LEVELS.length;
   game = new Game(LEVELS[idx]);
   view.load(game);
@@ -23,10 +27,10 @@ function start(i: number): void {
   hud();
 }
 function hud(): void {
-  $('hl').textContent = 'Level ' + (idx + 1);
+  $('hl').textContent = testLevel ? 'Test' : 'Level ' + (idx + 1);
   $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
   $('mv').textContent = String(game.state.moves);
-  $('best').textContent = LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
+  $('best').textContent = !testLevel && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
   $('win').hidden = !won;
   $<HTMLButtonElement>('undo').disabled = !game.history.length;
 }
@@ -103,7 +107,7 @@ document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a !== 'camL' && a !== 'camR') release(a); });
 });
 let resetT: ReturnType<typeof setTimeout> | undefined;
-$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); start(idx); }, 1200); });
+$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('reset').addEventListener(ev, () => { clearTimeout(resetT); $('reset').classList.remove('on'); });
 $('nextBtn').onclick = () => start(idx + 1);
 const quality = $<HTMLSelectElement>('quality');
@@ -131,6 +135,14 @@ pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">$
 pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
 
 /** play a level that isn't in the list (for tests and screenshots) */
-function playLevel(L: Level): void { game = new Game(L); view.load(game); won = false; hud(); }
+function playLevel(L: Level): void {
+  testLevel = L;
+  game = new Game(L); view.load(game); won = false; queued = null; busy = false;
+  document.querySelectorAll('#lvls button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  $('tip').textContent = L.tip || '';
+  $('lift').style.visibility = game.noLift ? 'hidden' : '';
+  hud();
+}
+$('colourTest').onclick = () => playLevel(TEST_LEVELS.colours);
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette };
 start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
