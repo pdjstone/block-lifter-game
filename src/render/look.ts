@@ -17,18 +17,21 @@ export const LOOK = {
   /** the same crates on their pads (orange turns gold), and how strongly they glow there */
   cratesOn: [['#ffd36b', '#ffc44d'], ['#6fa6ff', '#3a7bff'], ['#f07ce6', '#cf33c6'], ['#5fd8cb', '#1fb5a6']] as [string, string][],
   onGlow: 0.22,
-  centreGlow: false,
-  /** how hard darker colours glow to keep up with gold (by luminance ratio to this power): 2 so blue and pink reach the bloom too */
-  glowEven: 2,
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
   left: '#22b357', right: '#9a5cf5', // turn colours
   flash: '#e5484d',
   round: 0.05,
   light: { hemi: 0.75, sun: 1.9, env: 0.5, exp: 1 },
-  bloom: { strength: 0.45, radius: 0.45, threshold: 1.0 },
+  /** only things marked with glow() bloom, each in its own colour (selective bloom) */
+  bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
+
+/** mark a material as glowing: the bloom pass draws it as it is (true), or as a flat colour (c, scaled by i);
+ * kept in userData as plain data so material copies keep it */
+export type Glow = true | { c: string; i: number };
+export function glow<T extends THREE.Material>(m: T, g: Glow = true): T { m.userData.glow = g; return m; }
 
 export interface MatOpts { rough?: number; metal?: number; map?: THREE.Texture | null; emissive?: THREE.ColorRepresentation; ei?: number; emap?: THREE.Texture | null; toneMapped?: boolean }
 export const mat = (col: THREE.ColorRepresentation, o: MatOpts = {}): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({
@@ -84,24 +87,17 @@ export function mesh(geo: THREE.BufferGeometry, material?: Mat, cast = true, rec
 const shade = (col: string, f: number) => '#' + new THREE.Color(col).lerp(new THREE.Color(f < 0 ? '#000000' : '#ffffff'), Math.abs(f)).getHexString();
 const BASE = LOOK.crates.map(p => [...p] as [string, string]), GOLD = LOOK.cratesOn[0];
 /** the palettes to compare: off-pad colours (orange unchanged), on-pad colours and glow */
-export const PALETTES: Record<string, { name: string; off: [string, string][]; on: [string, string][]; glow: number; centre?: boolean }> = {
+export const PALETTES: Record<string, { name: string; off: [string, string][]; on: [string, string][]; glow: number }> = {
   now: { name: 'Now', off: BASE, on: [GOLD, ...BASE.slice(1)], glow: 0.22 },
   a: { name: 'A: darker, glows today\'s colours', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.3)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.35 },
   b: { name: 'B: darker, glows pastel', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.3)) as [string, string] : p), on: [GOLD, ...BASE.slice(1).map(p => p.map(c => shade(c, 0.35)) as [string, string])], glow: 0.3 },
   c: { name: 'C: deep, glows bright', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1).map(p => p.map(c => shade(c, 0.15)) as [string, string])], glow: 0.5 },
-  e: { name: 'D with a light in the middle', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.3, centre: true },
-  d: { name: 'D: like C, glow keeps colour', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.3 },
+  d: { name: 'D: like C, glow keeps colour', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.2 },
 };
 let paletteVersion = 0;
-/** a face's glow: full in the middle, fading to a quarter at the edges */
-const centreTex = () => canvasTex('centreGlow', (g, s) => {
-  const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s * 0.62);
-  r.addColorStop(0, '#ffffff'); r.addColorStop(0.35, '#d8d8d8'); r.addColorStop(1, '#404040');
-  g.fillStyle = r; g.fillRect(0, 0, s, s);
-});
 export function usePalette(key: string): void {
   const p = PALETTES[key] || PALETTES.now;
-  LOOK.crates = p.off; LOOK.cratesOn = p.on; LOOK.onGlow = p.glow; LOOK.centreGlow = !!p.centre; paletteVersion++;
+  LOOK.crates = p.off; LOOK.cratesOn = p.on; LOOK.onGlow = p.glow; paletteVersion++;
 }
 
 export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Material[] {
@@ -112,14 +108,12 @@ export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Materia
       const side = mat('#ffffff', { map: faceTex(mid) }), top = mat('#ffffff', { map: faceTex(light, c.s) });
       return [side, side, top, side, side, side];
     }
-    // on its pad a crate lights up: orange turns gold, the others glow brighter in their own colour
-    // darker colours glow harder, so every crate on its pad looks as bright as a gold one (bloom only catches the bright)
-    const [light, mid] = LOOK.cratesOn[k], glow = mid;
+    // on its pad a crate lights up (orange turns gold, the others keep their colour) and gets a halo in its colour;
+    // the halo is scaled by brightness, so dark blue and pink get as much of one as gold
+    const [light, mid] = LOOK.cratesOn[k], ei = LOOK.onGlow;
     const lum = (c: string) => { const v = new THREE.Color(c); return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b; };
-    const ei = LOOK.onGlow * Math.min(8, Math.max(1, lum(LOOK.cratesOn[0][1]) / lum(mid)) ** LOOK.glowEven);
-    // with centreGlow each face glows brightest in the middle, fading to its edges, as if lit from inside
-    const emap = LOOK.centreGlow ? centreTex() : null, e2 = LOOK.centreGlow ? ei * 1.6 : ei;
-    const side = mat('#ffffff', { map: faceTex(mid), emissive: glow, ei: e2, emap }), top = mat('#ffffff', { map: faceTex(light, c.s), emissive: glow, ei: e2, emap });
+    const halo: Glow = { c: mid, i: Math.min(6, LOOK.bloom.halo / lum(mid)) };
+    const side = glow(mat('#ffffff', { map: faceTex(mid), emissive: mid, ei }), halo), top = glow(mat('#ffffff', { map: faceTex(light, c.s), emissive: mid, ei }), halo);
     return [side, side, top, side, side, side];
   });
 }
@@ -193,7 +187,7 @@ export function rampHalfModel(part: 0 | 1): THREE.Group {
   const g = new THREE.Group(), h0 = part * HU / 2;
   const prof: [number, number][] = part ? [[-.5, 0], [.5, 0], [.5, HU], [-.5, HU / 2]] : [[-.5, 0], [.5, 0], [.5, HU / 2]];
   g.add(prism(prof.map(([a, u]) => [a * 0.999, u]), 0.98, M('ramp', () => mat(LOOK.ramp, { rough: 0.7, metal: 0.5 }))));
-  const ang = Math.atan2(HU, 2), sm = M('stripe', () => mat(LOOK.stripe, { emissive: LOOK.stripe, ei: 1.2 }));
+  const ang = Math.atan2(HU, 2), sm = M('stripe', () => glow(mat(LOOK.stripe, { emissive: LOOK.stripe, ei: 1.2 })));
   for (let i = 0; i < 3; i++) { // three glowing strips across each half
     const a = -0.333 + i * 0.333, bar = mesh(new THREE.BoxGeometry(0.66, 0.02, 0.06), sm, false, false);
     bar.position.set(0, h0 + (a + 0.5) / 2 * HU + 0.012, -a); bar.rotation.x = ang; g.add(bar);
@@ -208,7 +202,7 @@ export function padModel(p: Pad): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasi
     if (p.s) { symbolPath(g, s, p.s); g.lineWidth = s * .05; g.lineJoin = 'round'; g.stroke(); g.globalAlpha = .18; g.fill(); g.globalAlpha = 1; }
     g.beginPath(); g.lineWidth = s * (p.s ? .035 : .07); g.arc(s / 2, s / 2, s * (p.s ? .44 : .33), 0, 7); g.stroke();
   });
-  const material = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1.35, 1.35, 1.35) });
+  const material = glow(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1.35, 1.35, 1.35) }));
   const pm = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), material);
   pm.rotation.x = -Math.PI / 2; pm.rotation.z = -(p.r || 0) * Math.PI / 2;
   pm.renderOrder = 2;
@@ -227,7 +221,7 @@ export function botModel(): Bot {
   root.add(turn); turn.add(body);
   const shellM = mat(b.shell, { rough: 0.4, metal: 0.05 });
   const darkM = mat(b.dark, { rough: 0.5, metal: 0.3 });
-  const eyeM = new THREE.MeshStandardMaterial({ color: b.eye, emissive: b.eye, emissiveIntensity: 1.8, toneMapped: false });
+  const eyeM = glow(new THREE.MeshStandardMaterial({ color: b.eye, emissive: b.eye, emissiveIntensity: 1.8, toneMapped: false }));
   const glassM = mat(b.glass, { rough: 0.15, metal: 0.2 });
   const skirt = mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.09, 40), darkM); skirt.position.y = 0.06; body.add(skirt);
   const glowRing = mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 48), eyeM, false, false); glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.02; body.add(glowRing);
@@ -255,7 +249,7 @@ export function botModel(): Bot {
   }
   const lights: THREE.MeshStandardMaterial[] = [];
   for (const [sx, col] of [[-1, LOOK.left], [1, LOOK.right]] as const) {
-    const lm = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false });
+    const lm = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false }));
     const l = mesh(new THREE.SphereGeometry(0.04, 16, 10), lm, false); l.position.set(sx * 0.13, 0.66, 0.06); head.add(l); lights.push(lm);
   }
   const ant = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12), darkM); ant.position.set(0, 0.72, 0.12); head.add(ant);

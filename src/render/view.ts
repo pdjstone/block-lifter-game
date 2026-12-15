@@ -6,8 +6,9 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { DX, DY, isCrate, type Action, type Crate, type Game, type Pad, type Refusal, type Result } from '../core/rules.ts';
-import { HU, BOT_STENCIL, LOOK, canvasTex, crateModel, crateMats, floorTile, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
+import { HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
 
 const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
 const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -52,7 +53,10 @@ export class View {
   sun: THREE.DirectionalLight;
   world: THREE.Group;
   composer: EffectComposer;
+  /** renders only the glowing things (everything else black) and blurs them; composer adds that on top */
+  bloomComposer: EffectComposer;
   bloom: UnrealBloomPass;
+  mix!: ShaderPass;
   quality: Quality = 'high';
   useBloom = true;
   game?: Game;
@@ -93,11 +97,26 @@ export class View {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
     scene.add(hemi, sun, sun.target);
     this.world = new THREE.Group(); scene.add(this.world);
+    // selective bloom: only materials marked with glow() get a halo, each in its own colour
+    this.bloomComposer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+    this.bloomComposer.renderToScreen = false;
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.bloom.strength, LOOK.bloom.radius, 0);
+    this.bloomComposer.addPass(new RenderPass(scene, this.camera));
+    this.bloomComposer.addPass(this.bloom);
     this.composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, stencilBuffer: true }));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), LOOK.bloom.strength, LOOK.bloom.radius, LOOK.bloom.threshold);
     this.composer.addPass(new RenderPass(scene, this.camera));
-    this.composer.addPass(this.bloom);
+    // the halo goes on after tone mapping, per channel, so a blue glow stays blue instead of washing to white
     this.composer.addPass(new OutputPass());
+    this.composer.addPass(this.mix = new ShaderPass(new THREE.ShaderMaterial({
+      uniforms: { baseTexture: { value: null }, bloomTexture: { value: this.bloomComposer.renderTarget2.texture } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform sampler2D baseTexture, bloomTexture; varying vec2 vUv;
+        void main() {
+          vec4 base = texture2D(baseTexture, vUv);
+          vec3 b = 1.0 - exp(-texture2D(bloomTexture, vUv).rgb);
+          gl_FragColor = vec4(base.rgb + b * (1.0 - base.rgb), base.a);
+        }`,
+    }), 'baseTexture'));
     this.setQuality(quality);
     new ResizeObserver(() => this.resize()).observe(host);
     renderer.setAnimationLoop(t => this.frame(t));
@@ -317,7 +336,7 @@ export class View {
     if (!this.game) return;
     const w = this.host.clientWidth, h = this.host.clientHeight, g = this.game;
     if (!w || !h) return;
-    this.renderer.setSize(w, h); this.composer.setSize(w, h);
+    this.renderer.setSize(w, h); this.composer.setSize(w, h); this.bloomComposer.setSize(w, h);
     let maxH = 1;
     for (const row of g.state.g) for (const st of row) maxH = Math.max(maxH, st.length + 1);
     // the board's size on screen at each of the four snapped views; the camera fits the largest, so it doesn't zoom as it turns
@@ -368,7 +387,49 @@ export class View {
     if (Math.abs(this.yawTo - this.yaw) < 0.01) this.yaw = this.yawTo;
     this.placeCamera();
     this.drawBot(now);
-    if (this.useBloom) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    if (this.useBloom) { this.renderGlow(); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
+  }
+
+  /** the bloom pass: glowing materials as they are (or as their flat glow colour), the rest black so it still hides
+   * what's behind it; see-through things that don't glow are left out */
+  private black = new THREE.MeshBasicMaterial({ color: 0x000000 });
+  private glowMats = new Map<string, THREE.MeshBasicMaterial>();
+  private glowSwap = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  private glowHidden: THREE.Object3D[] = [];
+  glowMat(m: THREE.Material): THREE.Material | null {
+    const g = m.userData.glow as Glow | undefined;
+    if (!g) return m.transparent ? null : this.black;
+    if (g === true) return m;
+    const key = g.c + ':' + g.i;
+    let out = this.glowMats.get(key);
+    if (!out) {
+      out = new THREE.MeshBasicMaterial({ color: new THREE.Color(g.c).multiplyScalar(g.i), toneMapped: false });
+      this.glowMats.set(key, out);
+    }
+    return out;
+  }
+  renderGlow(): void {
+    const scene = this.scene, bg = scene.background, sh = this.renderer.shadowMap.autoUpdate;
+    scene.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.visible) return;
+      const was = m.material;
+      if (Array.isArray(was)) {
+        const now = was.map(x => this.glowMat(x));
+        if (now.every(x => x === null)) { m.visible = false; this.glowHidden.push(m); return; }
+        this.glowSwap.set(m, was); m.material = now.map(x => x || this.black);
+      } else {
+        const now = this.glowMat(was);
+        if (!now) { m.visible = false; this.glowHidden.push(m); return; }
+        if (now !== was) { this.glowSwap.set(m, was); m.material = now; }
+      }
+    });
+    scene.background = null; this.renderer.shadowMap.autoUpdate = false;
+    this.bloomComposer.render();
+    scene.background = bg; this.renderer.shadowMap.autoUpdate = sh;
+    for (const [m, was] of this.glowSwap) m.material = was;
+    for (const o of this.glowHidden) o.visible = true;
+    this.glowSwap.clear(); this.glowHidden.length = 0;
   }
 
   drawBot(now: number): void {
