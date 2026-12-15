@@ -24,8 +24,8 @@ export const LOOK = {
   round: 0.05,
   light: { hemi: 0.75, sun: 1.9, env: 0.5, exp: 1 },
   /** only things marked with glow() bloom, each in its own colour (selective bloom) */
-  /** bot arm style, being compared: mast (forklift), a side sleeves, b collar, c light blades */
-  arms: 'mast' as 'mast' | 'a' | 'b' | 'c',
+  /** bot arm style: c light blades (Paul's pick, 2026-12-15); mast (forklift), a side sleeves, b collar kept for now */
+  arms: 'c' as 'mast' | 'a' | 'b' | 'c',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };

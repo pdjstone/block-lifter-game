@@ -43,9 +43,10 @@ button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
 .ti{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 @media (hover:none),(pointer:coarse){.k{display:none!important}}
 @media(max-width:860px),(pointer:coarse){.pad{gap:8px}.pad button{min-height:76px}}
-#viewBtns{position:absolute;right:12px;top:10px;display:flex;gap:6px}
-#hud{right:112px;flex-wrap:wrap}
-#viewBtns button{min-height:38px;width:42px;font-size:20px;background:#1e2128cc}
+#viewBtns button{position:absolute;bottom:10px;min-height:44px;width:48px;font-size:22px;background:#1e2128cc}
+#viewBtns [data-a=camL]{left:10px}#viewBtns [data-a=camR]{right:10px}
+#tip{left:70px!important;right:70px!important;bottom:18px!important;text-align:center}
+#win{bottom:66px!important}
 #reset{background-image:linear-gradient(#e5484d55,#e5484d55);background-repeat:no-repeat;background-size:0% 100%}
 #reset.on{background-size:100% 100%;transition:background-size 1.2s linear}
 .lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}
@@ -72,8 +73,7 @@ label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
     </div>
     <div class="card"><h2>Levels</h2><div class="lv" id="lvls"></div><button id="colourTest" style="width:100%;margin-top:6px">Colour test level</button></div>
     <div class="card"><label>Graphics <select id="quality"><option value="high">High (shadows, glow)</option><option value="low">Low (faster)</option></select></label>
-      <label style="margin-top:8px">Crate colours <select id="palette"></select></label>
-      <label style="margin-top:8px">Bot arms <select id="arms"></select></label></div>
+      <label style="margin-top:8px">Crate colours <select id="palette"></select></label></div>
   </aside>
 </main>
 <!--LEVELS-->
