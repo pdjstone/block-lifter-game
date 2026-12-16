@@ -357,15 +357,27 @@ export function crateBurst(c: Crate): Burst {
   // a little figure that drifts up out of the crate on the beam, paddling its arms and legs, turning now and then and
   // sometimes somersaulting
   const figM = new THREE.MeshBasicMaterial({ color: '#0b0e15', transparent: true, opacity: 1 });
-  const fig = new THREE.Group(), pose = new THREE.Group(); fig.add(pose); fig.scale.setScalar(0.4); root.add(fig);
-  const limb = (r: number, len: number) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), figM); m.position.y = -len / 2 - r * 0.4; return m; };
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.26, 4, 12), figM); torso.position.y = 0.04; pose.add(torso);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), figM); head.position.y = 0.37; pose.add(head);
-  const arms: THREE.Group[] = [], legs: THREE.Group[] = [];
+  // fig (drifts) > tilt (lying back to upright) > pose (somersaults); the body is about 0.85 tall before scaling
+  const fig = new THREE.Group(), tilt = new THREE.Group(), pose = new THREE.Group(); fig.add(tilt); tilt.add(pose); fig.scale.setScalar(0.62); root.add(fig);
+  const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, sc?: [number, number, number]) => { const m = new THREE.Mesh(g, figM); m.position.set(x, y, z); if (sc) m.scale.set(...sc); return m; };
+  /** a tapered limb segment hanging down from its joint, with a round joint at the top */
+  const seg = (r1: number, r2: number, len: number) => { const g = new THREE.Group(); g.add(part(new THREE.CylinderGeometry(r1, r2, len, 10), 0, -len / 2, 0), part(new THREE.SphereGeometry(r1, 10, 8), 0, 0, 0)); return g; };
+  pose.add(part(new THREE.CapsuleGeometry(0.1, 0.2, 4, 12), 0, 0.07, 0, [1.3, 1, 0.75])); // chest
+  pose.add(part(new THREE.SphereGeometry(0.1, 12, 10), 0, -0.1, 0, [1.25, 0.85, 0.85])); // hips
+  pose.add(part(new THREE.CylinderGeometry(0.035, 0.04, 0.08, 8), 0, 0.29, 0)); // neck
+  pose.add(part(new THREE.SphereGeometry(0.088, 16, 12), 0, 0.38, 0.005, [0.92, 1.05, 1])); // head
+  const arms: { up: THREE.Group; low: THREE.Group }[] = [], legs: { up: THREE.Group; low: THREE.Group }[] = [];
   for (const sx of [-1, 1]) {
-    const a = new THREE.Group(); a.position.set(sx * 0.13, 0.2, 0); a.add(limb(0.042, 0.26)); pose.add(a); arms.push(a);
-    const l = new THREE.Group(); l.position.set(sx * 0.065, -0.12, 0); l.add(limb(0.052, 0.3)); pose.add(l); legs.push(l);
+    const up = seg(0.042, 0.034, 0.16); up.position.set(sx * 0.15, 0.22, 0); pose.add(up);
+    const low = seg(0.033, 0.027, 0.15); low.position.y = -0.165; up.add(low);
+    low.add(part(new THREE.SphereGeometry(0.034, 10, 8), 0, -0.165, 0, [0.8, 1.2, 0.6])); // hand
+    arms.push({ up, low });
+    const th = seg(0.058, 0.044, 0.2); th.position.set(sx * 0.07, -0.13, 0); pose.add(th);
+    const sh = seg(0.043, 0.032, 0.2); sh.position.y = -0.205; th.add(sh);
+    sh.add(part(new THREE.BoxGeometry(0.06, 0.035, 0.11), 0, -0.21, 0.03)); // foot
+    legs.push({ up: th, low: sh });
   }
+  const delay = Math.random() * 1.2; // each one leaves at its own moment
   const seedF = Math.random() * 100, hash = (n: number) => { const x = Math.sin(n * 12.9898 + seedF) * 43758.5453; return x - Math.floor(x); };
   fig.visible = false;
   root.traverse(o => { o.raycast = () => {}; }); // never counts as hiding the bot
@@ -386,19 +398,30 @@ export function crateBurst(c: Crate): Burst {
         pos[i * 3] = Math.cos(a) * rr; pos[i * 3 + 1] = h; pos[i * 3 + 2] = Math.sin(a) * rr;
       }
       pgeo.attributes.position.needsUpdate = true;
-      const tf = t - 1.0, rise = tf * 0.5; // the figure sets off once the beam is up
-      fig.visible = tf > 0 && rise < 4.6;
+      // the figure lies on its back in the crate, then floats up, slowly coming upright
+      const tf = t - 1.0 - delay, lift = Math.max(0, tf - 0.5), rise = 0.5 * lift * sm(0, 1.2, lift);
+      fig.visible = tf > 0 && rise < 4.4;
       if (fig.visible) {
-        fig.position.set(Math.sin(tf * 0.7 + seedF) * 0.08, base + T + 0.15 + rise, Math.cos(tf * 0.55 + seedF) * 0.08);
-        figM.opacity = Math.min(1, tf * 2) * (1 - sm(3.6, 4.6, rise));
-        // unhurried paddling: arms sweep up and down out to the sides, legs kick slowly in turn
-        arms.forEach((a, i) => { const sx = i ? 1 : -1; a.rotation.z = sx * (1.1 + 0.55 * Math.sin(tf * 2.2 + i * 0.6)); a.rotation.x = 0.25 * Math.sin(tf * 1.3 + i); });
-        legs.forEach((l, i) => { l.rotation.x = 0.4 * Math.sin(tf * 1.8 + i * Math.PI); l.rotation.z = (i ? 1 : -1) * (0.12 + 0.08 * Math.sin(tf * 1.1)); });
-        // now and then a slow turn, and in some stretches a somersault
-        fig.rotation.y = seedF + tf * 0.35 + 1.2 * sm(0, 1, Math.sin(tf * 0.45) * 0.5 + 0.5);
+        const up = sm(0.7, 2.8, tf), stir = sm(0.2, 1.2, tf); // stir: limbs start moving gently once it wakes
+        fig.position.set(Math.sin(tf * 0.7 + seedF) * 0.08 * up, base + T + 0.08 + rise, Math.cos(tf * 0.55 + seedF) * 0.08 * up);
+        tilt.rotation.x = -Math.PI / 2 * (1 - up);
+        figM.opacity = 1 - sm(3.4, 4.4, rise);
+        // unhurried paddling: arms sweep out and back with soft elbows, legs kick slowly in turn with bending knees
+        arms.forEach(({ up: u, low }, i) => {
+          const sx = i ? 1 : -1, w = Math.sin(tf * 2 + i * 0.7);
+          u.rotation.z = sx * (0.25 + stir * (0.75 + 0.45 * w)); u.rotation.x = -0.2 * stir * Math.sin(tf * 1.3 + i);
+          low.rotation.x = -(0.35 + stir * 0.45 * (0.5 + 0.5 * Math.sin(tf * 2 + i * 0.7 + 1)));
+        });
+        legs.forEach(({ up: u, low }, i) => {
+          const k = Math.sin(tf * 1.7 + i * Math.PI);
+          u.rotation.x = -0.15 - stir * 0.35 * k; u.rotation.z = (i ? 1 : -1) * (0.06 + stir * 0.08 * (1 + Math.sin(tf * 1.1)));
+          low.rotation.x = 0.25 + stir * 0.45 * (0.5 + 0.5 * Math.sin(tf * 1.7 + i * Math.PI + 1.2));
+        });
+        // once upright: now and then a slow turn, and in some stretches a somersault
+        fig.rotation.y = seedF + up * (tf * 0.35 + 1.2 * sm(0, 1, Math.sin(tf * 0.45) * 0.5 + 0.5));
         const win = 3.2, k = Math.floor(tf / win), ph = (tf - k * win) / 1.3;
         pose.rotation.x = k > 0 && hash(k) > 0.45 && ph < 1 ? Math.PI * 2 * sm(0, 1, ph) : 0;
-        pose.rotation.z = 0.15 * Math.sin(tf * 0.9);
+        pose.rotation.z = 0.15 * up * Math.sin(tf * 0.9);
       }
     },
     dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo]) g.dispose(); for (const m of [beamM, pm, flapM, outM, inM, figM]) m.dispose(); fig.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); },
