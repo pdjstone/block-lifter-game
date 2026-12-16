@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { DX, DY, isCrate, type Action, type Crate, type Game, type Pad, type Refusal, type Result } from '../core/rules.ts';
-import { HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, ARM_STOW, wallModel, rampHalfModel, padModel, botModel, type Bot } from './look.ts';
+import { HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, ARM_STOW, wallModel, rampHalfModel, padModel, botModel, crateBurst, type Burst, type Bot } from './look.ts';
 
 const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
 const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -140,7 +140,7 @@ export class View {
   /** build everything for a game (a new level, or after a reset) */
   load(game: Game, keepView = false): void {
     this.game = game;
-    this.tweens = []; this.fx = [];
+    this.tweens = []; this.fx = []; this.clearBursts();
     const world = this.world, S = game.state;
     world.clear();
     for (const k of game.floor) {
@@ -305,6 +305,7 @@ export class View {
     for (const tw of cut) tw.res(); // anything waiting on a cut animation carries on
     for (const m of this.crates.values()) m.removeFromParent();
     const s0 = this.stow;
+    this.clearBursts();
     this.sync();
     Object.assign(v, f); this.stow = s0; // the arms ease out or back to match
     await this.tween(TIMING.undo, t => { v.x = f.x + (S.x - f.x) * t; v.y = f.y + (S.y - f.y) * t; v.ang = f.ang + (S.ang - f.ang) * t; v.fork = f.fork + (S.fork - f.fork) * t; });
@@ -329,7 +330,27 @@ export class View {
   blink(lm: THREE.MeshStandardMaterial): void { this.fx.push({ kind: 'blink', lm, t0: performance.now(), dur: 650 }); }
 
   /** every pad filled: the bot hops and spins, the pads pulse */
-  celebrate(): void { this.fx.push({ kind: 'win', t0: performance.now(), dur: 1400 }); }
+  /** level complete: the bot spins, the pads pulse, and one by one each crate on a pad opens and sends up a beam of light
+   * (the beams stay until the level changes or the state jumps) */
+  bursts: { b: Burst; t0: number }[] = [];
+  celebrate(): void {
+    const now = performance.now(), S = this.g.state;
+    this.fx.push({ kind: 'win', t0: now, dur: 1400 });
+    this.clearBursts();
+    let i = 0;
+    for (const pm of this.padMeshes) {
+      const p: Pad = pm.userData.pad, st = S.g[p.y][p.x];
+      let b = 0; while (st[b] === 'w') b++;
+      const c = st[b];
+      if (!isCrate(c) || c.ramp) continue;
+      const m = this.crates.get(c.id)!, box = m.userData.box as THREE.Mesh;
+      const burst = crateBurst(c, [box.material].flat()[0]);
+      m.add(burst.root);
+      this.bursts.push({ b: burst, t0: now + 350 + i++ * 220 });
+      burst.update(0); burst.root.visible = false;
+    }
+  }
+  clearBursts(): void { for (const { b } of this.bursts) b.dispose(); this.bursts = []; }
 
   /* ---------- camera ---------- */
   /** step to the next snapped view (45 + 90k degrees) in direction s (-1 / 1), even after free rotation */
@@ -394,6 +415,8 @@ export class View {
     if (Math.abs(this.yawTo - this.yaw) < 0.01) this.yaw = this.yawTo;
     this.placeCamera();
     this.drawBot(now, dt);
+    const pn = performance.now(); // the same clock celebrate() used
+    for (const { b, t0 } of this.bursts) { b.root.visible = pn >= t0; if (pn >= t0) b.update((pn - t0) / 1000); }
     if (this.useBloom) { this.renderGlow(); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
   }
 
