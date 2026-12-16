@@ -308,9 +308,24 @@ const BEAM_H = 5;
 /** t in seconds since this crate's turn began */
 export function crateBurst(c: Crate): Burst {
   const root = new THREE.Group(), s = 0.9, top = HU / 2 + HU * s / 2, col = new THREE.Color(LOOK.cratesOn[c.k || 0][1]);
-  // the open top: a glowing inside, seen once the flaps lift
-  const inside = new THREE.Mesh(new THREE.PlaneGeometry(s - 0.06, s - 0.06), glow(new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.3), toneMapped: false })));
-  inside.rotation.x = -Math.PI / 2; inside.position.y = top + 0.002; root.add(inside);
+  // the opened crate is hollow: four walls and a floor (it replaces the solid box, see view.ts), plain outside and
+  // lit inside by the beam, brightest at the bottom where the light comes from
+  const k = c.k || 0, T = 0.035, H = HU * s, base = top - H, ink = LOOK.crates[k][1];
+  const outM = mat('#ffffff', { map: faceTex(ink) });
+  const lit = canvasTex('litWall', (g, z) => { const v = g.createLinearGradient(0, z, 0, 0); v.addColorStop(0, '#fff'); v.addColorStop(1, '#555'); g.fillStyle = v; g.fillRect(0, 0, z, z); }, 64);
+  const inM = mat(shade(ink, -0.3), { emissive: col, emap: lit, ei: 0, rough: 0.8 });
+  const shell = new THREE.Group(); root.add(shell);
+  for (const [w, d, x, z] of [[T, s, (s - T) / 2, 0], [T, s, -(s - T) / 2, 0], [s, T, 0, (s - T) / 2], [s, T, 0, -(s - T) / 2]] as const) {
+    const wall = mesh(rbox(w, H, d, 0.012), outM); wall.position.set(x, base + H / 2, z); shell.add(wall);
+  }
+  const floor = mesh(new THREE.BoxGeometry(s - 2 * T, T, s - 2 * T), outM); floor.position.y = base + T / 2; shell.add(floor);
+  // the lining, facing inwards
+  const inner = s - 2 * T - 0.002, lh = H - T;
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2, pl = new THREE.Mesh(new THREE.PlaneGeometry(inner, lh), inM);
+    pl.position.set(Math.sin(a) * -inner / 2, base + T + lh / 2, Math.cos(a) * -inner / 2); pl.rotation.y = a; shell.add(pl);
+  }
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(inner, inner), inM); fl.rotation.x = -Math.PI / 2; fl.position.y = base + T + 0.001; shell.add(fl);
   // the flaps: plain crate colour, lit by the beam as they open
   const flapM = mat('#ffffff', { map: faceTex(LOOK.crates[c.k || 0][1]), emissive: col, ei: 0 });
   const pivots: THREE.Group[] = [];
@@ -332,13 +347,13 @@ export function crateBurst(c: Crate): Burst {
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
   }));
   const beamGeo = new THREE.CylinderGeometry(0.85, 0.36, BEAM_H, 48, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
-  const beam = new THREE.Mesh(beamGeo, beamM); beam.position.y = top; beam.scale.y = 0.001; beam.renderOrder = 6; root.add(beam);
+  const beam = new THREE.Mesh(beamGeo, beamM); beam.position.y = base + T; beam.scale.y = 0.001; beam.renderOrder = 6; root.add(beam);
   // particles spiralling up inside the beam
   const N = 70, pos = new Float32Array(N * 3), seed = Array.from({ length: N }, () => [Math.random() * Math.PI * 2, 0.08 + Math.random() * 0.26, 0.6 + Math.random() * 0.9, Math.random()]);
   const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dot = canvasTex('softdot', (g, z) => { const r = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); r.addColorStop(0, '#ffff'); r.addColorStop(0.25, '#fff9'); r.addColorStop(0.6, '#fff3'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, z, z); }, 32);
-  const pm = glow(new THREE.PointsMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.15), map: dot, size: 4 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  const pts = new THREE.Points(pgeo, pm); pts.position.y = top; pts.frustumCulled = false; pts.renderOrder = 7; root.add(pts);
+  const dot = canvasTex('fuzzdot', (g, z) => { const r = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); r.addColorStop(0, '#fffc'); r.addColorStop(0.15, '#fff8'); r.addColorStop(0.45, '#fff2'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, z, z); }, 32);
+  const pm = glow(new THREE.PointsMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.15), map: dot, size: 3.2 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const pts = new THREE.Points(pgeo, pm); pts.position.y = base + T; pts.frustumCulled = false; pts.renderOrder = 7; root.add(pts);
   root.traverse(o => { o.raycast = () => {}; }); // never counts as hiding the bot
   const sm = (a: number, b: number, t: number) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   return {
@@ -346,7 +361,7 @@ export function crateBurst(c: Crate): Burst {
     update(t: number) {
       const open = sm(0, 0.55, t), back = Math.sin(Math.min(1, t / 0.55) * Math.PI) * 0.12; // a little overshoot as they flop open
       pivots.forEach((pv, i) => { pv.rotation.z = (i ? -1 : 1) * (open * 2.1 + back); });
-      flapM.emissiveIntensity = 0.75 * open;
+      flapM.emissiveIntensity = 0.75 * open; inM.emissiveIntensity = 1.4 * open;
       const grow = sm(0.3, 0.9, t), flick = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3);
       beam.scale.y = Math.max(0.001, grow);
       beamM.uniforms.op.value = 0.75 * grow * flick;
@@ -358,6 +373,6 @@ export function crateBurst(c: Crate): Burst {
       }
       pgeo.attributes.position.needsUpdate = true;
     },
-    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo, inside.geometry]) g.dispose(); for (const m of [beamM, pm, inside.material, flapM]) m.dispose(); },
+    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo]) g.dispose(); for (const m of [beamM, pm, flapM, outM, inM]) m.dispose(); },
   };
 }

@@ -350,7 +350,7 @@ export class View {
       burst.update(0); burst.root.visible = false;
     }
   }
-  clearBursts(): void { for (const { b } of this.bursts) b.dispose(); this.bursts = []; }
+  clearBursts(): void { for (const { b, box } of this.bursts) { b.dispose(); box.visible = true; } this.bursts = []; }
 
   /* ---------- camera ---------- */
   /** step to the next snapped view (45 + 90k degrees) in direction s (-1 / 1), even after free rotation */
@@ -420,7 +420,7 @@ export class View {
       x.b.root.visible = pn >= x.t0;
       if (pn < x.t0) continue;
       // as it opens, the crate stops glowing: the light is in the beam now
-      if (!x.dark) { x.dark = true; x.box.material = stencilAll(crateMats(x.c, false), 0); }
+      if (!x.dark) { x.dark = true; x.box.visible = false; } // the hollow opened crate takes its place
       x.b.update((pn - x.t0) / 1000);
     }
     if (this.useBloom) { this.renderGlow(); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
