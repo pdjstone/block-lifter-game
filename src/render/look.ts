@@ -317,22 +317,25 @@ export function crateBurst(c: Crate, flapMat: THREE.Material): Burst {
     const f = mesh(rbox(s / 2, 0.022, s, 0.01), flapMat, false); f.position.x = -sx * s / 4; pv.add(f);
     root.add(pv); pivots.push(pv);
   }
-  // the beam: an open cylinder fading towards the top and its edges, drawn additively
-  const fade = canvasTex('beamFade', (g, z) => {
-    const v = g.createLinearGradient(0, z, 0, 0); v.addColorStop(0, '#fff'); v.addColorStop(0.25, '#bbb'); v.addColorStop(1, '#000');
-    g.fillStyle = v; g.fillRect(0, 0, z, z);
-  }, 64);
-  fade.colorSpace = THREE.NoColorSpace;
-  const beamM = (new THREE.MeshBasicMaterial({ color: col.clone(), alphaMap: fade, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
-  const beamGeo = new THREE.CylinderGeometry(0.4, 0.3, BEAM_H, 32, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
+  // the beam: a cone opening upwards, drawn additively; brightest through its middle, fading softly to its edges
+  // (by how square-on each part faces the camera) and towards the top
+  const beamM = glow(new THREE.ShaderMaterial({
+    uniforms: { col: { value: col.clone() }, op: { value: 0 } },
+    vertexShader: `varying vec3 vN; varying vec3 vV; varying float vH;
+      void main() { vH = position.y / ${BEAM_H.toFixed(1)}; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vN = normalize(normalMatrix * normal); vV = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 col; uniform float op; varying vec3 vN; varying vec3 vV; varying float vH;
+      void main() { float c = abs(dot(normalize(vN), vV)); float edge = pow(c, 2.2); float fall = pow(1.0 - vH, 1.6) * smoothstep(0.0, 0.06, vH);
+        vec3 tint = col * (0.55 + 0.75 * pow(c, 4.0)); gl_FragColor = vec4(tint * edge * fall * op, 1.0); }`,
+    transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+  }));
+  const beamGeo = new THREE.CylinderGeometry(0.85, 0.36, BEAM_H, 48, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
   const beam = new THREE.Mesh(beamGeo, beamM); beam.position.y = top; beam.scale.y = 0.001; beam.renderOrder = 6; root.add(beam);
-  const coreM = glow(beamM.clone());
-  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, BEAM_H, 20, 1, true).translate(0, BEAM_H / 2, 0), coreM); core.position.y = top; core.scale.y = 0.001; core.renderOrder = 6; root.add(core);
   // particles spiralling up inside the beam
   const N = 70, pos = new Float32Array(N * 3), seed = Array.from({ length: N }, () => [Math.random() * Math.PI * 2, 0.08 + Math.random() * 0.26, 0.6 + Math.random() * 0.9, Math.random()]);
   const pgeo = new THREE.BufferGeometry(); pgeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const dot = canvasTex('dot', (g, z) => { const r = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); r.addColorStop(0, '#fff'); r.addColorStop(0.4, '#fff8'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, z, z); }, 32);
-  const pm = glow(new THREE.PointsMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.5).multiplyScalar(1.6), map: dot, size: 4 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  const dot = canvasTex('softdot', (g, z) => { const r = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); r.addColorStop(0, '#ffff'); r.addColorStop(0.25, '#fff9'); r.addColorStop(0.6, '#fff3'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, z, z); }, 32);
+  const pm = glow(new THREE.PointsMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.15), map: dot, size: 4 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   const pts = new THREE.Points(pgeo, pm); pts.position.y = top; pts.frustumCulled = false; pts.renderOrder = 7; root.add(pts);
   root.traverse(o => { o.raycast = () => {}; }); // never counts as hiding the bot
   const sm = (a: number, b: number, t: number) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
@@ -342,16 +345,16 @@ export function crateBurst(c: Crate, flapMat: THREE.Material): Burst {
       const open = sm(0, 0.55, t), back = Math.sin(Math.min(1, t / 0.55) * Math.PI) * 0.12; // a little overshoot as they flop open
       pivots.forEach((pv, i) => { pv.rotation.z = (i ? -1 : 1) * (open * 2.1 + back); });
       const grow = sm(0.3, 0.9, t), flick = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3);
-      beam.scale.y = core.scale.y = Math.max(0.001, grow);
-      beamM.opacity = 0.3 * grow * flick; coreM.opacity = 0.45 * grow * flick;
+      beam.scale.y = Math.max(0.001, grow);
+      beamM.uniforms.op.value = 0.75 * grow * flick;
       beam.rotation.y = t * 0.6;
       pm.opacity = sm(0.5, 1.1, t);
       for (let i = 0; i < N; i++) {
-        const [a0, r, sp, ph] = seed[i], h = ((t * sp * 0.9 + ph * BEAM_H) % BEAM_H) * grow, a = a0 + t * 2.4 + h * 1.3, rr = r * (1 - 0.25 * h / BEAM_H);
+        const [a0, r, sp, ph] = seed[i], h = ((t * sp * 0.9 + ph * BEAM_H) % BEAM_H) * grow, a = a0 + t * 2.4 + h * 1.3, rr = r * (1 + 1.3 * h / BEAM_H); // spreading with the cone
         pos[i * 3] = Math.cos(a) * rr; pos[i * 3 + 1] = h; pos[i * 3 + 2] = Math.sin(a) * rr;
       }
       pgeo.attributes.position.needsUpdate = true;
     },
-    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo, core.geometry, inside.geometry]) g.dispose(); for (const m of [beamM, coreM, pm, inside.material]) m.dispose(); },
+    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo, inside.geometry]) g.dispose(); for (const m of [beamM, pm, inside.material]) m.dispose(); },
   };
 }
