@@ -354,6 +354,20 @@ export function crateBurst(c: Crate): Burst {
   const dot = canvasTex('fuzzdot', (g, z) => { const r = g.createRadialGradient(z / 2, z / 2, 0, z / 2, z / 2, z / 2); r.addColorStop(0, '#fffc'); r.addColorStop(0.15, '#fff8'); r.addColorStop(0.45, '#fff2'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, z, z); }, 32);
   const pm = glow(new THREE.PointsMaterial({ color: col.clone().lerp(new THREE.Color('#ffffff'), 0.15), map: dot, size: 3.2 * Math.min(devicePixelRatio, 2), sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
   const pts = new THREE.Points(pgeo, pm); pts.position.y = base + T; pts.frustumCulled = false; pts.renderOrder = 7; root.add(pts);
+  // a little figure that drifts up out of the crate on the beam, paddling its arms and legs, turning now and then and
+  // sometimes somersaulting
+  const figM = new THREE.MeshBasicMaterial({ color: '#0b0e15', transparent: true, opacity: 1 });
+  const fig = new THREE.Group(), pose = new THREE.Group(); fig.add(pose); fig.scale.setScalar(0.4); root.add(fig);
+  const limb = (r: number, len: number) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), figM); m.position.y = -len / 2 - r * 0.4; return m; };
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.26, 4, 12), figM); torso.position.y = 0.04; pose.add(torso);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), figM); head.position.y = 0.37; pose.add(head);
+  const arms: THREE.Group[] = [], legs: THREE.Group[] = [];
+  for (const sx of [-1, 1]) {
+    const a = new THREE.Group(); a.position.set(sx * 0.13, 0.2, 0); a.add(limb(0.042, 0.26)); pose.add(a); arms.push(a);
+    const l = new THREE.Group(); l.position.set(sx * 0.065, -0.12, 0); l.add(limb(0.052, 0.3)); pose.add(l); legs.push(l);
+  }
+  const seedF = Math.random() * 100, hash = (n: number) => { const x = Math.sin(n * 12.9898 + seedF) * 43758.5453; return x - Math.floor(x); };
+  fig.visible = false;
   root.traverse(o => { o.raycast = () => {}; }); // never counts as hiding the bot
   const sm = (a: number, b: number, t: number) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
   return {
@@ -372,7 +386,21 @@ export function crateBurst(c: Crate): Burst {
         pos[i * 3] = Math.cos(a) * rr; pos[i * 3 + 1] = h; pos[i * 3 + 2] = Math.sin(a) * rr;
       }
       pgeo.attributes.position.needsUpdate = true;
+      const tf = t - 1.0, rise = tf * 0.5; // the figure sets off once the beam is up
+      fig.visible = tf > 0 && rise < 4.6;
+      if (fig.visible) {
+        fig.position.set(Math.sin(tf * 0.7 + seedF) * 0.08, base + T + 0.15 + rise, Math.cos(tf * 0.55 + seedF) * 0.08);
+        figM.opacity = Math.min(1, tf * 2) * (1 - sm(3.6, 4.6, rise));
+        // unhurried paddling: arms sweep up and down out to the sides, legs kick slowly in turn
+        arms.forEach((a, i) => { const sx = i ? 1 : -1; a.rotation.z = sx * (1.1 + 0.55 * Math.sin(tf * 2.2 + i * 0.6)); a.rotation.x = 0.25 * Math.sin(tf * 1.3 + i); });
+        legs.forEach((l, i) => { l.rotation.x = 0.4 * Math.sin(tf * 1.8 + i * Math.PI); l.rotation.z = (i ? 1 : -1) * (0.12 + 0.08 * Math.sin(tf * 1.1)); });
+        // now and then a slow turn, and in some stretches a somersault
+        fig.rotation.y = seedF + tf * 0.35 + 1.2 * sm(0, 1, Math.sin(tf * 0.45) * 0.5 + 0.5);
+        const win = 3.2, k = Math.floor(tf / win), ph = (tf - k * win) / 1.3;
+        pose.rotation.x = k > 0 && hash(k) > 0.45 && ph < 1 ? Math.PI * 2 * sm(0, 1, ph) : 0;
+        pose.rotation.z = 0.15 * Math.sin(tf * 0.9);
+      }
     },
-    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo]) g.dispose(); for (const m of [beamM, pm, flapM, outM, inM]) m.dispose(); },
+    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo]) g.dispose(); for (const m of [beamM, pm, flapM, outM, inM, figM]) m.dispose(); fig.traverse(o => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); },
   };
 }
