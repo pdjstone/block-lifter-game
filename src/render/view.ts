@@ -332,7 +332,7 @@ export class View {
   /** every pad filled: the bot hops and spins, the pads pulse */
   /** level complete: the bot spins, the pads pulse, and one by one each crate on a pad opens and sends up a beam of light
    * (the beams stay until the level changes or the state jumps) */
-  bursts: { b: Burst; t0: number }[] = [];
+  bursts: { b: Burst; t0: number; box: THREE.Mesh; c: Crate; dark?: boolean }[] = [];
   celebrate(): void {
     const now = performance.now(), S = this.g.state;
     this.fx.push({ kind: 'win', t0: now, dur: 1400 });
@@ -343,10 +343,10 @@ export class View {
       let b = 0; while (st[b] === 'w') b++;
       const c = st[b];
       if (!isCrate(c) || c.ramp) continue;
-      const m = this.crates.get(c.id)!, box = m.userData.box as THREE.Mesh;
-      const burst = crateBurst(c, [box.material].flat()[0]);
+      const m = this.crates.get(c.id)!;
+      const burst = crateBurst(c);
       m.add(burst.root);
-      this.bursts.push({ b: burst, t0: now + 350 + i++ * 220 });
+      this.bursts.push({ b: burst, t0: now + 350 + i++ * 220, box: m.userData.box, c });
       burst.update(0); burst.root.visible = false;
     }
   }
@@ -416,7 +416,13 @@ export class View {
     this.placeCamera();
     this.drawBot(now, dt);
     const pn = performance.now(); // the same clock celebrate() used
-    for (const { b, t0 } of this.bursts) { b.root.visible = pn >= t0; if (pn >= t0) b.update((pn - t0) / 1000); }
+    for (const x of this.bursts) {
+      x.b.root.visible = pn >= x.t0;
+      if (pn < x.t0) continue;
+      // as it opens, the crate stops glowing: the light is in the beam now
+      if (!x.dark) { x.dark = true; x.box.material = stencilAll(crateMats(x.c, false), 0); }
+      x.b.update((pn - x.t0) / 1000);
+    }
     if (this.useBloom) { this.renderGlow(); this.composer.render(); } else this.renderer.render(this.scene, this.camera);
   }
 

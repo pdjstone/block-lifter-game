@@ -306,15 +306,17 @@ export function botModel(): Bot {
 export interface Burst { root: THREE.Group; update(t: number): void; dispose(): void }
 const BEAM_H = 5;
 /** t in seconds since this crate's turn began */
-export function crateBurst(c: Crate, flapMat: THREE.Material): Burst {
+export function crateBurst(c: Crate): Burst {
   const root = new THREE.Group(), s = 0.9, top = HU / 2 + HU * s / 2, col = new THREE.Color(LOOK.cratesOn[c.k || 0][1]);
   // the open top: a glowing inside, seen once the flaps lift
   const inside = new THREE.Mesh(new THREE.PlaneGeometry(s - 0.06, s - 0.06), glow(new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.3), toneMapped: false })));
   inside.rotation.x = -Math.PI / 2; inside.position.y = top + 0.002; root.add(inside);
+  // the flaps: plain crate colour, lit by the beam as they open
+  const flapM = mat('#ffffff', { map: faceTex(LOOK.crates[c.k || 0][1]), emissive: col, ei: 0 });
   const pivots: THREE.Group[] = [];
   for (const sx of [-1, 1]) { // hinged on opposite edges, they swing up and out
     const pv = new THREE.Group(); pv.position.set(sx * s / 2, top + 0.012, 0);
-    const f = mesh(rbox(s / 2, 0.022, s, 0.01), flapMat, false); f.position.x = -sx * s / 4; pv.add(f);
+    const f = mesh(rbox(s / 2, 0.022, s, 0.01), flapM, false); f.position.x = -sx * s / 4; pv.add(f);
     root.add(pv); pivots.push(pv);
   }
   // the beam: a cone opening upwards, drawn additively; brightest through its middle, fading softly to its edges
@@ -344,6 +346,7 @@ export function crateBurst(c: Crate, flapMat: THREE.Material): Burst {
     update(t: number) {
       const open = sm(0, 0.55, t), back = Math.sin(Math.min(1, t / 0.55) * Math.PI) * 0.12; // a little overshoot as they flop open
       pivots.forEach((pv, i) => { pv.rotation.z = (i ? -1 : 1) * (open * 2.1 + back); });
+      flapM.emissiveIntensity = 0.75 * open;
       const grow = sm(0.3, 0.9, t), flick = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3);
       beam.scale.y = Math.max(0.001, grow);
       beamM.uniforms.op.value = 0.75 * grow * flick;
@@ -355,6 +358,6 @@ export function crateBurst(c: Crate, flapMat: THREE.Material): Burst {
       }
       pgeo.attributes.position.needsUpdate = true;
     },
-    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo, inside.geometry]) g.dispose(); for (const m of [beamM, pm, inside.material]) m.dispose(); },
+    dispose() { root.removeFromParent(); for (const g of [beamGeo, pgeo, inside.geometry]) g.dispose(); for (const m of [beamM, pm, inside.material, flapM]) m.dispose(); },
   };
 }
