@@ -136,7 +136,7 @@ $('nextBtn').onclick = () => start(idx + 1);
 /* ---------- drag the board to turn the view ---------- */
 let drag: { x: number; yaw: number; moved: boolean } | null = null;
 const stage = $('stage');
-stage.addEventListener('pointerdown', e => { if (e.button === 0) { drag = { x: e.clientX, yaw: view.yawTo, moved: false }; stage.setPointerCapture(e.pointerId); } });
+stage.addEventListener('pointerdown', e => { if (e.button === 0 && !(e.target as Element).closest('button')) { /* buttons on the board keep their clicks */ drag = { x: e.clientX, yaw: view.yawTo, moved: false }; stage.setPointerCapture(e.pointerId); } });
 stage.addEventListener('pointermove', e => {
   if (!drag) return;
   if (!drag.moved && Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
