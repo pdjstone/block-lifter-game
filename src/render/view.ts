@@ -72,6 +72,8 @@ export class View {
   vis = { x: 0, y: 0, ang: 0, fork: 0 };
   /** a carried crate rises this much (world units) as it's picked up */
   lift = 0;
+  /** after a put-down the arms drift back to riding height */
+  relax = false;
   /** the arms: 0 slid out in front (carrying), 1 stowed along the bot's sides; eases towards stowTo each frame */
   stow = 1;
   stowTo = 1;
@@ -212,6 +214,14 @@ export class View {
     this.lift = 0; this.stow = this.stowTo = S.held ? 0 : 1;
     this.refreshPads();
   }
+  /** where the bottom of a carried crate would be (world y) with no extra lift: held, by the slope ahead as drawBot
+   * does it; empty, at fork height (fork: the fork height to use, default as drawn now) */
+  armBase(held: boolean, fork = this.vis.fork): number {
+    const g = this.g, v = this.vis, B = this.bot, a = rad(v.ang), ux = Math.cos(a), uy = Math.sin(a);
+    const bx = v.x + 0.5, by = v.y + 0.5, bz = g.surfaceAt(bx, by);
+    const fz = held ? Math.max(bz + fork, g.surfaceAt(bx + ux, by + uy)) - bz : fork;
+    return B.root.position.y + B.turn.position.y + (fz * HU) + B.load.position.y + this.world.position.y;
+  }
   placeCrate(c: Crate, x: number, y: number, layer: number): void {
     const m = this.crates.get(c.id)!;
     if (m.parent !== this.world) { this.world.add(m); this.carried(m, false); }
@@ -299,9 +309,14 @@ export class View {
     if (a === 'grab' && !P.held) { // pick-up: forks to the crate, then lift it onto them
       const c = S.held!, m = this.crates.get(c.id)!;
       if (P.fork !== S.fork) { const f0 = v.fork; await this.tween(TIMING.lift, t => { v.fork = f0 + (S.fork - f0) * t; }); }
-      this.stowTo = 0; await this.tween(TIMING.reach, () => {}); // the arms slide out under the crate
+      // the arms slide out under the crate, dipping to it if it sits lower than they ride (on a ramp the bot rides
+      // up the slope, but the crate is on the flat), then lift it smoothly to carrying height
+      const y0 = m.getWorldPosition(new THREE.Vector3()).y, l0 = this.lift;
+      this.relax = false;
+      this.stowTo = 0; await this.tween(TIMING.reach, t => { this.lift = l0 + (Math.min(0, y0 - this.armBase(false)) - l0) * t; });
       this.holdCrate(c);
-      await this.tween(TIMING.grab, t => { this.lift = 0.05 * Math.sin(t * Math.PI / 2); m.position.y = 0; });
+      const l1 = y0 - this.armBase(true); // now carried, the arms ride by the slope ahead: keep the crate where it was
+      await this.tween(TIMING.grab * (1 + Math.abs(l1) * 3), t => { this.lift = l1 * (1 - t) + 0.05 * Math.sin(t * Math.PI / 2); m.position.y = 0; });
       this.refreshPads();
       return;
     }
@@ -309,8 +324,12 @@ export class View {
       const c = P.held!, fx = S.x + DX[S.d], fy = S.y + DY[S.d], layer = S.g[fy][fx].length - 1, m = this.crates.get(c.id)!;
       const from = m.getWorldPosition(new THREE.Vector3()).y;
       this.placeCrate(c, fx, fy, layer);
-      const to = m.position.y, f0 = v.fork, l0 = this.lift;
-      await this.tween(TIMING.drop, t => { m.position.y = from + (to - from) * t; v.fork = f0 + (S.fork - f0) * t; this.lift = l0 * (1 - t); });
+      // the arms lower with the crate all the way down, even below their riding height (as when it's set down off
+      // a ramp onto the flat), then drift back while they slide home
+      const to = m.position.y, f0 = v.fork, l0 = from - this.armBase(false), l1 = Math.min(0, to - this.armBase(false, S.fork));
+      this.relax = false;
+      await this.tween(TIMING.drop * (1 + Math.max(0, -l1) * 3), t => { m.position.y = from + (to - from) * t; v.fork = f0 + (S.fork - f0) * t; this.lift = l0 + (l1 - l0) * t; });
+      this.relax = true; // the arms drift back up to riding height as they stow
       this.stowTo = 1; // the arms slide back while the bot carries on
       this.lastDrop = c.id;
       this.refreshPads();
@@ -360,7 +379,6 @@ export class View {
   lastDrop = -1;
   celebrate(): void {
     const now = performance.now(), S = this.g.state;
-    this.fx.push({ kind: 'win', t0: now, dur: 1400 });
     this.clearBursts();
     const found: { c: Crate; m: THREE.Object3D }[] = [];
     for (const pm of this.padMeshes) {
@@ -385,6 +403,8 @@ export class View {
       this.bursts.push({ b: burst, t0: now + pre + i * 120, box, c, pulse });
       burst.update(0); burst.root.visible = false;
     });
+    // once every crate has burst open, the bot does its celebration hop and spin
+    this.fx.push({ kind: 'win', t0: now + pre + Math.max(0, found.length - 1) * 120 + 350, dur: 1400 });
   }
   clearBursts(): void { for (const { b, box } of this.bursts) { b.dispose(); box.visible = true; } this.bursts = []; }
 
@@ -513,6 +533,7 @@ export class View {
     let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0, narrow = 0;
     this.fx = this.fx.filter(f => {
       const p = (now - f.t0) / f.dur;
+      if (p < 0) return true; // not started yet
       if (p >= 1) {
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
         if (f.kind === 'blink') for (const m of [f.lm, ...(f.lm.userData.links || [])]) m.emissiveIntensity = m.userData.base ?? 0.3;
@@ -547,6 +568,7 @@ export class View {
     // the forks: a carried load rides at fork height, or on the slope in front if that's higher
     let fz = v.fork + judder;
     if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.surfaceAt(bx + ux, by + uy)) - bz;
+    if (this.relax) { this.lift *= 1 - Math.min(1, dt * 7); if (Math.abs(this.lift) < 1e-3) { this.lift = 0; this.relax = false; } }
     B.carriage.position.y = fz * HU + this.lift;
     // the carried crate's shadow on whatever is below it, darker and tighter the lower it rides
     const sh = this.loadShadow, load = B.load.children[0];
