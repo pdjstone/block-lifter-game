@@ -506,6 +506,7 @@ export class View {
     this.stow += (this.stowTo - this.stow) * Math.min(1, dt * 16);
     if (Math.abs(this.stowTo - this.stow) < 0.002) this.stow = this.stowTo;
     const st = ease(this.stow);
+    for (const bk of B.armBacks) { bk.scale.setScalar(Math.max(0.001, st)); bk.visible = st > 0.01; } // a stowed pod lights its back
     if (LOOK.arms === 'c') { B.arms.position.set(0, 0, 0); B.arms.scale.set(1, 1, Math.max(0.001, 1 - st)); B.arms.visible = st < 0.995; } // light blades shrink into their pods
     else { B.arms.scale.set(1, 1, 1); B.arms.visible = true; B.arms.position.set(0, LOOK.arms === 'mast' ? st * 0.25 * HU : 0, st * ARM_STOW); } // forks ride up beside the bot; sleeves swallow the arms
     for (const pm of this.padMeshes) pm.material.color.setScalar(1.35 + (pm.userData.ok ? 0.5 : 0) + padPulse * 0.8);
