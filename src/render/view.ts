@@ -169,7 +169,10 @@ export class View {
       for (let i = 0; i < st.length;) {
         if (st[i] !== 'w') { i++; continue; }
         let n = 0; while (st[i + n] === 'w') n++;
-        const m = wallModel(n); m.position.x = this.wx(x); m.position.y += i * HU; m.position.z = this.wz(y); world.add(m);
+        // which neighbours' walls end at the same height, so the trim outlines the whole wall top at that level
+        const top = i + n, flat = (dx: number, dy: number) => { const o = S.g[y + dy]?.[x + dx]; return !!o && o[top - 1] === 'w' && o[top] !== 'w'; };
+        const same = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].reduce((m, [dx, dy], b) => m | (flat(dx, dy) ? 1 << b : 0), 0);
+        const m = wallModel(n, same); m.position.x = this.wx(x); m.position.y += i * HU; m.position.z = this.wz(y); world.add(m);
         i += n;
       }
     }

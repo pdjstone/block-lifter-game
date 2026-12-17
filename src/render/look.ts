@@ -169,11 +169,30 @@ export function floorTile(): THREE.Group {
   return g;
 }
 
-/** a column of n wall blocks */
-export function wallModel(n: number): THREE.Mesh {
-  const top = M('wallTop', () => mat('#ffffff', {
+/** a column of n wall blocks. same: which neighbours' walls end at the same height (bits 1 north, 2 east, 4 south,
+ * 8 west; 16 NE, 32 SE, 64 SW, 128 NW), so the cyan trim traces the outline of the whole wall top at that level */
+export function wallModel(n: number, same = 0): THREE.Mesh {
+  const top = M('wallTop' + same, () => mat('#ffffff', {
     map: canvasTex('wallT', (g, z) => { g.fillStyle = LOOK.wallTop; g.fillRect(0, 0, z, z); }),
-    emap: canvasTex('wallTE', (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.strokeStyle = '#0f6e78'; g.lineWidth = 8; g.strokeRect(4, 4, z - 8, z - 8); }),
+    emap: canvasTex('wallTE' + same, (g, z) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.fillStyle = '#0f6e78';
+      const a = 4, b = 12, open = (d: number) => !(same & (1 << (d & 3))); // a side with no same-height wall beside it
+      // a strip along each open side, stopping at the strip of an open side next to it
+      for (let d = 0; d < 4; d++) {
+        if (!open(d)) continue;
+        const s0 = open(d + 3) ? a : 0, s1 = open(d + 1) ? z - a : z;
+        if (d === 0) g.fillRect(s0, a, s1 - s0, b - a);
+        if (d === 1) g.fillRect(z - b, s0, b - a, s1 - s0);
+        if (d === 2) g.fillRect(z - s1, z - b, s1 - s0, b - a);
+        if (d === 3) g.fillRect(a, z - s1, b - a, s1 - s0);
+      }
+      // an inside corner: both sides walled but not the diagonal, so the outline turns the corner here
+      ([[0, 1, 1, 0], [1, 2, 1, 1], [2, 3, 0, 1], [3, 0, 0, 0]] as const).forEach(([d0, d1, r, bt], i) => {
+        if (open(d0) || open(d1) || (same & (16 << i))) return;
+        g.fillRect(r ? z - b : 0, bt ? z - b : a, b, b - a);
+        g.fillRect(r ? z - b : a, bt ? z - b : 0, b - a, b);
+      });
+    }),
     emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
   }));
   const side = M('wallSide', () => mat('#ffffff', {
@@ -181,7 +200,13 @@ export function wallModel(n: number): THREE.Mesh {
     emap: canvasTex('wallE', (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.fillStyle = '#0f6e78'; g.fillRect(0, 0, z, 5); }),
     emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
   }));
-  const m = mesh(rbox(1, n * HU, 1, LOOK.round * 0.6), [side, side, top, side, side, side]);
+  // a side against a same-height wall has no trim along its top, so no seam of light shows between the blocks
+  const inner = M('wallSideIn', () => mat('#ffffff', {
+    map: canvasTex('wall', () => {}), emap: canvasTex('wallEIn', (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); }),
+    emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
+  }));
+  const sd = (bit: number) => same & bit ? inner : side; // faces: east, west, top, bottom, south, north
+  const m = mesh(rbox(1, n * HU, 1, LOOK.round * 0.6), [sd(2), sd(8), top, side, sd(4), sd(1)]);
   m.position.y = n * HU / 2;
   return m;
 }
