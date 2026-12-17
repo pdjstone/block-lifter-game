@@ -4,7 +4,6 @@ import { Game, type Action } from './core/rules.ts';
 import { View, type Ease } from './render/view.ts';
 import { LOOK, usePalette } from './render/look.ts';
 import type { Level } from './core/format.ts';
-import { TEST_LEVELS } from './test-levels.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -159,6 +158,5 @@ function playLevel(L: Level): void {
   $('lift').style.visibility = game.noLift ? 'hidden' : '';
   hud();
 }
-$('colourTest').onclick = () => playLevel(TEST_LEVELS.colours);
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK };
 start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
