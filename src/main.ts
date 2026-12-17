@@ -59,7 +59,7 @@ async function act(a: Input): Promise<void> {
   let ease: Ease = 'inout';
   if (hold === a) { ease = holdEase; holdEase = 'lin'; }
   try { await view.play(a, r, { ease }); } finally { busy = false; }
-  if (game.won) { won = true; view.celebrate(); hud(); return; }
+  if (game.won) { won = true; recordWin(); view.celebrate(); hud(); return; }
   next();
 }
 function next(): Promise<void> | void {
@@ -145,8 +145,29 @@ stage.addEventListener('pointermove', e => {
 for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { drag = null; });
 
 /* ---------- level picker ---------- */
+/* ---------- progress: each completed level keeps the player's best move count, by level id (as in the prototype) ---------- */
+const PKEY = 'lifterbot.progress.v2';
+let prog: Record<string, number> = {};
+try { prog = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch { /* no saved progress */ }
+function recordWin(): void {
+  const id = !testLevel && LEVELS[idx].id, moves = game.state.moves;
+  if (!id || (prog[id] && prog[id] <= moves)) return;
+  prog[id] = moves;
+  try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch { /* storage full or blocked */ }
+  showLevels();
+}
+/** the level buttons: a completed level gets a tick and a green background */
+function showLevels(): void {
+  $('lvls').querySelectorAll('button').forEach((b, i) => {
+    const pb = prog[LEVELS[i].id || ''];
+    b.textContent = String(i + 1) + (pb ? ' ✓' : '');
+    b.classList.toggle('won', !!pb);
+    b.title = pb ? `Done, your best ${pb} moves` : '';
+  });
+}
 $('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1}</button>`).join('');
 $('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
+showLevels();
 
 usePalette('d'); // crate colours: Paul chose palette D (2026-12-15)
 /** play a level that isn't in the list (for tests and screenshots) */
