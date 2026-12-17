@@ -198,6 +198,7 @@ let tool: Tool = 'wall', edDir = 0, edHist: string[] = [];
 function setMode(m: Mode): void {
   mode = m;
   document.body.classList.toggle('editing', m === 'edit');
+  document.body.classList.toggle('mine', m === 'mine');
   paintable();
   $('edBtn').setAttribute('aria-pressed', String(m === 'edit'));
   $('mineBtn').setAttribute('aria-pressed', String(m === 'mine'));
@@ -278,6 +279,7 @@ $('edUndo').onclick = () => {
 $('edBtn').onclick = () => openEditor();
 $('mineBtn').onclick = () => { if (mode === 'edit') saveMine(); playMine(); };
 $('testBtn').onclick = () => { saveMine(); playMine(); };
+$('backEd').onclick = () => openEditor();
 $('liftOpt').onchange = e => {
   const on = (e.target as HTMLInputElement).checked;
   change(() => { if (on) delete mine.noLift; else mine.noLift = true; });
