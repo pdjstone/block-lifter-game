@@ -198,9 +198,10 @@ let tool: Tool = 'wall', edDir = 0, edHist: string[] = [];
 function setMode(m: Mode): void {
   mode = m;
   document.body.classList.toggle('editing', m === 'edit');
+  paintable();
   $('edBtn').setAttribute('aria-pressed', String(m === 'edit'));
   $('mineBtn').setAttribute('aria-pressed', String(m === 'mine'));
-  if (m !== 'edit') { view.setHover(null, null); view.setGhosts(0); say(''); }
+  if (m !== 'edit') { view.setHover(null, null); view.setGhosts(0); view.setPaint([], true); say(''); }
   if (m !== 'play') document.querySelectorAll('#lvls button').forEach(b => b.setAttribute('aria-pressed', 'false'));
 }
 /** a message under the board (the editor's notes and errors) */
@@ -246,7 +247,10 @@ function setTool(t: Tool): void {
   tool = t;
   document.querySelectorAll<HTMLElement>('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
   if (mode === 'edit') view.setGhosts(t === 'floor' ? 4 : 0);
+  paintable();
 }
+/** with the Floor tool, a finger drag on the board paints instead of scrolling the page */
+function paintable(): void { $('stage').classList.toggle('paint', mode === 'edit' && tool === 'floor'); }
 function setDir(d: number): void { edDir = (d + 4) % 4; $('dirBtn').firstElementChild!.textContent = 'Facing ' + 'NESW'[edDir]; }
 /** make a change to the level, keeping the old one for undo; f returns an error to refuse it (the level is put back) */
 function change(f: () => string | void | null | undefined, cell?: [number, number]): void {
@@ -317,20 +321,21 @@ stage.addEventListener('pointerdown', e => {
   if (tool === 'floor' && e.button === 0 && !e.shiftKey) {
     const c = toolHit(e); if (!c) return;
     paint = { add: !game.inb(c.x, c.y), cells: new Set([c.x + ',' + c.y]) };
+    view.setPaint(paint.cells, paint.add);
   }
 });
 stage.addEventListener('pointermove', e => {
   if (mode !== 'edit') return;
   if (edPress && Math.hypot(e.clientX - edPress.x, e.clientY - edPress.y) > 6) edPress.moved = true;
   const c = toolHit(e), tg = c && target(mine, tool, c, false);
-  if (paint && c && paint.add !== game.inb(c.x, c.y)) paint.cells.add(c.x + ',' + c.y);
+  if (paint && c && paint.add !== game.inb(c.x, c.y) && !paint.cells.has(c.x + ',' + c.y)) { paint.cells.add(c.x + ',' + c.y); view.setPaint(paint.cells, paint.add); }
   if (e.pointerType === 'mouse') view.setHover(tg, DIRTOOLS.includes(tool) ? edDir : null, !tg && !!c);
 });
 stage.addEventListener('pointerup', e => {
   if (mode !== 'edit' || !edPress) return;
   const p = edPress; edPress = null;
   if (paint) {
-    const pt = paint; paint = null;
+    const pt = paint; paint = null; view.setPaint([], true);
     if (pt.cells.size > 1 || p.moved) {
       let kept = 0;
       change(() => { const r = paintFloor(mine, pt.add, pt.cells); kept = r.kept; return r.err; });
@@ -350,6 +355,7 @@ stage.addEventListener('pointerup', e => {
   }, [tg.x, tg.y]);
 });
 stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHover(null, null); });
+stage.addEventListener('pointercancel', () => { paint = null; edPress = null; view.setPaint([], true); });
 stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
 start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));

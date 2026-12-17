@@ -621,7 +621,8 @@ export class View {
       let o: THREE.Object3D | null = h.object; while (o && o !== B.root) o = o.parent;
       if (o === B.root) return { x: g.state.x, y: g.state.y };
       const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), p = h.point;
-      if (n.y > 0.5 || p.y < 0.01) { const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01); if (g.inb(x, y) || ghosts) return { x, y }; continue; }
+      if (n.y > 0.5) { const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01); if (g.inb(x, y) || ghosts) return { x, y }; continue; }
+      if (p.y < 0.01) { if (ghosts) break; continue; } // the board's edge: off it, the floor tool takes the cell on the ground beyond
       const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01);
       if (!g.inb(x, y)) continue;
       const side: [number, number] = Math.abs(n.x) > Math.abs(n.z) ? [Math.sign(n.x), 0] : [0, Math.sign(n.z)];
@@ -659,6 +660,19 @@ export class View {
     (m.material as THREE.MeshBasicMaterial).color.set(bad ? LOOK.flash : LOOK.stripe);
     const ar = m.getObjectByName('arrow') as THREE.Mesh; ar.visible = dir !== null; ar.rotation.z = -(dir || 0) * Math.PI / 2;
     (ar.material as THREE.MeshBasicMaterial).color.set(bad ? LOOK.flash : LOOK.stripe);
+  }
+  private paintMarks: THREE.Mesh[] = [];
+  /** the floor tool's drag: the cells it will add (cyan) or remove (red) when let go */
+  setPaint(keys: Iterable<string>, add: boolean): void {
+    if (!this.edMarks.parent) this.scene.add(this.edMarks);
+    for (const m of this.paintMarks) { m.removeFromParent(); m.geometry.dispose(); }
+    this.paintMarks = [];
+    const mat = new THREE.MeshBasicMaterial({ color: add ? LOOK.stripe : LOOK.flash, transparent: true, opacity: add ? 0.45 : 0.55, depthWrite: false, toneMapped: false });
+    for (const k of keys) {
+      const [x, y] = k.split(',').map(Number), m = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), mat);
+      m.rotation.x = -Math.PI / 2; m.position.set(this.wx(x), 0.025, this.wz(y)); m.renderOrder = 4; m.raycast = () => {};
+      this.edMarks.add(m); this.paintMarks.push(m);
+    }
   }
   private ghostLines: THREE.LineSegments | null = null;
   /** faint outlines on empty cells round the floor (the floor tool adds them), out to margin cells */
