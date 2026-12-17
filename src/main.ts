@@ -169,8 +169,6 @@ $('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1
 $('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
 showLevels();
 
-const et = $<HTMLSelectElement>('eyeTex'); // temporary: comparing eye textures
-et.onchange = () => { LOOK.eyeTex = et.value as typeof LOOK.eyeTex; view.load(game, true); };
 usePalette('d'); // crate colours: Paul chose palette D (2026-12-15)
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {

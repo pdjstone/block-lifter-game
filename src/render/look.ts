@@ -29,8 +29,8 @@ export const LOOK = {
   /** bot body: d (Paul's pick, 2026-12-17) = round bot with green/purple eyes on a black face; now, a bold band,
    * b rover, c hover drone kept for now */
   botStyle: 'd' as 'now' | 'a' | 'b' | 'c' | 'd',
-  /** texture on the bot's eyes (temporary, comparing): plain, round LEDs, square LED pixels, CRT scanlines, CRT shadow mask */
-  eyeTex: 'none' as 'none' | 'led' | 'grid' | 'scan' | 'mask',
+  /** texture on the bot's eyes (Paul chose the shadow mask, 2026-12-17): plain, round LEDs, square LED pixels, CRT scanlines, CRT shadow mask */
+  eyeTex: 'mask' as 'none' | 'led' | 'grid' | 'scan' | 'mask',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
