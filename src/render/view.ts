@@ -606,6 +606,78 @@ export class View {
     return [[0, 0], [-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]].every(([x, z]) => covered(B.load.localToWorld(new THREE.Vector3(x, HU, z))));
   }
 
+  /* ---------- level editor: what's under the pointer, and the hover marker ---------- */
+  /** the cell under a point on the canvas. A hit on a stack's side also gives that side (outward, as [dx, dy]) and
+   * which block of the stack (layer). With ghosts, a point off the board's floor gives the cell there (to add floor). */
+  pick(cx: number, cy: number, ghosts = false): { x: number; y: number; side?: [number, number]; layer?: number } | null {
+    const g = this.g, r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    this.ray.setFromCamera(ndc, this.camera);
+    const B = this.bot, skip = new Set<THREE.Object3D>([this.flashes, this.loadShadow, this.edMarks]);
+    const hits = this.ray.intersectObjects(this.world.children.filter(o => !skip.has(o)), true);
+    const cell = (x: number, z: number) => [Math.floor(x + g.w / 2), Math.floor(z + g.h / 2)] as const;
+    for (const h of hits) {
+      if (!h.face || (h.object as THREE.Mesh).material === B.ghost) continue;
+      let o: THREE.Object3D | null = h.object; while (o && o !== B.root) o = o.parent;
+      if (o === B.root) return { x: g.state.x, y: g.state.y };
+      const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), p = h.point;
+      if (n.y > 0.5 || p.y < 0.01) { const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01); if (g.inb(x, y) || ghosts) return { x, y }; continue; }
+      const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01);
+      if (!g.inb(x, y)) continue;
+      const side: [number, number] = Math.abs(n.x) > Math.abs(n.z) ? [Math.sign(n.x), 0] : [0, Math.sign(n.z)];
+      return { x, y, side, layer: Math.max(0, Math.floor(p.y / HU + 1e-4)) };
+    }
+    if (!ghosts) return null;
+    const q = new THREE.Vector3();
+    if (!this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), q)) return null;
+    const [x, y] = cell(q.x, q.z);
+    return { x, y };
+  }
+  /** editor marks: the cell under the pointer (with an arrow for the facing, when the tool uses one) and, for the
+   * floor tool, faint outlines where floor could be added */
+  edMarks = new THREE.Group();
+  private hoverMesh: THREE.Mesh | null = null;
+  setHover(c: { x: number; y: number } | null, dir: number | null, bad = false): void {
+    if (!this.edMarks.parent) this.scene.add(this.edMarks);
+    if (!this.hoverMesh) {
+      const t = canvasTex('edHover', (g, z) => {
+        g.clearRect(0, 0, z, z); g.strokeStyle = '#fff'; g.lineWidth = z * 0.06; g.strokeRect(z * 0.05, z * 0.05, z * 0.9, z * 0.9);
+        g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, 0, z, z);
+      }, 128);
+      const a = canvasTex('edArrow', (g, z) => {
+        g.clearRect(0, 0, z, z); g.fillStyle = '#fff'; g.beginPath();
+        g.moveTo(z * 0.5, z * 0.18); g.lineTo(z * 0.78, z * 0.5); g.lineTo(z * 0.6, z * 0.5); g.lineTo(z * 0.6, z * 0.8); g.lineTo(z * 0.4, z * 0.8); g.lineTo(z * 0.4, z * 0.5); g.lineTo(z * 0.22, z * 0.5); g.closePath(); g.fill();
+      }, 128);
+      const mk = (map: THREE.Texture) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, color: LOOK.stripe })); m.rotation.x = -Math.PI / 2; m.renderOrder = 5; m.raycast = () => {}; return m; };
+      this.hoverMesh = mk(t); const arrow = mk(a); arrow.name = 'arrow'; arrow.rotation.set(0, 0, 0); arrow.position.y = 0.002; this.hoverMesh.add(arrow);
+      this.edMarks.add(this.hoverMesh);
+    }
+    const m = this.hoverMesh; m.visible = !!c;
+    if (!c) return;
+    const g = this.g, R = g.inb(c.x, c.y) ? g.rampAt(c.x, c.y) : null, z = !g.inb(c.x, c.y) ? 0 : R ? R.b + R.part * 0.5 + 0.5 : g.top(c.x, c.y);
+    m.position.set(this.wx(c.x), z * HU + 0.03, this.wz(c.y));
+    (m.material as THREE.MeshBasicMaterial).color.set(bad ? LOOK.flash : LOOK.stripe);
+    const ar = m.getObjectByName('arrow') as THREE.Mesh; ar.visible = dir !== null; ar.rotation.z = -(dir || 0) * Math.PI / 2;
+    (ar.material as THREE.MeshBasicMaterial).color.set(bad ? LOOK.flash : LOOK.stripe);
+  }
+  private ghostLines: THREE.LineSegments | null = null;
+  /** faint outlines on empty cells round the floor (the floor tool adds them), out to margin cells */
+  setGhosts(margin: number): void {
+    if (!this.edMarks.parent) this.scene.add(this.edMarks);
+    if (this.ghostLines) { this.ghostLines.removeFromParent(); this.ghostLines.geometry.dispose(); this.ghostLines = null; }
+    if (!margin) return;
+    const g = this.g, pts: number[] = [], e = 0.06;
+    for (let y = -margin; y < g.h + margin; y++) for (let x = -margin; x < g.w + margin; x++) {
+      if (g.inb(x, y)) continue;
+      const a = this.wx(x) - 0.5 + e, b = this.wz(y) - 0.5 + e, c = a + 1 - 2 * e, d = b + 1 - 2 * e;
+      pts.push(a, 0, b, c, 0, b, c, 0, b, c, 0, d, c, 0, d, a, 0, d, a, 0, d, a, 0, b);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.ghostLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: '#2b5960', transparent: true, opacity: 0.45, toneMapped: false }));
+    this.ghostLines.raycast = () => {};
+    this.edMarks.add(this.ghostLines);
+  }
+
   /** draw one frame now (for screenshots with the loop stopped) */
   renderOnce(t = performance.now()): void { this.frame(t); }
   stop(): void { this.renderer.setAnimationLoop(null); }

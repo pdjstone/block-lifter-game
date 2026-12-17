@@ -3,7 +3,8 @@
 import { Game, type Action } from './core/rules.ts';
 import { View, type Ease } from './render/view.ts';
 import { LOOK, usePalette } from './render/look.ts';
-import type { Level } from './core/format.ts';
+import { toV1, toV2, type Level, type LevelV1 } from './core/format.ts';
+import { applyTool, paintFloor, target, DIRTOOLS, MAXSIZE, N, type Tool, type Hit } from './editor.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,6 +16,7 @@ let game: Game, idx = 0, busy = false, queued: Input | null = null, hold: Input 
 /** a level from outside the list being played (see playLevel), or null */
 let testLevel: Level | null = null;
 function start(i: number): void {
+  setMode('play');
   testLevel = null;
   idx = (i + LEVELS.length) % LEVELS.length;
   game = new Game(LEVELS[idx]);
@@ -26,7 +28,8 @@ function start(i: number): void {
   hud();
 }
 function hud(): void {
-  $('hl').textContent = testLevel ? 'Test' : 'Level ' + (idx + 1);
+  $('hl').textContent = mode === 'mine' ? 'My level' : testLevel ? 'Test' : 'Level ' + (idx + 1);
+  $('nextBtn').textContent = mode === 'mine' ? 'Back to editor' : 'Next level';
   $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
   $('mv').textContent = String(game.state.moves);
   $('best').textContent = !testLevel && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
@@ -72,8 +75,10 @@ const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
+  if ((e.target as Element).closest?.('input,textarea')) return;
+  if (mode === 'edit') { edKey(e, k); return; }
   if (k === 'q' || k === 'e') { if (!e.repeat) camDown(k === 'e' ? 1 : -1); e.preventDefault(); return; }
-  if (k === 'enter' && won) { start(idx + 1); return; }
+  if (k === 'enter' && won) { $('nextBtn').click(); return; }
   const a = KEYS[k];
   if (!a) return;
   e.preventDefault();
@@ -129,16 +134,16 @@ document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a === 'camL' || a === 'camR') camUp(); else release(a); });
 });
 let resetT: ReturnType<typeof setTimeout> | undefined;
-$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
+$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (mode === 'mine') playMine(); else if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('reset').addEventListener(ev, () => { clearTimeout(resetT); $('reset').classList.remove('on'); });
-$('nextBtn').onclick = () => start(idx + 1);
+$('nextBtn').onclick = () => { if (mode === 'mine') openEditor(); else start(idx + 1); };
 
 /* ---------- drag the board to turn the view ---------- */
 let drag: { x: number; yaw: number; moved: boolean } | null = null;
 const stage = $('stage');
 stage.addEventListener('pointerdown', e => { if (e.button === 0 && !(e.target as Element).closest('button')) { /* buttons on the board keep their clicks */ drag = { x: e.clientX, yaw: view.yawTo, moved: false }; stage.setPointerCapture(e.pointerId); } });
 stage.addEventListener('pointermove', e => {
-  if (!drag) return;
+  if (!drag || paint) return;
   if (!drag.moved && Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
   if (drag.moved) view.setYaw(drag.yaw - (e.clientX - drag.x) * 0.4, true);
 });
@@ -150,7 +155,7 @@ const PKEY = 'lifterbot.progress.v2';
 let prog: Record<string, number> = {};
 try { prog = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch { /* no saved progress */ }
 function recordWin(): void {
-  const id = !testLevel && LEVELS[idx].id, moves = game.state.moves;
+  const id = mode === 'play' && !testLevel && LEVELS[idx].id, moves = game.state.moves;
   if (!id || (prog[id] && prog[id] <= moves)) return;
   prog[id] = moves;
   try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch { /* storage full or blocked */ }
@@ -172,6 +177,7 @@ showLevels();
 usePalette('d'); // crate colours: Paul chose palette D (2026-12-15)
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {
+  setMode('play');
   testLevel = L;
   game = new Game(L); view.load(game); won = false; queued = null; busy = false;
   document.querySelectorAll('#lvls button').forEach(b => b.setAttribute('aria-pressed', 'false'));
@@ -179,5 +185,171 @@ function playLevel(L: Level): void {
   $('lift').style.visibility = game.noLift ? 'hidden' : '';
   hud();
 }
-window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK };
+
+/* ---------- level editor and "My level" (saved in this browser, in the v1 format the prototype used) ---------- */
+type Mode = 'play' | 'edit' | 'mine';
+let mode: Mode = 'play';
+const LSKEY = 'lifterbot.level.v1';
+const BLANK = (): LevelV1 => ({ v: 1, w: 5, h: 5, bot: [0, 4, 0], cells: {}, ramps: [], pads: [] });
+function firstLevel(): LevelV1 { const { id, best, solution, ...L } = toV1(LEVELS[0]); void id; void best; void solution; return L; }
+let mine: LevelV1;
+try { mine = JSON.parse(localStorage.getItem(LSKEY) || 'null') || firstLevel(); } catch { mine = firstLevel(); }
+let tool: Tool = 'wall', edDir = 0, edHist: string[] = [];
+function setMode(m: Mode): void {
+  mode = m;
+  document.body.classList.toggle('editing', m === 'edit');
+  $('edBtn').setAttribute('aria-pressed', String(m === 'edit'));
+  $('mineBtn').setAttribute('aria-pressed', String(m === 'mine'));
+  if (m !== 'edit') { view.setHover(null, null); view.setGhosts(0); say(''); }
+  if (m !== 'play') document.querySelectorAll('#lvls button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+}
+/** a message under the board (the editor's notes and errors) */
+let sayT: ReturnType<typeof setTimeout> | undefined;
+function say(msg: string, bad = false): void {
+  const t = $('tip'); t.textContent = msg; t.classList.toggle('bad', bad);
+  clearTimeout(sayT); if (msg && mode === 'edit') sayT = setTimeout(() => { if (t.textContent === msg) t.textContent = ''; }, 4000);
+}
+function saveMine(): void {
+  if (mode === 'edit') mine.yaw = ((Math.round(view.yawTo) % 360) + 360) % 360;
+  try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
+  $<HTMLTextAreaElement>('lvlText').value = JSON.stringify(mine);
+}
+/** show the level being edited (after every change) */
+function showMine(keepView = true): boolean {
+  let g: Game;
+  try { g = new Game(toV2(mine)); } catch (e) { say(String((e as Error).message || e), true); return false; }
+  game = g; view.load(game, keepView); won = false; queued = null; busy = false;
+  view.setGhosts(tool === 'floor' ? 4 : 0);
+  $<HTMLInputElement>('liftOpt').checked = !mine.noLift;
+  $<HTMLInputElement>('tipIn').value = mine.tip || '';
+  return true;
+}
+function openEditor(): void {
+  setMode('edit');
+  testLevel = null;
+  if (!showMine(false)) { mine = BLANK(); showMine(false); }
+  if (mine.yaw != null) view.setYaw(mine.yaw, true);
+  saveMine(); setTool(tool); setDir(edDir);
+  say('Pick a tool and click the board.');
+}
+function playMine(): void {
+  setMode('mine');
+  const L = toV2(mine);
+  testLevel = L;
+  game = new Game(L); view.load(game); won = false; queued = null; busy = false;
+  if (mine.yaw != null) view.setYaw(mine.yaw, true);
+  $('tip').textContent = L.tip || ''; $('tip').classList.remove('bad');
+  $('lift').style.visibility = game.noLift ? 'hidden' : '';
+  hud();
+}
+function setTool(t: Tool): void {
+  tool = t;
+  document.querySelectorAll<HTMLElement>('[data-tool]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tool === t)));
+  if (mode === 'edit') view.setGhosts(t === 'floor' ? 4 : 0);
+}
+function setDir(d: number): void { edDir = (d + 4) % 4; $('dirBtn').firstElementChild!.textContent = 'Facing ' + 'NESW'[edDir]; }
+/** make a change to the level, keeping the old one for undo; f returns an error to refuse it (the level is put back) */
+function change(f: () => string | void | null | undefined, cell?: [number, number]): void {
+  const before = JSON.stringify(mine), err = f();
+  if (err || !showMine()) {
+    mine = JSON.parse(before); showMine();
+    if (err) { say(err, true); if (cell) view.flash(cell[0], cell[1]); }
+    return;
+  }
+  edHist.push(before); if (edHist.length > 200) edHist.shift();
+  saveMine();
+}
+function edKey(e: KeyboardEvent, k: string): void {
+  if (k === 'r') { setDir(edDir + 1); e.preventDefault(); }
+  else if (k === 'z') { $('edUndo').click(); e.preventDefault(); }
+  else if ((k === 'q' || k === 'e') && !e.repeat) { camDown(k === 'e' ? 1 : -1); e.preventDefault(); }
+}
+document.querySelectorAll<HTMLElement>('[data-tool]').forEach(b => { b.onclick = () => setTool(b.dataset.tool as Tool); });
+$('dirBtn').onclick = () => setDir(edDir + 1);
+$('edUndo').onclick = () => {
+  const L = edHist.pop();
+  if (!L) { say('Nothing to undo', true); return; }
+  mine = JSON.parse(L); showMine(); saveMine(); say('Undone.');
+};
+$('edBtn').onclick = () => openEditor();
+$('mineBtn').onclick = () => { if (mode === 'edit') saveMine(); playMine(); };
+$('testBtn').onclick = () => { saveMine(); playMine(); };
+$('liftOpt').onchange = e => {
+  const on = (e.target as HTMLInputElement).checked;
+  change(() => { if (on) delete mine.noLift; else mine.noLift = true; });
+  say(on ? 'Raise/Lower is available in this level.' : 'Raise/Lower is turned off in this level.');
+};
+$('tipIn').oninput = e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) mine.tip = v; else delete mine.tip; saveMine(); };
+let clearArm = 0;
+$('clearBtn').onclick = () => {
+  const b = $('clearBtn');
+  if (performance.now() - clearArm > 3000) { clearArm = performance.now(); b.textContent = 'Click again to clear'; setTimeout(() => { b.textContent = 'Clear board'; }, 3000); return; }
+  change(() => { mine = BLANK(); }); b.textContent = 'Clear board'; clearArm = 0; say('Board cleared. Undo brings it back.');
+};
+$('sampleBtn').onclick = () => { change(() => { mine = firstLevel(); }); say('Level 1 copied in. Undo brings your level back.'); };
+$('copyBtn').onclick = async () => {
+  const t = $<HTMLTextAreaElement>('lvlText'); t.select();
+  try { await navigator.clipboard.writeText(t.value); say('Level copied.'); } catch { say('Select the text and copy it yourself.', true); }
+};
+$('loadBtn').onclick = () => {
+  let L: (LevelV1 & { v?: number }) | Level;
+  try { L = JSON.parse($<HTMLTextAreaElement>('lvlText').value); } catch { say("That isn't valid level text", true); return; }
+  try {
+    if (!L || typeof L !== 'object' || !Array.isArray(L.bot) || !L.cells || typeof L.cells !== 'object') throw new Error('bad');
+    const v1 = L.v === 2 ? toV1(L as Level) : (L as LevelV1);
+    const w = v1.w ?? N, h = v1.h ?? N;
+    if (!(w > 0 && h > 0 && w <= MAXSIZE && h <= MAXSIZE)) throw new Error('bad');
+    delete v1.id; delete v1.best; delete v1.solution; // ids belong to the game's levels; a pasted copy is a new level
+    v1.ramps ||= []; v1.pads ||= [];
+    new Game(toV2(v1)); // throws if the game can't make sense of it
+    change(() => { mine = v1; });
+    say('Level loaded. Undo brings your previous one back.');
+  } catch { say('That level text is missing parts or has bad values', true); }
+};
+
+/* clicking the board in the editor: a click places (right-click erases); with the Floor tool, a drag paints */
+let edPress: { x: number; y: number; btn: number; moved: boolean } | null = null;
+let paint: { add: boolean; cells: Set<string> } | null = null;
+const toolHit = (e: PointerEvent): Hit | null => view.pick(e.clientX, e.clientY, tool === 'floor');
+stage.addEventListener('pointerdown', e => {
+  if (mode !== 'edit' || (e.target as Element).closest('button')) return;
+  edPress = { x: e.clientX, y: e.clientY, btn: e.button, moved: false };
+  if (tool === 'floor' && e.button === 0 && !e.shiftKey) {
+    const c = toolHit(e); if (!c) return;
+    paint = { add: !game.inb(c.x, c.y), cells: new Set([c.x + ',' + c.y]) };
+  }
+});
+stage.addEventListener('pointermove', e => {
+  if (mode !== 'edit') return;
+  if (edPress && Math.hypot(e.clientX - edPress.x, e.clientY - edPress.y) > 6) edPress.moved = true;
+  const c = toolHit(e), tg = c && target(mine, tool, c, false);
+  if (paint && c && paint.add !== game.inb(c.x, c.y)) paint.cells.add(c.x + ',' + c.y);
+  if (e.pointerType === 'mouse') view.setHover(tg, DIRTOOLS.includes(tool) ? edDir : null, !tg && !!c);
+});
+stage.addEventListener('pointerup', e => {
+  if (mode !== 'edit' || !edPress) return;
+  const p = edPress; edPress = null;
+  if (paint) {
+    const pt = paint; paint = null;
+    if (pt.cells.size > 1 || p.moved) {
+      let kept = 0;
+      change(() => { const r = paintFloor(mine, pt.add, pt.cells); kept = r.kept; return r.err; });
+      if (kept) say(kept + (kept > 1 ? ' tiles were' : ' tile was') + ' kept because something sits on ' + (kept > 1 ? 'them' : 'it'), true);
+      return;
+    }
+  }
+  if (p.moved) return; // a drag turned the view
+  const erase = p.btn === 2, c = toolHit(e), tg = target(mine, tool, c, erase);
+  if (!c || !tg) return;
+  const useLayer = (erase || tool === 'erase' || tool === 'colour' || tool === 'spin') && c.side ? c.layer : undefined;
+  change(() => {
+    const r = applyTool(mine, tool, edDir, tg.x, tg.y, erase, useLayer);
+    if (r.dir != null) setDir(r.dir);
+    if (r.note) setTimeout(() => say(r.note!));
+    return r.err;
+  }, [tg.x, tg.y]);
+});
+stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHover(null, null); });
+stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
+window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
 start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));

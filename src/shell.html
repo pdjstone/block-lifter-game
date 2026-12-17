@@ -55,6 +55,24 @@ button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
 kbd{font:600 12px ui-monospace,Menlo,monospace;background:#272b33;border:1px solid var(--line);border-radius:5px;padding:0 5px}
 @media (hover:none),(pointer:coarse){.keys{display:none}}
 label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
+/* level editor */
+body.editing .play-only,body:not(.editing) .edit-only{display:none!important}
+body.editing #hud,body.editing #win{display:none}
+#tip.bad{color:#ff8a8d}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tg h3{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;font:600 11px/1.15 Inter,sans-serif;padding:6px 2px;text-align:center}
+.tools svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tools button[aria-pressed=true] svg{stroke:#04201e}
+.edrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.edrow button{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.edrow kbd,.tools kbd{font-size:11px;color:var(--mut);background:none;border:0;padding:0}
+.ed label{margin:10px 0 0}
+.ed input[type=text],.ed textarea{width:100%;box-sizing:border-box;margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);font:14px Inter,sans-serif;background:#16191f;color:var(--ink)}
+.ed textarea{font:12px ui-monospace,Menlo,monospace;resize:vertical}
+.ed .wide{width:100%;margin-top:8px}
+.note{font-size:13px;color:var(--mut);margin:0}
 </style>
 </head>
 <body>
@@ -64,7 +82,24 @@ label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
     <div id="viewBtns"><button data-a="camL" aria-label="Turn view left" title="Turn view (Q)">⟲</button><button data-a="camR" aria-label="Turn view right" title="Turn view (E)">⟳</button></div>
     <p id="tip"></p><div id="win" hidden>Level complete! <button id="nextBtn" class="hot">Next level</button></div></div>
   <aside>
-    <div class="card">
+    <div class="card ed edit-only">
+      <h2>Level editor</h2>
+      <div class="tg"><h3>Create</h3><div class="tools"><button data-tool="floor" title="Click to add or remove floor, or drag to paint" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12 12 7.5 21 12 12 16.5Z"/><path d="M7.5 9.75 16.5 14.25M16.5 9.75 7.5 14.25"/></svg><span>Floor</span></button><button data-tool="wall" title="Stacks a wall block" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><path d="M3 10h18M3 14h18M9 6v4M15 6v4M6 10v4M12 10v4M18 10v4M9 14v4M15 14v4"/></svg><span>Wall</span></button><button data-tool="crate" title="Stacks a box" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 7.5v9L12 21l-8-4.5v-9Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg><span>Box</span></button><button data-tool="mark" title="Pad on a tile; arrow or double arrow on a pad or box (click again to cycle)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="9"/><path d="M7.5 12h8M12.5 8.5 16 12l-3.5 3.5"/></svg><span>Pad / symbol</span></button><button data-tool="ramp" title="A fixed ramp, two cells long, rising the way you face" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h18V8Z"/><path d="M8 17.5 9.5 16M12 17.5 14 15.5M16 17.5 18 15.5"/></svg><span>Ramp</span></button><button data-tool="lo" title="A movable ramp box, lower half" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16V13Z"/><path d="M4 19h16V5H4Z" stroke-dasharray="2 2.5" opacity=".55"/></svg><span>Ramp box, lower</span></button><button data-tool="hi" title="A movable ramp box, upper half" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16V5L4 12Z"/><path d="M4 12v7"/></svg><span>Ramp box, upper</span></button><button data-tool="bot" title="Where the bot starts, facing your direction" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19v-7a5 5 0 0 1 10 0v7Z"/><path d="M5 19h14"/><circle cx="10" cy="12" r="1"/><circle cx="14" cy="12" r="1"/><path d="M12 7V4"/></svg><span>Bot start</span></button></div></div>
+      <div class="tg"><h3>Modify</h3><div class="tools"><button data-tool="spin" title="Turns a box, ramp, pad symbol or the bot" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4.5h-4.5"/></svg><span>Rotate</span></button><button data-tool="colour" title="Cycles a box or pad through orange, blue, pink and teal" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.5 4.2 6 7.4 6 10.5a6 6 0 0 1-12 0C6 10.4 8.5 7.2 12 3Z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg><span>Colour</span></button><button data-tool="erase" title="Removes the top thing (right-click erases with any tool)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 4.5 5 5L10 19H5.5l-2-2a1.5 1.5 0 0 1 0-2.1Z"/><path d="M9 10l5 5M10 19h10"/></svg><span>Erase</span></button></div></div>
+      <div class="edrow"><button id="dirBtn"><span>Facing N</span><kbd class="k">R to turn</kbd></button><button id="edUndo"><span>Undo</span><kbd class="k">Z</kbd></button></div>
+      <button id="testBtn" class="hot wide">Test this level</button>
+      <label><input type="checkbox" id="liftOpt" checked> Raise/Lower available in this level</label>
+      <input id="tipIn" type="text" maxlength="200" placeholder="Level tip (optional, shown when the level starts)" aria-label="Level tip">
+      <button id="clearBtn" class="wide">Clear board</button>
+    </div>
+    <div class="card ed edit-only">
+      <h2>Save and share</h2>
+      <p class="note">Your level saves in this browser as you edit. Copy the text to keep it or send it, and paste a level here to load it.</p>
+      <textarea id="lvlText" rows="4" spellcheck="false" aria-label="Level data"></textarea>
+      <div class="two" style="margin-top:6px"><button id="copyBtn">Copy</button><button id="loadBtn">Load pasted level</button></div>
+      <button id="sampleBtn" class="wide">Start from level 1</button>
+    </div>
+    <div class="card play-only">
       <div class="pad">
         <button id="lift" data-a="lift"><span>Raise</span><kbd class="k">R / F</kbd></button><button data-a="fwd" class="arw" aria-label="Forward" title="Forward (W / ↑)">↑<small>Forward</small><kbd class="k">W / ↑</kbd></button><button data-a="undo" id="undo">Undo<kbd class="k">Z</kbd></button>
         <button data-a="left" class="arw" aria-label="Turn left" title="Turn left (A / ←)"><svg class="ti" viewBox="0 0 24 24"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn left</small><kbd class="k">A / ←</kbd></button><button data-a="grab" class="hot" id="grab"><span>Pick up</span><kbd class="k">Space</kbd></button><button data-a="right" class="arw" aria-label="Turn right" title="Turn right (D / →)"><svg class="ti" viewBox="0 0 24 24" style="transform:scaleX(-1)"><path d="M18 21V13a6 6 0 0 0-6-6H5M10 2 5 7l5 5"/></svg><small>Turn right</small><kbd class="k">D / →</kbd></button>
@@ -73,6 +108,7 @@ label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
       <p class="keys"><kbd>↑↓←→</kbd>/<kbd>WASD</kbd> drive · <kbd>Space</kbd> pick up/put down · <kbd>R</kbd> raise/lower · <kbd>Z</kbd> undo · <kbd>Q</kbd><kbd>E</kbd> view · drag to turn the board</p>
     </div>
     <div class="card"><h2>Levels</h2><div class="lv" id="lvls"></div></div>
+    <div class="card"><h2>Make your own</h2><div class="two"><button id="edBtn" aria-pressed="false">Level Editor</button><button id="mineBtn" aria-pressed="false">My Level</button></div></div>
   </aside>
 </main>
 <!--LEVELS-->
