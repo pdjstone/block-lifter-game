@@ -275,10 +275,14 @@ export function botModel(): Bot {
         o = Math.max(0.06, Math.min(1, o));
         if (Math.abs(o - cur[i]) < 0.004) return;
         cur[i] = o;
-        const pts = Array.from({ length: 7 }, (_, k) => at(total * (0.5 + (k / 6 - 0.5) * o)));
+        // sample the curve finely, and at its own corners, so the eye never dips under the black face (no seams)
+        const d0 = total * (0.5 - o / 2), d1 = total * (0.5 + o / 2), ds = Array.from({ length: 13 }, (_, k) => d0 + (d1 - d0) * k / 12);
+        let acc = 0; for (const l of len.slice(0, -1)) { acc += l; if (acc > d0 + 1e-4 && acc < d1 - 1e-4) ds.push(acc); }
+        const pts = ds.sort((a, b) => a - b).map(at);
         const [e, a0] = eyeMs[i]; e.geometry.dispose(); e.geometry = new THREE.LatheGeometry(pts, 32, a0, 8 * st);
       });
-      lights.forEach(m => { m.userData.base = m.emissiveIntensity = 0.9; });
+      // lit from within: flat glow rather than shading, so no bands show across the curve
+      lights.forEach(m => { m.color.multiplyScalar(0.15); m.roughness = 1; m.userData.base = m.emissiveIntensity = 1.15; });
     }
     const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
     visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; if (bs !== 'd') head.add(visor);

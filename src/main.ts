@@ -73,7 +73,7 @@ const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'q' || k === 'e') { view.snapView(k === 'e' ? 1 : -1); e.preventDefault(); return; }
+  if (k === 'q' || k === 'e') { if (!e.repeat) camDown(k === 'e' ? 1 : -1); e.preventDefault(); return; }
   if (k === 'enter' && won) { start(idx + 1); return; }
   const a = KEYS[k];
   if (!a) return;
@@ -81,8 +81,29 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   press(a);
 });
-addEventListener('keyup', e => { const a = KEYS[e.key.toLowerCase()]; if (a) release(a); });
-addEventListener('blur', () => release(hold));
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'q' || k === 'e') camUp(); const a = KEYS[k]; if (a) release(a); });
+addEventListener('blur', () => { release(hold); camUp(); });
+
+/* ---------- view turning: a tap steps 90 degrees, holding turns the view smoothly until let go ---------- */
+let camHold: { dir: number; t0: number; last: number; spinning: boolean } | null = null;
+function camDown(dir: number): void {
+  if (camHold) return;
+  const now = performance.now();
+  camHold = { dir, t0: now, last: now, spinning: false };
+  requestAnimationFrame(camTick);
+}
+function camTick(): void {
+  if (!camHold) return;
+  const now = performance.now();
+  if (!camHold.spinning && now - camHold.t0 > 250) { camHold.spinning = true; camHold.last = now; }
+  if (camHold.spinning) { view.setYaw(view.yawTo + camHold.dir * 100 * (now - camHold.last) / 1000); camHold.last = now; } // 100 degrees a second
+  requestAnimationFrame(camTick);
+}
+function camUp(): void {
+  if (!camHold) return;
+  if (!camHold.spinning) view.snapView(camHold.dir);
+  camHold = null;
+}
 
 /** drives and turns run on while held: speed up into the first, cruise through the next, ease to a stop on release */
 const HOLDABLE: Input[] = ['fwd', 'back', 'left', 'right'];
@@ -103,10 +124,10 @@ document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
   const a = b.dataset.a as Input | 'camL' | 'camR';
   b.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation(); // the view buttons sit on the board: a press there isn't a drag
-    if (a === 'camL' || a === 'camR') { view.snapView(a === 'camR' ? 1 : -1); return; }
+    if (a === 'camL' || a === 'camR') { camDown(a === 'camR' ? 1 : -1); return; }
     press(a);
   });
-  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a !== 'camL' && a !== 'camR') release(a); });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a === 'camL' || a === 'camR') camUp(); else release(a); });
 });
 let resetT: ReturnType<typeof setTimeout> | undefined;
 $('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
