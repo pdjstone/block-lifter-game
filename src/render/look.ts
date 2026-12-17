@@ -19,7 +19,7 @@ export const LOOK = {
   onGlow: 0.22,
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
-  left: '#22b357', right: '#7d4dff', // turn colours (eyes, light blades, turn buttons); violet so it reads blue to red-green colour-blind eyes
+  left: '#22b357', right: '#9a5cf5', // turn colours (eyes, light blades, turn buttons)
   flash: '#e5484d',
   round: 0.05,
   light: { hemi: 0.75, sun: 1.9, env: 0.5, exp: 1 },
