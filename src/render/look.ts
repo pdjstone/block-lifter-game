@@ -499,21 +499,21 @@ export function crateBurst(c: Crate): Burst {
   return {
     root,
     update(t: number) {
-      const open = sm(0, 0.55, t), back = Math.sin(Math.min(1, t / 0.55) * Math.PI) * 0.12; // a little overshoot as they flop open
+      const ot = Math.min(1, t / 0.22), open = 1 - (1 - ot) ** 3, back = Math.sin(Math.min(1, t / 0.45) * Math.PI) * 0.22; // they burst open fast and bounce back a little
       pivots.forEach((pv, i) => { pv.rotation.z = (i ? -1 : 1) * (open * 2.1 + back); });
       flapM.emissiveIntensity = 0.75 * open; inM.emissiveIntensity = 1.4 * open;
-      const grow = sm(0.3, 0.9, t), flick = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3);
+      const grow = sm(0.08, 0.5, t), flick = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3);
       beam.scale.y = Math.max(0.001, grow);
       beamM.uniforms.op.value = 0.75 * grow * flick;
       beam.rotation.y = t * 0.6;
-      pm.opacity = sm(0.5, 1.1, t);
+      pm.opacity = sm(0.2, 0.7, t);
       for (let i = 0; i < N; i++) {
         const [a0, r, sp, ph] = seed[i], h = ((t * sp * 0.9 + ph * BEAM_H) % BEAM_H) * grow, a = a0 + t * 2.4 + h * 1.3, rr = r * (1 + 1.3 * h / BEAM_H); // spreading with the cone
         pos[i * 3] = Math.cos(a) * rr; pos[i * 3 + 1] = h; pos[i * 3 + 2] = Math.sin(a) * rr;
       }
       pgeo.attributes.position.needsUpdate = true;
       // the figure lies on its back in the crate, then floats up, slowly coming upright
-      const tf = t - 1.0 - delay, lift = Math.max(0, tf - 0.5), rise = 0.5 * lift * sm(0, 1.2, lift);
+      const tf = t - 0.6 - delay, lift = Math.max(0, tf - 0.5), rise = 0.5 * lift * sm(0, 1.2, lift);
       fig.visible = tf > 0 && rise < 4.4;
       if (fig.visible) {
         const up = sm(0.7, 2.8, tf), stir = sm(0.2, 1.2, tf); // stir: limbs start moving gently once it wakes

@@ -1,15 +1,15 @@
 // Test page: the new game core and 3D view with keyboard and on-screen controls, a level picker and a HUD.
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
 import { Game, type Action } from './core/rules.ts';
-import { View, type Ease, type Quality } from './render/view.ts';
-import { LOOK, PALETTES, usePalette } from './render/look.ts';
+import { View, type Ease } from './render/view.ts';
+import { LOOK, usePalette } from './render/look.ts';
 import type { Level } from './core/format.ts';
 import { TEST_LEVELS } from './test-levels.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const LEVELS = Array.isArray(window.LEVELS) ? window.LEVELS : [];
-const view = new View($('stage'), { quality: (localStorage.getItem('lifterbot.v1.quality') as Quality) || 'high' });
+const view = new View($('stage'), { quality: 'high' });
 type Input = Action | 'undo';
 let game: Game, idx = 0, busy = false, queued: Input | null = null, hold: Input | null = null, won = false;
 
@@ -32,7 +32,7 @@ function hud(): void {
   $('mv').textContent = String(game.state.moves);
   $('best').textContent = !testLevel && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
   $('win').hidden = !won;
-  $<HTMLButtonElement>('undo').disabled = !game.history.length;
+  $<HTMLButtonElement>('undo').disabled = won || !game.history.length;
   $('grab').firstElementChild!.textContent = game.state.held ? 'Put down' : 'Pick up';
   $('lift').firstElementChild!.textContent = game.state.fork ? 'Lower' : 'Raise';
 }
@@ -40,7 +40,7 @@ function hud(): void {
 /** one player action. Actions pressed during an animation wait their turn (one at a time). */
 /** one player action */
 async function act(a: Input): Promise<void> {
-  if (won && a !== 'undo') return;
+  if (won) return; // level complete: no more moves, and no undo either
   if (busy) { if (a !== hold) queued = a; return; } // a held move goes next anyway
   if (a === 'undo') {
     if (!game.undo()) return;
@@ -133,9 +133,6 @@ let resetT: ReturnType<typeof setTimeout> | undefined;
 $('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('reset').addEventListener(ev, () => { clearTimeout(resetT); $('reset').classList.remove('on'); });
 $('nextBtn').onclick = () => start(idx + 1);
-const quality = $<HTMLSelectElement>('quality');
-quality.value = view.quality;
-quality.onchange = () => { view.setQuality(quality.value as Quality); localStorage.setItem('lifterbot.v1.quality', quality.value); };
 
 /* ---------- drag the board to turn the view ---------- */
 let drag: { x: number; yaw: number; moved: boolean } | null = null;
@@ -152,11 +149,7 @@ for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () =
 $('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1}</button>`).join('');
 $('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
 
-/* crate colour options, to compare (temporary) */
-const pal = $<HTMLSelectElement>('palette');
-pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
-pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
-pal.value = 'd'; usePalette('d'); // Paul chose D (2026-12-15)
+usePalette('d'); // crate colours: Paul chose palette D (2026-12-15)
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {
   testLevel = L;

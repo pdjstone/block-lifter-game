@@ -366,7 +366,7 @@ export class View {
       const m = this.crates.get(c.id)!;
       const burst = crateBurst(c);
       m.add(burst.root);
-      this.bursts.push({ b: burst, t0: now + 350 + i++ * 220, box: m.userData.box, c });
+      this.bursts.push({ b: burst, t0: now + i++ * 120, box: m.userData.box, c });
       burst.update(0); burst.root.visible = false;
     }
   }
