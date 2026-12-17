@@ -19,7 +19,7 @@ export const LOOK = {
   onGlow: 0.22,
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
-  left: '#22b357', right: '#9a5cf5', // turn colours
+  left: '#22b357', right: '#9a5cf5', // turn colours (eyes, light blades, turn buttons)
   flash: '#e5484d',
   round: 0.05,
   light: { hemi: 0.75, sun: 1.9, env: 0.5, exp: 1 },
@@ -100,6 +100,14 @@ export const PALETTES: Record<string, { name: string; off: [string, string][]; o
   d: { name: 'D: like C, glow keeps colour', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.2 },
 };
 let paletteVersion = 0;
+/** turn-colour pairs being compared: [left, right] */
+export const TURN_COLOURS: Record<string, { name: string; c: [string, string] }> = {
+  now: { name: 'Now: green / purple', c: ['#22b357', '#9a5cf5'] },
+  a: { name: 'A: red / green (ship lights)', c: ['#ff3344', '#5cff3a'] },
+  b: { name: 'B: lime / violet', c: ['#9dff2e', '#7a3cff'] },
+  c: { name: 'C: red / white', c: ['#ff3344', '#f2f6ff'] },
+  d: { name: 'D: yellow / violet', c: ['#fff23a', '#7a3cff'] },
+};
 export function usePalette(key: string): void {
   const p = PALETTES[key] || PALETTES.now;
   LOOK.crates = p.off; LOOK.cratesOn = p.on; LOOK.onGlow = p.glow; paletteVersion++;

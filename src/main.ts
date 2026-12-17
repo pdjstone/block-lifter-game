@@ -2,7 +2,7 @@
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
 import { Game, type Action } from './core/rules.ts';
 import { View, type Ease, type Quality } from './render/view.ts';
-import { LOOK, PALETTES, usePalette } from './render/look.ts';
+import { LOOK, PALETTES, TURN_COLOURS, usePalette } from './render/look.ts';
 import type { Level } from './core/format.ts';
 import { TEST_LEVELS } from './test-levels.ts';
 
@@ -157,6 +157,13 @@ const pal = $<HTMLSelectElement>('palette');
 pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
 pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
 pal.value = 'd'; usePalette('d'); // Paul chose D (2026-12-15)
+const tc = $<HTMLSelectElement>('turnCols'); // temporary: comparing eye (turn) colours
+tc.innerHTML = Object.entries(TURN_COLOURS).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
+tc.onchange = () => {
+  [LOOK.left, LOOK.right] = TURN_COLOURS[tc.value].c;
+  document.documentElement.style.setProperty('--tl', LOOK.left); document.documentElement.style.setProperty('--tr', LOOK.right);
+  view.load(game, true);
+};
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {
   testLevel = L;
