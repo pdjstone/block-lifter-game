@@ -244,7 +244,7 @@ export function padModel(p: Pad): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasi
   const col = LOOK.pad[p.k || 0];
   const t = canvasTex(['pad', p.s, col].join(), (g, s) => {
     g.clearRect(0, 0, s, s); g.strokeStyle = col; g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 10;
-    if (p.s) { symbolPath(g, s, p.s); g.lineWidth = s * .05; g.lineJoin = 'round'; g.stroke(); g.globalAlpha = .18; g.fill(); g.globalAlpha = 1; }
+    if (p.s) { symbolPath(g, s, p.s); g.fill(); } // the symbol, solid
     g.beginPath(); g.lineWidth = s * (p.s ? .035 : .07); g.arc(s / 2, s / 2, s * (p.s ? .44 : .33), 0, 7); g.stroke();
   });
   const material = glow(new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false, color: new THREE.Color(1.35, 1.35, 1.35) }));
