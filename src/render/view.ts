@@ -594,17 +594,16 @@ export class View {
 
   /** is something between the camera and the bot? Checked along rays to a few points on the bot. */
   ray = new THREE.Raycaster();
+  /** ghost (show the outline) only when the bot's head is hidden (eye level and the top of the dome both covered), or
+   * when the whole top of a carried crate is (Paul, 2026-12-17): a bot whose eyes show needs no outline */
   botHidden(): boolean {
-    const B = this.bot, pts = [0.15, 0.45, 0.7].map(y => B.root.localToWorld(new THREE.Vector3(0, y, 0)));
-    if (this.g.state.held) for (const [x, z] of [[0, 0], [-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) pts.push(B.load.localToWorld(new THREE.Vector3(x, HU / 2, z)));
-    const dir = this.camera.getWorldDirection(new THREE.Vector3());
-    const blockers = this.world.children.filter(o => o !== B.root && o !== this.flashes && !this.padMeshes.includes(o as never));
-    for (const p of pts) {
-      this.ray.set(p.clone().addScaledVector(dir, -60), dir);
-      const hit = this.ray.intersectObjects(blockers, true)[0];
-      if (hit && hit.distance < 60 - 0.05) return true;
-    }
-    return false;
+    const B = this.bot, dir = this.camera.getWorldDirection(new THREE.Vector3());
+    const blockers = this.world.children.filter(o => o !== B.root && o !== this.flashes && o !== this.loadShadow && !this.padMeshes.includes(o as never));
+    const covered = (p: THREE.Vector3) => { this.ray.set(p.clone().addScaledVector(dir, -60), dir); const hit = this.ray.intersectObjects(blockers, true)[0]; return !!hit && hit.distance < 60 - 0.05; };
+    const head = [0.64, 0.78].map(y => B.root.localToWorld(new THREE.Vector3(0, y, 0)));
+    if (head.every(covered)) return true;
+    if (!this.g.state.held || !B.load.children.length) return false;
+    return [[0, 0], [-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]].every(([x, z]) => covered(B.load.localToWorld(new THREE.Vector3(x, HU, z))));
   }
 
   /** draw one frame now (for screenshots with the loop stopped) */
