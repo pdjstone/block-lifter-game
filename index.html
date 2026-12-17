@@ -60,7 +60,8 @@ body.editing .play-only,body:not(.editing) .edit-only{display:none!important}
 body.editing #hud,body.editing #win{display:none}
 #tip.bad{color:#ff8a8d}
 #stage.paint{touch-action:none}
-.hbtn{align-self:center;padding:6px 16px;min-height:38px}
+.hbtn{align-self:center;padding:6px 16px;min-height:38px;order:2;margin-left:auto}header p{order:1}
+@media(max-width:860px){.hbtn{order:1}header p{order:2;flex-basis:100%}}
 body:not(.mine) .mine-only{display:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tg h3{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}
