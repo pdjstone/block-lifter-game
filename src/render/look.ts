@@ -29,6 +29,8 @@ export const LOOK = {
   /** bot body: d (Paul's pick, 2026-12-17) = round bot with green/purple eyes on a black face; now, a bold band,
    * b rover, c hover drone kept for now */
   botStyle: 'd' as 'now' | 'a' | 'b' | 'c' | 'd',
+  /** texture on the bot's eyes (temporary, comparing): plain, round LEDs, square LED pixels, CRT scanlines, CRT shadow mask */
+  eyeTex: 'none' as 'none' | 'led' | 'grid' | 'scan' | 'mask',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
@@ -263,6 +265,30 @@ export interface Bot {
   /** the see-through outline, shown while something hides the bot */
   ghost: THREE.MeshBasicMaterial;
 }
+/** the eye textures: one cell of a repeating pattern, white where lit; PITCH is one cell's size on the eye (world units) */
+const EYE_PITCH: Record<string, [number, number]> = { led: [0.034, 0.034], grid: [0.03, 0.03], scan: [1, 0.022], mask: [0.03, 0.052] };
+function eyeTex(kind: string): THREE.Texture | null {
+  if (kind === 'none') return null;
+  const t = canvasTex('eye-' + kind, (g, z) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, z, z);
+    const dot = (x: number, y: number, r: number) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, '#fff'); q.addColorStop(0.55, '#fff'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+    if (kind === 'led') { g.fillStyle = '#1a1a1a'; g.fillRect(0, 0, z, z); dot(z / 2, z / 2, z * 0.42); } // round LEDs with a faint glow between
+    if (kind === 'grid') { g.fillStyle = '#fff'; g.fillRect(z * 0.12, z * 0.12, z * 0.76, z * 0.76); } // square pixels, thin dark gaps
+    if (kind === 'scan') { const q = g.createLinearGradient(0, 0, 0, z); q.addColorStop(0, '#222'); q.addColorStop(0.5, '#fff'); q.addColorStop(1, '#222'); g.fillStyle = q; g.fillRect(0, 0, z, z); } // soft horizontal scanlines
+    if (kind === 'mask') { for (const [x, y] of [[0.5, 0.25], [0, 0.75], [1, 0.75]]) dot(x * z, y * z, z * 0.3); } // staggered dots, like a shadow mask
+  }, 64);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+/** give a lathe eye UVs in cells of its pattern: across by arc length round the dome, up by distance along its curve */
+function eyeUV(geo: THREE.LatheGeometry, dist: number[], seg: number, arc: number, kind: string): void {
+  const [px, py] = EYE_PITCH[kind] || [1, 1], uv = geo.attributes.uv, n = dist.length, pos = geo.attributes.position;
+  for (let i = 0; i <= seg; i++) for (let j = 0; j < n; j++) {
+    const k = i * n + j, r = Math.hypot(pos.getX(k), pos.getZ(k));
+    uv.setXY(k, ((i / seg) - 0.5) * arc * r / px, dist[j] / py);
+  }
+  uv.needsUpdate = true;
+}
 /** the arms sit this far out to each side (just under the crate's edges, clear of the bot's skirt), and slide back
  * this far to stow along the bot's sides */
 export const ARM_X = 0.43, ARM_STOW = 0.85;
@@ -314,6 +340,12 @@ export function botModel(): Bot {
       }
       // blinking and narrowing: the eye keeps to the dome's curve, opening from a line across its middle
       const len = eyeP.slice(1).map((q, j) => q.distanceTo(eyeP[j])), total = len.reduce((a, b) => a + b);
+      const cum = eyeP.map((_, j) => len.slice(0, j).reduce((a, b) => a + b, 0) - total / 2); // measured from the eye's middle
+      const tex = eyeTex(LOOK.eyeTex);
+      if (tex) {
+        for (const [e] of eyeMs) eyeUV(e.geometry as THREE.LatheGeometry, cum, 32, 8 * st, LOOK.eyeTex);
+        lights.forEach(m => { m.emissiveMap = tex; m.map = tex; m.needsUpdate = true; });
+      }
       const at = (d: number) => { let j = 0; while (j < len.length - 1 && d > len[j]) d -= len[j++]; return eyeP[j].clone().lerp(eyeP[j + 1], Math.min(1, d / len[j])); };
       const cur = [1, 1];
       setEyes = (open: number, right = open) => [open, right].forEach((o, i) => {
@@ -325,9 +357,11 @@ export function botModel(): Bot {
         let acc = 0; for (const l of len.slice(0, -1)) { acc += l; if (acc > d0 + 1e-4 && acc < d1 - 1e-4) ds.push(acc); }
         const pts = ds.sort((a, b) => a - b).map(at);
         const [e, a0] = eyeMs[i]; e.geometry.dispose(); e.geometry = new THREE.LatheGeometry(pts, 32, a0, 8 * st);
+        if (tex) eyeUV(e.geometry as THREE.LatheGeometry, ds.sort((a, b) => a - b).map(d => d - total / 2), 32, 8 * st, LOOK.eyeTex);
       });
       // lit from within: flat glow rather than shading, so no bands show across the curve
-      lights.forEach(m => { m.color.multiplyScalar(0.15); m.roughness = 1; m.userData.base = m.emissiveIntensity = 1.15 * m.userData.gain; });
+      // (a texture darkens part of the eye, so the lit part glows a little harder)
+      lights.forEach(m => { m.color.multiplyScalar(0.15); m.roughness = 1; m.userData.base = m.emissiveIntensity = (tex ? 1.6 : 1.15) * m.userData.gain; });
     }
     const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
     visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; if (bs !== 'd') head.add(visor);
