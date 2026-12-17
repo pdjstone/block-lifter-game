@@ -62,7 +62,7 @@ body.editing #hud,body.editing #win{display:none}
 #stage.paint{touch-action:none}
 .hbtn{align-self:center;padding:6px 16px;min-height:38px;order:2;margin-left:auto}header p{order:1}
 @media(max-width:860px){.hbtn{order:1}header p{order:2;flex-basis:100%}}
-body:not(.mine) .mine-only{display:none}
+body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tg h3{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -80,7 +80,7 @@ body:not(.mine) .mine-only{display:none}
 </style>
 </head>
 <body>
-<header><h1>Lifter Bot</h1><button id="testBtn" class="hot edit-only hbtn">Test this level</button><button id="backEd" class="hot mine-only hbtn">Edit level</button><p>Guide the bot to pick up the boxes and place them onto the round pads.</p></header>
+<header><h1>Lifter Bot</h1><button id="testBtn" class="hot edit-only hbtn">Test this level</button><button id="backEd" class="hot mine-only hbtn">Edit level</button><button id="copyShared" class="hot shared-only hbtn">Edit a copy</button><p>Guide the bot to pick up the boxes and place them onto the round pads.</p></header>
 <main>
   <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best" style="margin-left:8px"></span></div>
     <div id="viewBtns"><button data-a="camL" aria-label="Turn view left" title="Turn view (Q)">⟲</button><button data-a="camR" aria-label="Turn view right" title="Turn view (E)">⟳</button></div>
@@ -97,10 +97,11 @@ body:not(.mine) .mine-only{display:none}
     </div>
     <div class="card ed edit-only">
       <h2>Save and share</h2>
-      <p class="note">Your level saves in this browser as you edit. Copy the text to keep it or send it, and paste a level here to load it.</p>
-      <textarea id="lvlText" rows="4" spellcheck="false" aria-label="Level data"></textarea>
-      <div class="two" style="margin-top:6px"><button id="copyBtn">Copy</button><button id="loadBtn">Load pasted level</button></div>
-      <button id="sampleBtn" class="wide">Start from level 1</button>
+      <p class="note">Your level saves in this browser as you edit. Anyone with this link can play it:</p>
+      <input id="shareUrl" type="text" readonly aria-label="Link to your level">
+      <div class="two" style="margin-top:6px"><button id="copyBtn">Copy link</button><button id="shareBtn">Share…</button></div>
+      <input id="pasteIn" type="text" placeholder="Paste a level link (or level text) to load it" aria-label="Level to load">
+      <div class="two" style="margin-top:6px"><button id="loadBtn">Load</button><button id="sampleBtn">Start from level 1</button></div>
     </div>
     <div class="card play-only">
       <div class="pad">
@@ -115,6 +116,6 @@ body:not(.mine) .mine-only{display:none}
   </aside>
 </main>
 <script src="levels/levels.js?v=c08312591f"></script>
-<script src="game.js?v=2aae10c821"></script>
+<script src="game.js?v=fb945dfee8"></script>
 </body>
 </html>

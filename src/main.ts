@@ -4,6 +4,7 @@ import { Game, type Action } from './core/rules.ts';
 import { View, type Ease } from './render/view.ts';
 import { LOOK, usePalette } from './render/look.ts';
 import { toV1, toV2, type Level, type LevelV1 } from './core/format.ts';
+import { encodeLevel, decodeLevel, codeFrom } from './share.ts';
 import { applyTool, paintFloor, target, DIRTOOLS, MAXSIZE, N, type Tool, type Hit } from './editor.ts';
 
 /** an element the page is known to have */
@@ -28,8 +29,8 @@ function start(i: number): void {
   hud();
 }
 function hud(): void {
-  $('hl').textContent = mode === 'mine' ? 'My level' : testLevel ? 'Test' : 'Level ' + (idx + 1);
-  $('nextBtn').textContent = mode === 'mine' ? 'Back to editor' : 'Next level';
+  $('hl').textContent = mode === 'mine' ? 'My level' : mode === 'shared' ? 'Shared level' : testLevel ? 'Test' : 'Level ' + (idx + 1);
+  $('nextBtn').textContent = mode === 'mine' ? 'Back to editor' : mode === 'shared' ? 'Edit a copy' : 'Next level';
   $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
   $('mv').textContent = String(game.state.moves);
   $('best').textContent = !testLevel && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
@@ -134,9 +135,9 @@ document.querySelectorAll<HTMLElement>('[data-a]').forEach(b => {
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a === 'camL' || a === 'camR') camUp(); else release(a); });
 });
 let resetT: ReturnType<typeof setTimeout> | undefined;
-$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (mode === 'mine') playMine(); else if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
+$('reset').addEventListener('pointerdown', () => { $('reset').classList.add('on'); resetT = setTimeout(() => { $('reset').classList.remove('on'); if (mode === 'mine') playMine(); else if (mode === 'shared' && shared) playShared(shared); else if (testLevel) playLevel(testLevel); else start(idx); }, 1200); });
 for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('reset').addEventListener(ev, () => { clearTimeout(resetT); $('reset').classList.remove('on'); });
-$('nextBtn').onclick = () => { if (mode === 'mine') openEditor(); else start(idx + 1); };
+$('nextBtn').onclick = () => { if (mode === 'mine') openEditor(); else if (mode === 'shared') $('copyShared').click(); else start(idx + 1); };
 
 /* ---------- drag the board to turn the view ---------- */
 let drag: { x: number; yaw: number; moved: boolean } | null = null;
@@ -187,7 +188,7 @@ function playLevel(L: Level): void {
 }
 
 /* ---------- level editor and "My level" (saved in this browser, in the v1 format the prototype used) ---------- */
-type Mode = 'play' | 'edit' | 'mine';
+type Mode = 'play' | 'edit' | 'mine' | 'shared';
 let mode: Mode = 'play';
 const LSKEY = 'lifterbot.level.v1';
 const BLANK = (): LevelV1 => ({ v: 1, w: 5, h: 5, bot: [0, 4, 0], cells: {}, ramps: [], pads: [] });
@@ -199,6 +200,7 @@ function setMode(m: Mode): void {
   mode = m;
   document.body.classList.toggle('editing', m === 'edit');
   document.body.classList.toggle('mine', m === 'mine');
+  document.body.classList.toggle('shared', m === 'shared');
   paintable();
   $('edBtn').setAttribute('aria-pressed', String(m === 'edit'));
   $('mineBtn').setAttribute('aria-pressed', String(m === 'mine'));
@@ -214,7 +216,7 @@ function say(msg: string, bad = false): void {
 function saveMine(): void {
   if (mode === 'edit') mine.yaw = ((Math.round(view.yawTo) % 360) + 360) % 360;
   try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
-  $<HTMLTextAreaElement>('lvlText').value = JSON.stringify(mine);
+  $<HTMLInputElement>('shareUrl').value = shareLink(mine);
 }
 /** show the level being edited (after every change) */
 function showMine(keepView = true): boolean {
@@ -293,25 +295,69 @@ $('clearBtn').onclick = () => {
   change(() => { mine = BLANK(); }); b.textContent = 'Clear board'; clearArm = 0; say('Board cleared. Undo brings it back.');
 };
 $('sampleBtn').onclick = () => { change(() => { mine = firstLevel(); }); say('Level 1 copied in. Undo brings your level back.'); };
+/** links point at the game on GitHub Pages, wherever this copy of it is running */
+const PAGES = 'https://pdjstone.github.io/block-lifter-game/';
+function shareLink(L: LevelV1): string {
+  const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : PAGES;
+  try { return base + '#l=' + encodeLevel(L); } catch { return ''; }
+}
 $('copyBtn').onclick = async () => {
-  const t = $<HTMLTextAreaElement>('lvlText'); t.select();
-  try { await navigator.clipboard.writeText(t.value); say('Level copied.'); } catch { say('Select the text and copy it yourself.', true); }
+  const t = $<HTMLInputElement>('shareUrl'); t.select();
+  try { await navigator.clipboard.writeText(t.value); say('Link copied.'); } catch { say('Select the link and copy it yourself.', true); }
 };
-$('loadBtn').onclick = () => {
-  let L: (LevelV1 & { v?: number }) | Level;
-  try { L = JSON.parse($<HTMLTextAreaElement>('lvlText').value); } catch { say("That isn't valid level text", true); return; }
-  try {
+if (!navigator.share) { $('shareBtn').hidden = true; $('copyBtn').style.gridColumn = '1 / -1'; }
+$('shareBtn').onclick = () => { navigator.share?.({ title: 'Lifter Bot level', url: $<HTMLInputElement>('shareUrl').value }).catch(() => {}); };
+/** a level from a link, a bare level code or level text (JSON, v1 or v2), checked that the game can play it */
+function parseLevel(text: string): LevelV1 {
+  const code = codeFrom(text);
+  let L: LevelV1 | Level;
+  if (code) L = decodeLevel(code);
+  else {
+    L = JSON.parse(text);
     if (!L || typeof L !== 'object' || !Array.isArray(L.bot) || !L.cells || typeof L.cells !== 'object') throw new Error('bad');
-    const v1 = L.v === 2 ? toV1(L as Level) : (L as LevelV1);
-    const w = v1.w ?? N, h = v1.h ?? N;
-    if (!(w > 0 && h > 0 && w <= MAXSIZE && h <= MAXSIZE)) throw new Error('bad');
-    delete v1.id; delete v1.best; delete v1.solution; // ids belong to the game's levels; a pasted copy is a new level
-    v1.ramps ||= []; v1.pads ||= [];
-    new Game(toV2(v1)); // throws if the game can't make sense of it
-    change(() => { mine = v1; });
-    say('Level loaded. Undo brings your previous one back.');
-  } catch { say('That level text is missing parts or has bad values', true); }
+    if (L.v === 2) L = toV1(L as Level);
+  }
+  const v1 = L as LevelV1, w = v1.w ?? N, h = v1.h ?? N;
+  if (!(w > 0 && h > 0 && w <= MAXSIZE && h <= MAXSIZE)) throw new Error('bad');
+  delete v1.id; delete v1.best; delete v1.solution; // ids belong to the game's levels; a copy is a new level
+  v1.ramps ||= []; v1.pads ||= [];
+  new Game(toV2(v1)); // throws if the game can't make sense of it
+  return v1;
+}
+$('loadBtn').onclick = () => {
+  let L: LevelV1;
+  try { L = parseLevel($<HTMLInputElement>('pasteIn').value); } catch { say("That isn't a level link or level text the game can read", true); return; }
+  change(() => { mine = L; });
+  $<HTMLInputElement>('pasteIn').value = '';
+  say('Level loaded. Undo brings your previous one back.');
 };
+/* a shared link (#l=…) opens that level to play; Edit a copy makes it My level (the old one stays in undo) */
+let shared: LevelV1 | null = null;
+function playShared(L: LevelV1): void {
+  setMode('shared');
+  const L2 = toV2(L);
+  testLevel = L2;
+  game = new Game(L2); view.load(game); won = false; queued = null; busy = false;
+  if (L.yaw != null) view.setYaw(L.yaw, true);
+  $('tip').textContent = L2.tip || ''; $('tip').classList.remove('bad');
+  $('lift').style.visibility = game.noLift ? 'hidden' : '';
+  hud();
+}
+$('copyShared').onclick = () => {
+  if (!shared) return;
+  edHist.push(JSON.stringify(mine));
+  mine = JSON.parse(JSON.stringify(shared));
+  openEditor();
+  say('This is now your level. Undo brings your previous one back.');
+};
+function openLink(): boolean {
+  const code = codeFrom(location.hash);
+  if (!code) return false;
+  try { shared = parseLevel(code); } catch { return false; }
+  playShared(shared);
+  return true;
+}
+addEventListener('hashchange', () => { openLink(); });
 
 /* clicking the board in the editor: a click places (right-click erases); with the Floor tool, a drag paints */
 let edPress: { x: number; y: number; btn: number; moved: boolean } | null = null;
@@ -360,4 +406,4 @@ stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHove
 stage.addEventListener('pointercancel', () => { paint = null; edPress = null; view.setPaint([], true); });
 stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
-start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
+if (!openLink()) start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
