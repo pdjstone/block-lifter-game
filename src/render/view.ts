@@ -475,14 +475,14 @@ export class View {
       const p = (now - f.t0) / f.dur;
       if (p >= 1) {
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
-        if (f.kind === 'blink') f.lm.emissiveIntensity = f.lm.userData.base ?? 0.3;
+        if (f.kind === 'blink') for (const m of [f.lm, ...(f.lm.userData.links || [])]) m.emissiveIntensity = m.userData.base ?? 0.3;
         return false;
       }
       if (f.kind === 'bump') { jolt += f.dir * Math.sin(p * Math.PI) * 0.09; spin += f.spin * Math.sin(p * Math.PI) * 8; }
       if (f.kind === 'judder') judder += Math.sin(p * Math.PI * 4) * (1 - p) * 0.09;
       if (f.kind === 'shake') shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45;
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
-      if (f.kind === 'blink') f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * Math.abs(Math.sin(p * Math.PI * 2));
+      if (f.kind === 'blink') { const k = Math.abs(Math.sin(p * Math.PI * 2)); f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k; for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k; }
       if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
       return true;
     });
@@ -506,8 +506,9 @@ export class View {
     this.stow += (this.stowTo - this.stow) * Math.min(1, dt * 16);
     if (Math.abs(this.stowTo - this.stow) < 0.002) this.stow = this.stowTo;
     const st = ease(this.stow);
+    B.pods.position.y = st * 0.12; // stowed, the pods sit a little higher
     for (const bk of B.armBacks) { bk.scale.setScalar(Math.max(0.001, st)); bk.visible = st > 0.01; } // a stowed pod lights its back
-    if (LOOK.arms === 'c') { B.arms.position.set(0, 0, 0); B.arms.scale.set(1, 1, Math.max(0.001, 1 - st)); B.arms.visible = st < 0.995; } // light blades shrink into their pods
+    if (LOOK.arms === 'c') { B.arms.position.set(0, st * 0.12, 0); B.arms.scale.set(1, 1, Math.max(0.001, 1 - st)); B.arms.visible = st < 0.995; } // light blades shrink into their pods
     else { B.arms.scale.set(1, 1, 1); B.arms.visible = true; B.arms.position.set(0, LOOK.arms === 'mast' ? st * 0.25 * HU : 0, st * ARM_STOW); } // forks ride up beside the bot; sleeves swallow the arms
     for (const pm of this.padMeshes) pm.material.color.setScalar(1.35 + (pm.userData.ok ? 0.5 : 0) + padPulse * 0.8);
   }

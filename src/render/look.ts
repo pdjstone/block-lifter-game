@@ -216,7 +216,7 @@ export function padModel(p: Pad): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasi
 
 /** the lifter bot, facing north. turn: everything that turns; body: the capsule (bobs); carriage: forks (rise) */
 export interface Bot {
-  root: THREE.Group; turn: THREE.Group; body: THREE.Group; head: THREE.Group; carriage: THREE.Group; arms: THREE.Group; armBacks: THREE.Mesh[]; load: THREE.Group;
+  root: THREE.Group; turn: THREE.Group; body: THREE.Group; head: THREE.Group; carriage: THREE.Group; arms: THREE.Group; pods: THREE.Group; armBacks: THREE.Mesh[]; load: THREE.Group;
   eyes: THREE.Group; lights: THREE.MeshStandardMaterial[]; eyeM: THREE.MeshStandardMaterial;
   /** the see-through outline, shown while something hides the bot */
   ghost: THREE.MeshBasicMaterial;
@@ -349,19 +349,22 @@ export function botModel(): Bot {
   // light blades and their pods take the turn colours: green on the left, purple on the right; stowed, a pod's back
   // lights up like its front (armBacks, scaled by view.ts)
   const armCol = [LOOK.left, LOOK.right], armBacks: THREE.Mesh[] = [];
-  const podLight = armCol.map(col => glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.4, toneMapped: false })));
+  const podLight = armCol.map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.4, toneMapped: false })); m.userData.base = 1.4; return m; });
+  const pods = new THREE.Group(); carriage.add(pods); // rides a little higher while the arms are stowed (view.ts)
   if (style === 'c') for (const [i, sx] of [[0, -1], [1, 1]] as const) {
-    const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; pod.position.set(sx * ARM_X, 0.04, -0.05); carriage.add(pod);
-    const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); ey.position.set(sx * ARM_X, 0.04, -0.19); carriage.add(ey);
-    const bk = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); bk.position.set(sx * ARM_X, 0.04, 0.09); carriage.add(bk); armBacks.push(bk);
+    const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; pod.position.set(sx * ARM_X, 0.04, -0.05); pods.add(pod);
+    const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); ey.position.set(sx * ARM_X, 0.04, -0.19); pods.add(ey);
+    const bk = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); bk.position.set(sx * ARM_X, 0.04, 0.09); pods.add(bk); armBacks.push(bk);
   }
   const bladeMs = armCol.map(col => style === 'c' ? glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1, toneMapped: false, transparent: true, opacity: 0.85 })) : railM);
+  // the pods and blades pulse with the eye on that side when the bot turns
+  if (style === 'c') lights.forEach((lm, i) => { bladeMs[i].userData.base = 1.1; lm.userData.links = [podLight[i], bladeMs[i]]; });
   for (const [i, sx] of [[0, -1], [1, 1]] as const) {
-    const f = mesh(style === 'c' ? rbox(0.03, 0.02, 0.84, 0.009) : rbox(0.06, 0.035, 0.86, 0.014), bladeMs[i], style !== 'c'); f.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -0.86); arms.add(f);
+    const f = mesh(style === 'c' ? rbox(0.05, 0.032, 0.84, 0.014) : rbox(0.06, 0.035, 0.86, 0.014), bladeMs[i], style !== 'c'); f.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -0.86); arms.add(f);
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
-  return { root, turn, body, head, carriage, arms, armBacks, load, eyes, lights, eyeM, ghost: ghostM };
+  return { root, turn, body, head, carriage, arms, pods, armBacks, load, eyes, lights, eyeM, ghost: ghostM };
 }
 
 /* ---------- level complete: each crate on its pad opens its two flaps and sends up a beam of light ---------- */
