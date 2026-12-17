@@ -78,13 +78,19 @@ export class View {
   padMeshes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   bot!: Bot;
   flashes!: THREE.Group;
-  /** a soft square shadow straight under a carried crate, so it's clear which square it's over */
+  /** a soft, roundish shadow straight under a carried crate, so it's clear which square it's over */
   loadShadow = (() => {
     const t = canvasTex('loadShadow', (g, z) => {
-      g.clearRect(0, 0, z, z); g.shadowColor = '#000'; g.shadowBlur = z * 0.09; g.fillStyle = '#000';
-      const m = z * 0.2; g.beginPath(); g.roundRect(m, m, z - 2 * m, z - 2 * m, z * 0.06); g.fill();
+      // a soft blob: a slightly squared circle with a long smooth falloff to its edge
+      const d = g.createImageData(z, z);
+      for (let y = 0; y < z; y++) for (let x = 0; x < z; x++) {
+        const u = Math.abs((x + 0.5) / z * 2 - 1), v = Math.abs((y + 0.5) / z * 2 - 1);
+        const r = Math.pow(u ** 3 + v ** 3, 1 / 3), k = Math.max(0, Math.min(1, (1 - r) / 0.75));
+        d.data[(y * z + x) * 4 + 3] = Math.round(255 * k * k * (3 - 2 * k));
+      }
+      g.putImageData(d, 0, 0);
     }, 128);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
     m.rotation.x = -Math.PI / 2; m.renderOrder = 1; m.raycast = () => {};
     return m;
   })();
@@ -527,7 +533,7 @@ export class View {
       sh.visible = onFloor;
       sh.position.set(p.x, under + 0.006, p.z);
       const q = new THREE.Euler().setFromQuaternion(load.getWorldQuaternion(new THREE.Quaternion()), 'YXZ'); sh.rotation.set(-Math.PI / 2, 0, q.y);
-      sh.material.opacity = 0.55 * Math.max(0.35, 1 - gap * 0.8);
+      sh.material.opacity = 0.6 * Math.max(0.35, 1 - gap * 0.8);
       sh.scale.setScalar(1 + gap * 0.25);
     } else sh.visible = false;
     // the arms ease out or back; stowed, they ride a little higher, along the bot's sides
