@@ -298,7 +298,7 @@ export function botModel(): Bot {
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
-  body.scale.setScalar(1.1);
+  body.scale.set(1.1, 1.21, 1.1); // 1.15 blocks tall, as in the prototype
   return { root, turn, body, head, carriage, arms, load, eyes, lights, eyeM, ghost: ghostM };
 }
 
