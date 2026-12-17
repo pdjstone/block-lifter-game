@@ -253,10 +253,14 @@ export function botModel(): Bot {
     left.position.y = right.position.y = bold ? 0.27 : 0.24; if (bs !== 'd') body.add(left, right);
     // head: visor, eyes, top lights and antenna (it shakes "no" on a refused put-down)
     body.add(head);
-    if (bs === 'd') { // the eyes are the turn colours: two big lit quadrants over the front of the dome, green left, purple right
-      const ep = [[0.3, 0.29], [0.3, 0.44], [0.28, 0.5], [0.22, 0.545], [0.14, 0.563]].map(([r, y]) => new THREE.Vector2(r * 1.012 + 0.001, y + 0.1));
-      for (const [i, a0] of [[0, Math.PI + 0.07], [1, Math.PI / 2 + 0.17]] as const) {
-        const q = mesh(new THREE.LatheGeometry(ep, 16, a0, Math.PI / 2 - 0.24), lights[i], false, false); head.add(q);
+    if (bs === 'd') { // the eyes are the turn colours: green left, purple right, on a black glass face over the front of the dome
+      const prof = (pts: number[][], k: number) => pts.map(([r, y]) => new THREE.Vector2(r * k, y + 0.1));
+      const faceP = prof([[0.307, 0.3], [0.301, 0.44], [0.28, 0.5], [0.22, 0.545], [0.15, 0.562]], 1.013);
+      const st = Math.PI / 24; // the shell's segment: patches start and end on its seams, so no facet of it pokes through
+      head.add(mesh(new THREE.LatheGeometry(faceP, 40, Math.PI / 2 + 2 * st, Math.PI - 4 * st), glassM, false, false));
+      const eyeP = prof([[0.305, 0.37], [0.301, 0.44], [0.28, 0.5], [0.235, 0.535]], 1.024);
+      for (const [i, a0] of [[0, Math.PI + 2 * st], [1, Math.PI - 8 * st]] as const) {
+        head.add(mesh(new THREE.LatheGeometry(eyeP, 24, a0, 6 * st), lights[i], false, false));
       }
       lights.forEach(m => { m.userData.base = m.emissiveIntensity = 0.9; });
     }
