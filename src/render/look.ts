@@ -258,7 +258,7 @@ export function botModel(): Bot {
       const prof = (pts: number[][], k: number) => pts.map(([r, y]) => new THREE.Vector2(r * k, y + 0.1));
       const faceP = prof([[0.307, 0.3], [0.301, 0.44], [0.28, 0.5], [0.22, 0.545], [0.15, 0.562]], 1.013);
       const st = Math.PI / 24; // the shell's segment: patches start and end on its seams, so no facet of it pokes through
-      head.add(mesh(new THREE.LatheGeometry(faceP, 44, Math.PI / 2 + st, Math.PI - 2 * st), glassM, false, false));
+      head.add(mesh(new THREE.LatheGeometry(faceP, 52, Math.PI / 2 - st, Math.PI + 2 * st), glassM, false, false));
       const eyeP = prof([[0.305, 0.37], [0.301, 0.44], [0.28, 0.5], [0.235, 0.535]], 1.024);
       for (const [i, a0] of [[0, Math.PI + 2 * st], [1, Math.PI - 10 * st]] as const) {
         head.add(mesh(new THREE.LatheGeometry(eyeP, 32, a0, 8 * st), lights[i], false, false));
