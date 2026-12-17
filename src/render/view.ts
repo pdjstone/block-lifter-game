@@ -43,6 +43,8 @@ function setStencil(m: THREE.Material, ref: number): THREE.Material {
 }
 const stencilAll = (ms: THREE.Material[], ref: number) => ms.map(m => stencil(m, ref));
 
+/** how long the crate that completes a level glows before the crates open (ms) */
+const PRE_GLOW = 420;
 export const TIMING = { drive: 190, turn: 230, lift: 170, reach: 170, grab: 150, drop: 170, undo: 150 };
 
 export class View {
@@ -310,6 +312,7 @@ export class View {
       const to = m.position.y, f0 = v.fork, l0 = this.lift;
       await this.tween(TIMING.drop, t => { m.position.y = from + (to - from) * t; v.fork = f0 + (S.fork - f0) * t; this.lift = l0 * (1 - t); });
       this.stowTo = 1; // the arms slide back while the bot carries on
+      this.lastDrop = c.id;
       this.refreshPads();
       return;
     }
@@ -352,23 +355,36 @@ export class View {
   /** every pad filled: the bot hops and spins, the pads pulse */
   /** level complete: the bot spins, the pads pulse, and one by one each crate on a pad opens and sends up a beam of light
    * (the beams stay until the level changes or the state jumps) */
-  bursts: { b: Burst; t0: number; box: THREE.Mesh; c: Crate; dark?: boolean }[] = [];
+  bursts: { b: Burst; t0: number; box: THREE.Mesh; c: Crate; dark?: boolean; pulse?: { mats: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] } }[] = [];
+  /** the crate put down last (the one that completes a level glows brightly for a moment before the crates open) */
+  lastDrop = -1;
   celebrate(): void {
     const now = performance.now(), S = this.g.state;
     this.fx.push({ kind: 'win', t0: now, dur: 1400 });
     this.clearBursts();
-    let i = 0;
+    const found: { c: Crate; m: THREE.Object3D }[] = [];
     for (const pm of this.padMeshes) {
       const p: Pad = pm.userData.pad, st = S.g[p.y][p.x];
       let b = 0; while (st[b] === 'w') b++;
       const c = st[b];
       if (!isCrate(c) || c.ramp) continue;
-      const m = this.crates.get(c.id)!;
-      const burst = crateBurst(c);
-      m.add(burst.root);
-      this.bursts.push({ b: burst, t0: now + i++ * 120, box: m.userData.box, c });
-      burst.update(0); burst.root.visible = false;
+      found.push({ c, m: this.crates.get(c.id)! });
     }
+    // the last crate down flares up first, then opens; the others follow one by one
+    const last = found.findIndex(f => f.c.id === this.lastDrop), pre = last >= 0 ? PRE_GLOW : 0;
+    if (last > 0) found.unshift(...found.splice(last, 1));
+    found.forEach(({ c, m }, i) => {
+      const burst = crateBurst(c), box: THREE.Mesh = m.userData.box;
+      m.add(burst.root);
+      let pulse;
+      if (i === 0 && pre) { // its own copy of the materials, so only this crate flares
+        const mats = (box.material as THREE.MeshStandardMaterial[]).map(x => x.clone());
+        box.material = mats;
+        pulse = { mats, ei: mats.map(x => x.emissiveIntensity), gi: mats.map(x => (x.userData.glow?.i ?? 1)) };
+      }
+      this.bursts.push({ b: burst, t0: now + pre + i * 120, box, c, pulse });
+      burst.update(0); burst.root.visible = false;
+    });
   }
   clearBursts(): void { for (const { b, box } of this.bursts) { b.dispose(); box.visible = true; } this.bursts = []; }
 
@@ -438,6 +454,10 @@ export class View {
     const pn = performance.now(); // the same clock celebrate() used
     for (const x of this.bursts) {
       x.b.root.visible = pn >= x.t0;
+      if (x.pulse && pn < x.t0) { // the winning crate swells brighter, then opens at its brightest
+        const k = Math.sin(Math.max(0, 1 - (x.t0 - pn) / PRE_GLOW) * Math.PI / 2) ** 2;
+        x.pulse.mats.forEach((m, j) => { m.emissiveIntensity = x.pulse!.ei[j] * (1 + 3 * k); if (m.userData.glow && typeof m.userData.glow === 'object') m.userData.glow.i = Math.round(x.pulse!.gi[j] * (1 + 2 * k) * 10) / 10; } /* steps of 0.1: each step is a cached glow material */);
+      }
       if (pn < x.t0) continue;
       // as it opens, the crate stops glowing: the light is in the beam now
       if (!x.dark) { x.dark = true; x.box.visible = false; } // the hollow opened crate takes its place
