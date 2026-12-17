@@ -492,9 +492,13 @@ export class View {
     B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl);
     B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);
     B.head.rotation.y = shake;
-    const shut = (now % 4200) > 4050; // the occasional blink
+    // the occasional blink: every 4.2s, sometimes with one eye a little ahead of the other
+    const shut = (now % 4200) > 4050, cyc = Math.floor(now / 4200), r = Math.sin(cyc * 78.233) * 43758.5453 % 1;
+    const lag = Math.abs(r) > 0.5 ? Math.sign(r) * 45 : 0;
+    const lid = (t: number) => { const d = Math.abs(t - 4060); return d < 75 ? 0.06 + d / 75 * 0.94 : 1; };
+    const tc = now % 4200;
     B.eyes.scale.y = shut ? 0.15 : 1;
-    B.setEyes(shut ? 0.06 + Math.abs((now % 4200) - 4125) / 75 * 0.3 : 1 - 0.45 * narrow);
+    B.setEyes(Math.min(lid(tc - Math.max(0, lag)), 1 - 0.45 * narrow), Math.min(lid(tc + Math.min(0, lag)), 1 - 0.45 * narrow));
     B.eyeM.emissiveIntensity = 1.6 + Math.sin(now / 1000 * 3) * 0.25;
     // the outline fades in while walls or crates hide the bot from the camera
     const hidden = this.botHidden(), op = B.ghost.opacity;
