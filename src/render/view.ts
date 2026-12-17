@@ -470,7 +470,7 @@ export class View {
 
   drawBot(now: number, dt = 0.016): void {
     const g = this.g, S = g.state, v = this.vis, B = this.bot;
-    let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0;
+    let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0, narrow = 0;
     this.fx = this.fx.filter(f => {
       const p = (now - f.t0) / f.dur;
       if (p >= 1) {
@@ -480,7 +480,7 @@ export class View {
       }
       if (f.kind === 'bump') { jolt += f.dir * Math.sin(p * Math.PI) * 0.09; spin += f.spin * Math.sin(p * Math.PI) * 8; }
       if (f.kind === 'judder') judder += Math.sin(p * Math.PI * 4) * (1 - p) * 0.09;
-      if (f.kind === 'shake') shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45;
+      if (f.kind === 'shake') { shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45; narrow = Math.max(narrow, Math.min(1, p * 6, (1 - p) * 4)); } // the eyes narrow while it shakes its head
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
       if (f.kind === 'blink') { const k = Math.abs(Math.sin(p * Math.PI * 2)); f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k; for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k; }
       if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
@@ -492,7 +492,9 @@ export class View {
     B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl);
     B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);
     B.head.rotation.y = shake;
-    B.eyes.scale.y = (now % 4200) > 4050 ? 0.15 : 1;
+    const shut = (now % 4200) > 4050; // the occasional blink
+    B.eyes.scale.y = shut ? 0.15 : 1;
+    B.setEyes(shut ? 0.06 + Math.abs((now % 4200) - 4125) / 75 * 0.3 : 1 - 0.45 * narrow);
     B.eyeM.emissiveIntensity = 1.6 + Math.sin(now / 1000 * 3) * 0.25;
     // the outline fades in while walls or crates hide the bot from the camera
     const hidden = this.botHidden(), op = B.ghost.opacity;

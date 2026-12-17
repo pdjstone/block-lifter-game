@@ -216,6 +216,8 @@ export function padModel(p: Pad): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasi
 
 /** the lifter bot, facing north. turn: everything that turns; body: the capsule (bobs); carriage: forks (rise) */
 export interface Bot {
+  /** how open the eyes are (1 open, about 0 shut), for designs whose eyes can blink that way */
+  setEyes(open: number): void;
   root: THREE.Group; turn: THREE.Group; body: THREE.Group; head: THREE.Group; carriage: THREE.Group; arms: THREE.Group; pods: THREE.Group; armBacks: THREE.Mesh[]; load: THREE.Group;
   eyes: THREE.Group; lights: THREE.MeshStandardMaterial[]; eyeM: THREE.MeshStandardMaterial;
   /** the see-through outline, shown while something hides the bot */
@@ -241,6 +243,7 @@ export function botModel(): Bot {
   const lights = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false })); m.userData.base = 0.3; return m; });
   const sideM = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, toneMapped: false })); return m; });
   const bs = LOOK.botStyle, hull: THREE.Mesh[] = [], eyes = new THREE.Group();
+  let setEyes = (_open: number): void => {};
   if (bs === 'now' || bs === 'a' || bs === 'd') {
     const skirt = mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.09, 40), darkM); skirt.position.y = 0.06; body.add(skirt);
     const glowRing = mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 48), eyeM, false, false); glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.02; body.add(glowRing);
@@ -260,9 +263,21 @@ export function botModel(): Bot {
       const st = Math.PI / 24; // the shell's segment: patches start and end on its seams, so no facet of it pokes through
       head.add(mesh(new THREE.LatheGeometry(faceP, 52, Math.PI / 2 - st, Math.PI + 2 * st), glassM, false, false));
       const eyeP = prof([[0.305, 0.37], [0.301, 0.44], [0.28, 0.5], [0.235, 0.535]], 1.024);
+      const eyeMs: [THREE.Mesh, number][] = [];
       for (const [i, a0] of [[0, Math.PI + 2 * st], [1, Math.PI - 10 * st]] as const) {
-        head.add(mesh(new THREE.LatheGeometry(eyeP, 32, a0, 8 * st), lights[i], false, false));
+        const e = mesh(new THREE.LatheGeometry(eyeP, 32, a0, 8 * st), lights[i], false, false); head.add(e); eyeMs.push([e, a0]);
       }
+      // blinking and narrowing: the eye keeps to the dome's curve, opening from a line across its middle
+      const len = eyeP.slice(1).map((q, j) => q.distanceTo(eyeP[j])), total = len.reduce((a, b) => a + b);
+      const at = (d: number) => { let j = 0; while (j < len.length - 1 && d > len[j]) d -= len[j++]; return eyeP[j].clone().lerp(eyeP[j + 1], Math.min(1, d / len[j])); };
+      let cur = 1;
+      setEyes = (open: number) => {
+        open = Math.max(0.06, Math.min(1, open));
+        if (Math.abs(open - cur) < 0.004) return;
+        cur = open;
+        const pts = Array.from({ length: 7 }, (_, k) => at(total * (0.5 + (k / 6 - 0.5) * open)));
+        for (const [e, a0] of eyeMs) { e.geometry.dispose(); e.geometry = new THREE.LatheGeometry(pts, 32, a0, 8 * st); }
+      };
       lights.forEach(m => { m.userData.base = m.emissiveIntensity = 0.9; });
     }
     const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
@@ -364,7 +379,7 @@ export function botModel(): Bot {
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
-  return { root, turn, body, head, carriage, arms, pods, armBacks, load, eyes, lights, eyeM, ghost: ghostM };
+  return { setEyes: (o: number) => setEyes(o), root, turn, body, head, carriage, arms, pods, armBacks, load, eyes, lights, eyeM, ghost: ghostM };
 }
 
 /* ---------- level complete: each crate on its pad opens its two flaps and sends up a beam of light ---------- */
