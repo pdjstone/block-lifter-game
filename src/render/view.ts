@@ -475,14 +475,14 @@ export class View {
       const p = (now - f.t0) / f.dur;
       if (p >= 1) {
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
-        if (f.kind === 'blink') f.lm.emissiveIntensity = 0.3;
+        if (f.kind === 'blink') f.lm.emissiveIntensity = f.lm.userData.base ?? 0.3;
         return false;
       }
       if (f.kind === 'bump') { jolt += f.dir * Math.sin(p * Math.PI) * 0.09; spin += f.spin * Math.sin(p * Math.PI) * 8; }
       if (f.kind === 'judder') judder += Math.sin(p * Math.PI * 4) * (1 - p) * 0.09;
       if (f.kind === 'shake') shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45;
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
-      if (f.kind === 'blink') f.lm.emissiveIntensity = 0.3 + 3 * Math.abs(Math.sin(p * Math.PI * 2));
+      if (f.kind === 'blink') f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * Math.abs(Math.sin(p * Math.PI * 2));
       if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
       return true;
     });

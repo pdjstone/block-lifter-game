@@ -26,6 +26,8 @@ export const LOOK = {
   /** only things marked with glow() bloom, each in its own colour (selective bloom) */
   /** bot arm style: c light blades (Paul's pick, 2026-12-15); mast (forklift), a side sleeves, b collar kept for now */
   arms: 'c' as 'mast' | 'a' | 'b' | 'c',
+  /** bot body, being compared: now, a bold band, b rover, c hover drone */
+  botStyle: 'now' as 'now' | 'a' | 'b' | 'c',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
@@ -228,37 +230,81 @@ export function botModel(): Bot {
   const darkM = mat(b.dark, { rough: 0.5, metal: 0.3 });
   const eyeM = glow(new THREE.MeshStandardMaterial({ color: b.eye, emissive: b.eye, emissiveIntensity: 1.8, toneMapped: false }));
   const glassM = mat(b.glass, { rough: 0.15, metal: 0.2 });
-  const skirt = mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.09, 40), darkM); skirt.position.y = 0.06; body.add(skirt);
-  const glowRing = mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 48), eyeM, false, false); glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.02; body.add(glowRing);
-  const prof: THREE.Vector2[] = [[0, 0], [0.31, 0], [0.315, 0.02], [0.3, 0.44], [0.28, 0.5], [0.22, 0.545], [0.12, 0.565], [0, 0.57]].map(([r, y]) => new THREE.Vector2(r, y));
-  const shell = mesh(new THREE.LatheGeometry(prof, 48), shellM); shell.position.y = 0.1; body.add(shell);
   // a see-through outline where walls or crates hide the bot (or its load): drawn only where something nearer covers it,
   // and not where that something is the bot or its load (they mark their pixels in the stencil buffer: see view.ts)
   const ghostM = new THREE.MeshBasicMaterial({ color: b.eye, transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, // pulled forward, so the bot's own surface never counts as hiding it
     stencilWrite: true, stencilRef: BOT_STENCIL, stencilFunc: THREE.NotEqualStencilFunc,
     stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
-  for (const part of [shell, skirt]) { const gh = new THREE.Mesh(part.geometry, ghostM); gh.renderOrder = 5; part.add(gh); }
-  // turn band: green on the left, purple on the right
-  const band = (col: string, start: number) => mesh(new THREE.CylinderGeometry(0.306, 0.306, 0.045, 32, 1, true, start, Math.PI), mat(col, { emissive: col, ei: 0.25 }), false);
-  const left = band(LOOK.left, Math.PI), right = band(LOOK.right, 0);
-  left.position.y = right.position.y = 0.24; body.add(left, right);
-  // head: visor, eyes, top lights and antenna (it shakes "no" on a refused put-down)
-  body.add(head);
-  const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
-  visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; head.add(visor);
-  const eyes = new THREE.Group(); eyes.position.y = 0.43; head.add(eyes);
-  for (const sx of [-1, 1]) {
-    const e = mesh(new THREE.CapsuleGeometry(0.028, 0.05, 4, 10), eyeM, false, false);
-    const a = Math.PI + sx * 0.28; e.rotation.z = Math.PI / 2; e.position.set(Math.sin(a) * 0.31, 0, Math.cos(a) * 0.31); e.rotation.y = a; eyes.add(e);
+  // turn colours: lights (blink on a turn) and side panels, left then right
+  const lights = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false })); m.userData.base = 0.3; return m; });
+  const sideM = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, toneMapped: false })); return m; });
+  const bs = LOOK.botStyle, hull: THREE.Mesh[] = [], eyes = new THREE.Group();
+  if (bs === 'now' || bs === 'a') {
+    const skirt = mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.09, 40), darkM); skirt.position.y = 0.06; body.add(skirt);
+    const glowRing = mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 48), eyeM, false, false); glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.02; body.add(glowRing);
+    const prof: THREE.Vector2[] = [[0, 0], [0.31, 0], [0.315, 0.02], [0.3, 0.44], [0.28, 0.5], [0.22, 0.545], [0.12, 0.565], [0, 0.57]].map(([r, y]) => new THREE.Vector2(r, y));
+    const shell = mesh(new THREE.LatheGeometry(prof, 48), shellM); shell.position.y = 0.1; body.add(shell);
+    hull.push(shell, skirt);
+    // turn band: green on the left, purple on the right (style a: a deep band, lit, as bold as the prototype's)
+    const bold = bs === 'a', bh = bold ? 0.15 : 0.045;
+    const band = (lm: THREE.Material, start: number) => mesh(new THREE.CylinderGeometry(0.316, 0.316, bh, 32, 1, true, start, Math.PI), lm, false);
+    const left = band(sideM[0], Math.PI), right = band(sideM[1], 0);
+    left.position.y = right.position.y = bold ? 0.27 : 0.24; body.add(left, right);
+    // head: visor, eyes, top lights and antenna (it shakes "no" on a refused put-down)
+    body.add(head);
+    const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
+    visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; head.add(visor);
+    eyes.position.y = 0.43; head.add(eyes);
+    for (const sx of [-1, 1]) {
+      const e = mesh(new THREE.CapsuleGeometry(0.028, 0.05, 4, 10), eyeM, false, false);
+      const a = Math.PI + sx * 0.28; e.rotation.z = Math.PI / 2; e.position.set(Math.sin(a) * 0.31, 0, Math.cos(a) * 0.31); e.rotation.y = a; eyes.add(e);
+    }
+    for (const [i, sx] of [[0, -1], [1, 1]] as const) {
+      const l = mesh(new THREE.SphereGeometry(0.04, 16, 10), lights[i], false); l.position.set(sx * 0.13, 0.66, 0.06); head.add(l);
+    }
+    const ant = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12), darkM); ant.position.set(0, 0.72, 0.12); head.add(ant);
+    const antTip = mesh(new THREE.SphereGeometry(0.028, 12, 8), eyeM, false); antTip.position.set(0, 0.79, 0.12); head.add(antTip);
+    body.scale.set(1.1, 1.21, 1.1); // 1.15 blocks tall, as in the prototype
   }
-  const lights: THREE.MeshStandardMaterial[] = [];
-  for (const [sx, col] of [[-1, LOOK.left], [1, LOOK.right]] as const) {
-    const lm = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false }));
-    const l = mesh(new THREE.SphereGeometry(0.04, 16, 10), lm, false); l.position.set(sx * 0.13, 0.66, 0.06); head.add(l); lights.push(lm);
+  if (bs === 'b') { // rover: a boxy body on two tracks, each track striped in its turn colour, a head on a neck
+    const trackM = mat('#23272f', { rough: 0.7, metal: 0.3 });
+    for (const [i, sx] of [[0, -1], [1, 1]] as const) {
+      const tr = mesh(rbox(0.12, 0.2, 0.74, 0.06), trackM); tr.position.set(sx * 0.32, 0.11, 0); body.add(tr); hull.push(tr);
+      const st = mesh(rbox(0.014, 0.075, 0.58, 0.007), lights[i], false); st.position.set(sx * 0.381, 0.12, 0); body.add(st);
+      const pan = mesh(rbox(0.012, 0.15, 0.4, 0.006), sideM[i], false); pan.position.set(sx * 0.272, 0.33, 0.02); body.add(pan);
+      for (const z of [-0.25, 0, 0.25]) { const w = mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.02, 16), darkM, false); w.rotation.z = Math.PI / 2; w.position.set(sx * 0.385, 0.11, z); body.add(w); }
+    }
+    const hb = mesh(rbox(0.54, 0.3, 0.62, 0.07), shellM); hb.position.y = 0.33; body.add(hb); hull.push(hb);
+    const ring = mesh(rbox(0.5, 0.025, 0.58, 0.012), eyeM, false); ring.position.y = 0.19; body.add(ring);
+    body.add(head);
+    const neck = mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.1, 16), darkM); neck.position.y = 0.52; head.add(neck);
+    const hd = mesh(rbox(0.38, 0.22, 0.3, 0.06), shellM); hd.position.y = 0.67; head.add(hd); hull.push(hd);
+    const vis = mesh(rbox(0.32, 0.12, 0.02, 0.02), glassM, false); vis.position.set(0, 0.68, -0.151); head.add(vis);
+    eyes.position.set(0, 0.68, -0.163); head.add(eyes);
+    for (const sx of [-1, 1]) { const e = mesh(new THREE.CapsuleGeometry(0.026, 0.05, 4, 10), eyeM, false, false); e.rotation.z = Math.PI / 2; e.position.x = sx * 0.07; eyes.add(e); }
+    const ant = mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.1), darkM); ant.position.set(0.12, 0.83, 0.06); head.add(ant);
+    const tip = mesh(new THREE.SphereGeometry(0.024, 12, 8), eyeM, false); tip.position.set(0.12, 0.89, 0.06); head.add(tip);
   }
-  const ant = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12), darkM); ant.position.set(0, 0.72, 0.12); head.add(ant);
-  const antTip = mesh(new THREE.SphereGeometry(0.028, 12, 8), eyeM, false); antTip.position.set(0, 0.79, 0.12); head.add(antTip);
+  if (bs === 'c') { // hover drone: a saucer with a glass dome, its rim lit green on the left and purple on the right
+    const hov = new THREE.Group(); hov.position.y = 0.08; hov.scale.setScalar(1.2); body.add(hov);
+    const prof = [[0, 0.1], [0.2, 0.08], [0.38, 0.16], [0.41, 0.21], [0.38, 0.27], [0.25, 0.32], [0, 0.33]].map(([r, y]) => new THREE.Vector2(r, y));
+    const saucer = mesh(new THREE.LatheGeometry(prof, 48), shellM); hov.add(saucer); hull.push(saucer);
+    const under = mesh(new THREE.CircleGeometry(0.16, 32), eyeM, false); under.rotation.x = Math.PI / 2; under.position.y = 0.095; hov.add(under);
+    for (const [i, a0] of [[0, Math.PI], [1, 0]] as const) { // rim halves: theta 0 points along +z (the back), so pi..2pi is the left (-x)
+      const rim = mesh(new THREE.CylinderGeometry(0.415, 0.415, 0.06, 40, 1, true, a0 + 0.08, Math.PI - 0.16), lights[i], false); rim.position.y = 0.21; hov.add(rim);
+      const fin = mesh(rbox(0.05, 0.16, 0.26, 0.02), sideM[i]); fin.position.set((i ? 1 : -1) * 0.33, 0.36, 0.1); fin.rotation.z = (i ? -1 : 1) * 0.35; hov.add(fin);
+    }
+    hov.add(head);
+    const domeM = new THREE.MeshStandardMaterial({ color: b.glass, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.85 });
+    const dome = mesh(new THREE.SphereGeometry(0.22, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), domeM, false); dome.position.y = 0.32; head.add(dome); hull.push(dome);
+    const core = mesh(new THREE.SphereGeometry(0.1, 16, 12), shellM); core.position.y = 0.36; head.add(core);
+    eyes.position.set(0, 0.4, -0.085); head.add(eyes);
+    for (const sx of [-1, 1]) { const e = mesh(new THREE.CapsuleGeometry(0.018, 0.03, 4, 8), eyeM, false, false); e.rotation.z = Math.PI / 2; e.position.x = sx * 0.04; eyes.add(e); }
+    const ant = mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.12), darkM); ant.position.set(0, 0.58, 0); head.add(ant);
+    const tip = mesh(new THREE.SphereGeometry(0.026, 12, 8), eyeM, false); tip.position.set(0, 0.65, 0); head.add(tip);
+  }
+  for (const part of hull) { const gh = new THREE.Mesh(part.geometry, ghostM); gh.renderOrder = 5; part.add(gh); }
   // carriage with two retractable arms (as in the prototype): stowed, they lie back along the bot's sides; to carry they
   // slide out in front, one under each side of the crate. arms.position.z: 0 out, ARM_STOW stowed (see view.ts)
   const railM = mat(b.dark, { rough: 0.4, metal: 0.6 });
@@ -298,7 +344,6 @@ export function botModel(): Bot {
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
-  body.scale.set(1.1, 1.21, 1.1); // 1.15 blocks tall, as in the prototype
   return { root, turn, body, head, carriage, arms, load, eyes, lights, eyeM, ghost: ghostM };
 }
 
