@@ -17,7 +17,7 @@
   },
   "noLift": true,
   "yaw": 45,
-  "tip": "Rotate the crates to match the arrows on the pads",
+  "tip": "Rotate the boxes to match the arrows on the pads",
   "best": 18,
   "solution": "BLGRGBRGRBLBGLFFLBLGLGBLLGRBLBG"
 }

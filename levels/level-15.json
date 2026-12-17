@@ -19,7 +19,7 @@
     "0,4": ["p:b1"]
   },
   "yaw": 316,
-  "tip": "Use the raise/lower action to lift crates higher",
+  "tip": "Use the raise/lower action to lift boxes higher",
   "best": 21,
   "solution": "FFLBBLGTFRGLBLFFLBBBBLFFRGTLBRGLFLBLGLLGLFLFFLFFFFLFFFFLFLGLGBBRGRG"
 }

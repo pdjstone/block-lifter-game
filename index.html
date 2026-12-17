@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lifter Bot v1 (work in progress)</title>
-<meta name="claude:search" content="A work-in-progress 3D version of the Lifter Bot puzzle game, built in Three.js. Drive a small forklift robot round an isometric warehouse floor, pick up coloured and arrow-marked crates, carry them up ramps and set them down on matching glowing pads in as few moves as possible. A Sokoban-like block-moving puzzle with 21 levels.">
+<meta name="claude:search" content="A work-in-progress 3D version of the Lifter Bot puzzle game, built in Three.js. Drive a small forklift robot round an isometric warehouse floor, pick up coloured and arrow-marked boxes, carry them up ramps and set them down on matching glowing pads in as few moves as possible. A Sokoban-like block-moving puzzle with 21 levels.">
 <meta name="theme-color" content="#14161b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
@@ -58,7 +58,7 @@ label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
 </style>
 </head>
 <body>
-<header><h1>Lifter Bot</h1><p>Guide the bot to pick up the crates and place them onto the round pads.</p></header>
+<header><h1>Lifter Bot</h1><p>Guide the bot to pick up the boxes and place them onto the round pads.</p></header>
 <main>
   <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best" style="margin-left:8px"></span></div>
     <div id="viewBtns"><button data-a="camL" aria-label="Turn view left" title="Turn view (Q)">⟲</button><button data-a="camR" aria-label="Turn view right" title="Turn view (E)">⟳</button></div>
@@ -75,7 +75,7 @@ label{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--mut)}
     <div class="card"><h2>Levels</h2><div class="lv" id="lvls"></div></div>
   </aside>
 </main>
-<script src="levels/levels.js?v=c491eaacb8"></script>
+<script src="levels/levels.js?v=c08312591f"></script>
 <script src="game.js?v=68196c5db3"></script>
 </body>
 </html>
