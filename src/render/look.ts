@@ -19,7 +19,7 @@ export const LOOK = {
   onGlow: 0.22,
   pad: ['#ffcc55', '#5b9bff', '#ff5cdc', '#3cf5dc'],
   bot: { shell: '#c9ced6', dark: '#2b3038', eye: '#16c9bd', glass: '#1a2026' },
-  left: '#22b357', right: '#9a5cf5', // turn colours (eyes, light blades, turn buttons)
+  left: '#22b357', right: '#7d4dff', // turn colours (eyes, light blades, turn buttons); violet so it reads blue to red-green colour-blind eyes
   flash: '#e5484d',
   round: 0.05,
   light: { hemi: 0.75, sun: 1.9, env: 0.5, exp: 1 },
@@ -100,14 +100,6 @@ export const PALETTES: Record<string, { name: string; off: [string, string][]; o
   d: { name: 'D: like C, glow keeps colour', off: BASE.map((p, k) => k ? p.map(c => shade(c, -0.45)) as [string, string] : p), on: [GOLD, ...BASE.slice(1)], glow: 0.2 },
 };
 let paletteVersion = 0;
-/** turn-colour pairs being compared: [left, right] */
-export const TURN_COLOURS: Record<string, { name: string; c: [string, string] }> = {
-  now: { name: 'Now: green / purple', c: ['#22b357', '#9a5cf5'] },
-  a: { name: 'A: red / green (ship lights)', c: ['#ff3344', '#5cff3a'] },
-  b: { name: 'B: lime / violet', c: ['#9dff2e', '#7a3cff'] },
-  c: { name: 'C: red / white', c: ['#ff3344', '#f2f6ff'] },
-  d: { name: 'D: yellow / violet', c: ['#fff23a', '#7a3cff'] },
-};
 export function usePalette(key: string): void {
   const p = PALETTES[key] || PALETTES.now;
   LOOK.crates = p.off; LOOK.cratesOn = p.on; LOOK.onGlow = p.glow; paletteVersion++;
@@ -248,7 +240,12 @@ export function botModel(): Bot {
     stencilWrite: true, stencilRef: BOT_STENCIL, stencilFunc: THREE.NotEqualStencilFunc,
     stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
   // turn colours: lights (blink on a turn) and side panels, left then right
-  const lights = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false })); m.userData.base = 0.3; return m; });
+  // the darker turn colour glows harder, so both sides look equally bright at rest and when they pulse
+  // (balanced on each colour's strongest channel, so neither washes out to white when it flashes)
+  const peak = (c: string) => { const v = new THREE.Color(c); return Math.max(v.r, v.g, v.b); };
+  const turnGain = [LOOK.left, LOOK.right].map((c, _i, all) => Math.sqrt(Math.min(...all.map(peak)) / peak(c)));
+  const lit = (col: string, i: number, base: number, extra: object = {}) => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: base * turnGain[i], toneMapped: false, ...extra })); m.userData.base = base * turnGain[i]; m.userData.gain = turnGain[i]; return m; };
+  const lights = [LOOK.left, LOOK.right].map((col, i) => lit(col, i, 0.3));
   const sideM = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, toneMapped: false })); return m; });
   const bs = LOOK.botStyle, hull: THREE.Mesh[] = [], eyes = new THREE.Group();
   let setEyes = (_open: number, _right?: number): void => {};
@@ -290,7 +287,7 @@ export function botModel(): Bot {
         const [e, a0] = eyeMs[i]; e.geometry.dispose(); e.geometry = new THREE.LatheGeometry(pts, 32, a0, 8 * st);
       });
       // lit from within: flat glow rather than shading, so no bands show across the curve
-      lights.forEach(m => { m.color.multiplyScalar(0.15); m.roughness = 1; m.userData.base = m.emissiveIntensity = 1.15; });
+      lights.forEach(m => { m.color.multiplyScalar(0.15); m.roughness = 1; m.userData.base = m.emissiveIntensity = 1.15 * m.userData.gain; });
     }
     const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
     visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; if (bs !== 'd') head.add(visor);
@@ -376,16 +373,16 @@ export function botModel(): Bot {
   // light blades and their pods take the turn colours: green on the left, purple on the right; stowed, a pod's back
   // lights up like its front (armBacks, scaled by view.ts)
   const armCol = [LOOK.left, LOOK.right], armBacks: THREE.Mesh[] = [];
-  const podLight = armCol.map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.4, toneMapped: false })); m.userData.base = 1.4; return m; });
+  const podLight = armCol.map((col, i) => lit(col, i, 1.4));
   const pods = new THREE.Group(); carriage.add(pods); // rides a little higher while the arms are stowed (view.ts)
   if (style === 'c') for (const [i, sx] of [[0, -1], [1, 1]] as const) {
     const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; pod.position.set(sx * ARM_X, 0.04, -0.05); pods.add(pod);
     const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); ey.position.set(sx * ARM_X, 0.04, -0.19); pods.add(ey);
     const bk = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); bk.position.set(sx * ARM_X, 0.04, 0.09); pods.add(bk); armBacks.push(bk);
   }
-  const bladeMs = armCol.map(col => style === 'c' ? glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1, toneMapped: false, transparent: true, opacity: 0.85 })) : railM);
+  const bladeMs = armCol.map((col, i) => style === 'c' ? lit(col, i, 1.1, { transparent: true, opacity: 0.85 }) : railM);
   // the pods and blades pulse with the eye on that side when the bot turns
-  if (style === 'c') lights.forEach((lm, i) => { bladeMs[i].userData.base = 1.1; lm.userData.links = [podLight[i], bladeMs[i]]; });
+  if (style === 'c') lights.forEach((lm, i) => { lm.userData.links = [podLight[i], bladeMs[i]]; });
   for (const [i, sx] of [[0, -1], [1, 1]] as const) {
     const f = mesh(style === 'c' ? rbox(0.05, 0.032, 0.84, 0.014) : rbox(0.06, 0.035, 0.86, 0.014), bladeMs[i], style !== 'c'); f.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -0.86); arms.add(f);
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }

@@ -482,7 +482,7 @@ export class View {
       if (f.kind === 'judder') judder += Math.sin(p * Math.PI * 4) * (1 - p) * 0.09;
       if (f.kind === 'shake') { shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45; narrow = Math.max(narrow, Math.min(1, p * 6, (1 - p) * 4)); } // the eyes narrow while it shakes its head
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
-      if (f.kind === 'blink') { const k = Math.abs(Math.cos(p * Math.PI * 2)) * Math.sqrt(1 - p); /* full at once, a second flash, then fading */ f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k; for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k; }
+      if (f.kind === 'blink') { const k = Math.abs(Math.cos(p * Math.PI * 2)) * Math.sqrt(1 - p); /* full at once, a second flash, then fading */ f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k * (f.lm.userData.gain ?? 1); for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k * (m.userData.gain ?? 1); }
       if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
       return true;
     });
