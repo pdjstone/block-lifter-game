@@ -26,8 +26,8 @@ export const LOOK = {
   /** only things marked with glow() bloom, each in its own colour (selective bloom) */
   /** bot arm style: c light blades (Paul's pick, 2026-12-15); mast (forklift), a side sleeves, b collar kept for now */
   arms: 'c' as 'mast' | 'a' | 'b' | 'c',
-  /** bot body, being compared: now, a bold band, b rover, c hover drone */
-  botStyle: 'now' as 'now' | 'a' | 'b' | 'c',
+  /** bot body, being compared: now, a bold band, b rover, c hover drone, d coloured eye quadrants */
+  botStyle: 'now' as 'now' | 'a' | 'b' | 'c' | 'd',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
@@ -240,7 +240,7 @@ export function botModel(): Bot {
   const lights = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.3, toneMapped: false })); m.userData.base = 0.3; return m; });
   const sideM = [LOOK.left, LOOK.right].map(col => { const m = glow(new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, toneMapped: false })); return m; });
   const bs = LOOK.botStyle, hull: THREE.Mesh[] = [], eyes = new THREE.Group();
-  if (bs === 'now' || bs === 'a') {
+  if (bs === 'now' || bs === 'a' || bs === 'd') {
     const skirt = mesh(new THREE.CylinderGeometry(0.34, 0.37, 0.09, 40), darkM); skirt.position.y = 0.06; body.add(skirt);
     const glowRing = mesh(new THREE.TorusGeometry(0.33, 0.018, 8, 48), eyeM, false, false); glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.02; body.add(glowRing);
     const prof: THREE.Vector2[] = [[0, 0], [0.31, 0], [0.315, 0.02], [0.3, 0.44], [0.28, 0.5], [0.22, 0.545], [0.12, 0.565], [0, 0.57]].map(([r, y]) => new THREE.Vector2(r, y));
@@ -250,17 +250,24 @@ export function botModel(): Bot {
     const bold = bs === 'a', bh = bold ? 0.15 : 0.045;
     const band = (lm: THREE.Material, start: number) => mesh(new THREE.CylinderGeometry(0.316, 0.316, bh, 32, 1, true, start, Math.PI), lm, false);
     const left = band(sideM[0], Math.PI), right = band(sideM[1], 0);
-    left.position.y = right.position.y = bold ? 0.27 : 0.24; body.add(left, right);
+    left.position.y = right.position.y = bold ? 0.27 : 0.24; if (bs !== 'd') body.add(left, right);
     // head: visor, eyes, top lights and antenna (it shakes "no" on a refused put-down)
     body.add(head);
+    if (bs === 'd') { // the eyes are the turn colours: two big lit quadrants over the front of the dome, green left, purple right
+      const ep = [[0.3, 0.29], [0.3, 0.44], [0.28, 0.5], [0.22, 0.545], [0.14, 0.563]].map(([r, y]) => new THREE.Vector2(r * 1.012 + 0.001, y + 0.1));
+      for (const [i, a0] of [[0, Math.PI + 0.07], [1, Math.PI / 2 + 0.17]] as const) {
+        const q = mesh(new THREE.LatheGeometry(ep, 16, a0, Math.PI / 2 - 0.24), lights[i], false, false); head.add(q);
+      }
+      lights.forEach(m => { m.userData.base = m.emissiveIntensity = 0.9; });
+    }
     const visor = mesh(new THREE.CylinderGeometry(0.297, 0.297, 0.15, 32, 1, true, Math.PI - 0.75, 1.5), glassM, false);
-    visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; head.add(visor);
+    visor.scale.set(1.035, 1, 1.035); visor.position.y = 0.43; if (bs !== 'd') head.add(visor);
     eyes.position.y = 0.43; head.add(eyes);
-    for (const sx of [-1, 1]) {
+    if (bs !== 'd') for (const sx of [-1, 1]) {
       const e = mesh(new THREE.CapsuleGeometry(0.028, 0.05, 4, 10), eyeM, false, false);
       const a = Math.PI + sx * 0.28; e.rotation.z = Math.PI / 2; e.position.set(Math.sin(a) * 0.31, 0, Math.cos(a) * 0.31); e.rotation.y = a; eyes.add(e);
     }
-    for (const [i, sx] of [[0, -1], [1, 1]] as const) {
+    if (bs !== 'd') for (const [i, sx] of [[0, -1], [1, 1]] as const) {
       const l = mesh(new THREE.SphereGeometry(0.04, 16, 10), lights[i], false); l.position.set(sx * 0.13, 0.66, 0.06); head.add(l);
     }
     const ant = mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.12), darkM); ant.position.set(0, 0.72, 0.12); head.add(ant);
