@@ -30,6 +30,8 @@ export const LOOK = {
    * b rover, c hover drone kept for now */
   botStyle: 'd' as 'now' | 'a' | 'b' | 'c' | 'd',
   /** texture on the bot's eyes (Paul chose the shadow mask, 2026-12-17): plain, round LEDs, square LED pixels, CRT scanlines, CRT shadow mask */
+  /** the little figures that float up out of opened crates (off for now: Paul, 2026-12-17) */
+  figures: false,
   eyeTex: 'mask' as 'none' | 'led' | 'grid' | 'scan' | 'mask',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
@@ -563,7 +565,7 @@ export function crateBurst(c: Crate): Burst {
       pgeo.attributes.position.needsUpdate = true;
       // the figure lies on its back in the crate, then floats up, slowly coming upright
       const tf = t - 0.6 - delay, lift = Math.max(0, tf - 0.5), rise = 0.5 * lift * sm(0, 1.2, lift);
-      fig.visible = tf > 0 && rise < 4.4;
+      fig.visible = LOOK.figures && tf > 0 && rise < 4.4;
       if (fig.visible) {
         const up = sm(0.7, 2.8, tf), stir = sm(0.2, 1.2, tf); // stir: limbs start moving gently once it wakes
         fig.position.set(Math.sin(tf * 0.7 + seedF) * 0.08 * up, base + T + 0.08 + rise, Math.cos(tf * 0.55 + seedF) * 0.08 * up);
