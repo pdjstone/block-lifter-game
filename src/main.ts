@@ -136,10 +136,6 @@ const pal = $<HTMLSelectElement>('palette');
 pal.innerHTML = Object.entries(PALETTES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
 pal.onchange = () => { usePalette(pal.value); view.load(game, true); };
 pal.value = 'd'; usePalette('d'); // Paul chose D (2026-12-15)
-const botSel = $<HTMLSelectElement>('botStyle'); // temporary: comparing bot designs
-botSel.innerHTML = [['now', 'Now'], ['a', 'A: bold band'], ['b', 'B: rover'], ['c', 'C: hover drone'], ['d', 'D: colour eyes']].map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
-botSel.onchange = () => { LOOK.botStyle = botSel.value as typeof LOOK.botStyle; view.load(game, true); };
-botSel.value = LOOK.botStyle;
 /** play a level that isn't in the list (for tests and screenshots) */
 function playLevel(L: Level): void {
   testLevel = L;

@@ -26,8 +26,9 @@ export const LOOK = {
   /** only things marked with glow() bloom, each in its own colour (selective bloom) */
   /** bot arm style: c light blades (Paul's pick, 2026-12-15); mast (forklift), a side sleeves, b collar kept for now */
   arms: 'c' as 'mast' | 'a' | 'b' | 'c',
-  /** bot body, being compared: now, a bold band, b rover, c hover drone, d coloured eye quadrants */
-  botStyle: 'now' as 'now' | 'a' | 'b' | 'c' | 'd',
+  /** bot body: d (Paul's pick, 2026-12-17) = round bot with green/purple eyes on a black face; now, a bold band,
+   * b rover, c hover drone kept for now */
+  botStyle: 'd' as 'now' | 'a' | 'b' | 'c' | 'd',
   bloom: { strength: 0.6, radius: 0.45, halo: 0.45 },
   line: 'rgba(0,0,0,.16)', lineW: 5,
 };
