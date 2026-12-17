@@ -78,6 +78,16 @@ export class View {
   padMeshes: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>[] = [];
   bot!: Bot;
   flashes!: THREE.Group;
+  /** a soft square shadow straight under a carried crate, so it's clear which square it's over */
+  loadShadow = (() => {
+    const t = canvasTex('loadShadow', (g, z) => {
+      g.clearRect(0, 0, z, z); g.shadowColor = '#000'; g.shadowBlur = z * 0.09; g.fillStyle = '#000';
+      const m = z * 0.2; g.beginPath(); g.roundRect(m, m, z - 2 * m, z - 2 * m, z * 0.06); g.fill();
+    }, 128);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 1; m.raycast = () => {};
+    return m;
+  })();
 
   constructor(host: HTMLElement, { quality = 'high' as Quality } = {}) {
     this.host = host;
@@ -172,6 +182,7 @@ export class View {
     if (S.held) addCrate(S.held);
     this.bot = botModel(); world.add(this.bot.root);
     this.flashes = new THREE.Group(); world.add(this.flashes);
+    world.add(this.loadShadow);
     // the stencil buffer tells the outline what hides the bot: everything writes 0 where it's drawn, the bot writes 1
     world.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m !== this.bot.ghost) stencil(m, 0); });
     // (the bot's own materials are its alone, so they change in place: its eyes and lights keep animating)
@@ -508,6 +519,17 @@ export class View {
     let fz = v.fork + judder;
     if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.surfaceAt(bx + ux, by + uy)) - bz;
     B.carriage.position.y = fz * HU + this.lift;
+    // the carried crate's shadow on whatever is below it, darker and tighter the lower it rides
+    const sh = this.loadShadow, load = B.load.children[0];
+    if (S.held && load) {
+      const p = load.getWorldPosition(new THREE.Vector3()), gx = p.x + g.w / 2, gy = p.z + g.h / 2, cx = Math.floor(gx), cy = Math.floor(gy);
+      const onFloor = g.floor.has(cx + ',' + cy), under = g.surfaceAt(gx, gy) * HU, gap = Math.max(0, p.y - under);
+      sh.visible = onFloor;
+      sh.position.set(p.x, under + 0.006, p.z);
+      const q = new THREE.Euler().setFromQuaternion(load.getWorldQuaternion(new THREE.Quaternion()), 'YXZ'); sh.rotation.set(-Math.PI / 2, 0, q.y);
+      sh.material.opacity = 0.55 * Math.max(0.35, 1 - gap * 0.8);
+      sh.scale.setScalar(1 + gap * 0.25);
+    } else sh.visible = false;
     // the arms ease out or back; stowed, they ride a little higher, along the bot's sides
     this.stow += (this.stowTo - this.stow) * Math.min(1, dt * 16);
     if (Math.abs(this.stowTo - this.stow) < 0.002) this.stow = this.stowTo;
