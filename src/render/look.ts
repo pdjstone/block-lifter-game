@@ -195,18 +195,26 @@ export function wallModel(n: number, same = 0): THREE.Mesh {
     }),
     emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
   }));
-  const side = M('wallSide', () => mat('#ffffff', {
-    map: canvasTex('wall', (g, z) => { g.fillStyle = LOOK.wall; g.fillRect(0, 0, z, z); g.strokeStyle = '#1a1f2a'; g.lineWidth = 4; g.strokeRect(14, 14, z - 28, z - 28); }),
-    emap: canvasTex('wallE', (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.fillStyle = '#0f6e78'; g.fillRect(0, 0, z, 5); }),
+  // a wall side: cyan trim along its top unless a same-height wall stands against it (then it's hidden anyway), and a
+  // faint lighter line down each end that is a corner of the wall, so the shape still reads without per-block joins
+  const sideM = (trim: boolean, l: boolean, r: boolean) => M(`wallSide${+trim}${+l}${+r}`, () => mat('#ffffff', {
+    map: canvasTex(`wall${+l}${+r}`, (g, z) => {
+      g.fillStyle = LOOK.wall; g.fillRect(0, 0, z, z); g.fillStyle = '#6b768c';
+      if (l) g.fillRect(0, 0, 4, z);
+      if (r) g.fillRect(z - 4, 0, 4, z);
+    }),
+    emap: canvasTex(`wallE${+trim}`, (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.fillStyle = '#0f6e78'; if (trim) g.fillRect(0, 0, z, 5); }),
     emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
   }));
-  // a side against a same-height wall has no trim along its top, so no seam of light shows between the blocks
-  const inner = M('wallSideIn', () => mat('#ffffff', {
-    map: canvasTex('wall', () => {}), emap: canvasTex('wallEIn', (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); }),
-    emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
-  }));
-  const sd = (bit: number) => same & bit ? inner : side; // faces: east, west, top, bottom, south, north
-  const m = mesh(rbox(1, n * HU, 1, LOOK.round * 0.6), [sd(2), sd(8), top, side, sd(4), sd(1)]);
+  // does the face on side d carry on into the next wall along (same height, and that wall's face on side d is open too)?
+  const on = (bit: number, diag: number) => !!(same & bit) && !(same & diag);
+  // faces: east, west, top, bottom, south, north; each face's texture runs left to right as seen from outside
+  const face = (bit: number, l: boolean, r: boolean) => sideM(!(same & bit), !l, !r);
+  // square-edged, so walls side by side or stacked read as one solid face with no joins
+  const m = mesh(rbox(1, n * HU, 1, 0), [
+    face(2, on(4, 32), on(1, 16)), face(8, on(1, 128), on(4, 64)), top, sideM(false, false, false),
+    face(4, on(8, 64), on(2, 32)), face(1, on(2, 16), on(8, 128)),
+  ]);
   m.position.y = n * HU / 2;
   return m;
 }
