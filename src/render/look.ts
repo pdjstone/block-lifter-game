@@ -173,7 +173,14 @@ export function floorTile(): THREE.Group {
  * 8 west; 16 NE, 32 SE, 64 SW, 128 NW), so the cyan trim traces the outline of the whole wall top at that level */
 export function wallModel(n: number, same = 0): THREE.Mesh {
   const top = M('wallTop' + same, () => mat('#ffffff', {
-    map: canvasTex('wallT', (g, z) => { g.fillStyle = LOOK.wallTop; g.fillRect(0, 0, z, z); }),
+    // a dark joint, like the floor's, along each edge where another wall top of the same height carries on
+    map: canvasTex('wallT' + (same & 15), (g, z) => {
+      g.fillStyle = LOOK.wallTop; g.fillRect(0, 0, z, z); g.fillStyle = '#0b0e15';
+      if (same & 1) g.fillRect(0, 0, z, 3);
+      if (same & 2) g.fillRect(z - 3, 0, 3, z);
+      if (same & 4) g.fillRect(0, z - 3, z, 3);
+      if (same & 8) g.fillRect(0, 0, 3, z);
+    }),
     emap: canvasTex('wallTE' + same, (g, z) => {
       g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.fillStyle = '#0f6e78';
       const a = 4, b = 12, open = (d: number) => !(same & (1 << (d & 3))); // a side with no same-height wall beside it
