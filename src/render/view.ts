@@ -23,7 +23,8 @@ type Fx = { t0: number; dur: number } & (
   | { kind: 'bump'; dir: number; spin: number }
   | { kind: 'judder' | 'shake' | 'win' }
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
-  | { kind: 'blink'; lm: THREE.MeshStandardMaterial });
+  | { kind: 'blink'; lm: THREE.MeshStandardMaterial }
+  | { kind: 'flicker'; id: number; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
 type SuccessResult = Extract<Result, { ok: true }>;
 
 /** the same material set to write ref into the stencil buffer wherever it's drawn (0: changed in place; else a copy, kept) */
@@ -45,6 +46,10 @@ const stencilAll = (ms: THREE.Material[], ref: number) => ms.map(m => stencil(m,
 
 /** how long the crate that completes a level glows before the crates open (ms) */
 const PRE_GLOW = 420;
+/** a box landing on its pad flickers on like a fluorescent tube: [ms from the start, brightness] steps, then steady */
+const FLICKER: [number, number][] = [[0, 0.5], [45, 0], [120, 0.8], [150, 0], [300, 0.35], [345, 0], [400, 1], [450, 0.15], [500, 0.7], [530, 0.85], [600, 1]];
+const FLICKER_MS = 620;
+const flickerAt = (t: number) => { let v = 0; for (const [at, b] of FLICKER) if (t >= at) v = b; return v; };
 export const TIMING = { drive: 190, turn: 230, lift: 170, reach: 170, grab: 150, drop: 170, undo: 150 };
 
 export class View {
@@ -212,7 +217,7 @@ export class View {
     if (S.held) this.holdCrate(S.held);
     Object.assign(this.vis, { x: S.x, y: S.y, ang: S.ang, fork: S.fork });
     this.lift = 0; this.stow = this.stowTo = S.held ? 0 : 1;
-    this.refreshPads();
+    this.refreshPads(false);
   }
   /** where the bottom of a carried crate would be (world y) with no extra lift: held, by the slope ahead as drawBot
    * does it; empty, at fork height (fork: the fork height to use, default as drawn now) */
@@ -249,8 +254,10 @@ export class View {
     m.traverse(o => { if (o.userData.ghost) { if (on) o.add(o.userData.ghost); else o.userData.ghost.removeFromParent(); } });
   }
   /** crates on their pads turn yellow; the pads under them glow brighter */
-  refreshPads(): number {
-    const g = this.g, S = g.state;
+  /** boxes lit on their pads now (to see which have just landed) */
+  private litIds = new Set<number>();
+  refreshPads(flicker = true): number {
+    const g = this.g, S = g.state, lit = new Set<number>();
     // every crate starts unlit (a carried one keeps writing the bot's stencil value); those on their pads light up below
     for (const [id, m] of this.crates) if (m.userData.box) m.userData.box.material = stencilAll(crateMats(this.crateById(id), false), S.held?.id === id ? BOT_STENCIL : 0);
     let n = 0;
@@ -260,9 +267,23 @@ export class View {
       pm.position.set(this.wx(p.x), b * HU + 0.004, this.wz(p.y));
       const ok = g.padOK(p.x, p.y);
       const c = st[b];
-      if (ok && isCrate(c)) { n++; const m = this.crates.get(c.id)!; if (m.userData.box) m.userData.box.material = stencilAll(crateMats(c, true), 0); }
+      if (ok && isCrate(c)) {
+        n++; lit.add(c.id);
+        const m = this.crates.get(c.id)!, box = m.userData.box as THREE.Mesh | undefined;
+        if (!box) continue;
+        box.material = stencilAll(crateMats(c, true), 0);
+        // just landed: flicker on (its own copy of the lit materials, so only this box flickers)
+        if (flicker && !this.litIds.has(c.id) && !this.fx.some(f => f.kind === 'flicker' && f.id === c.id)) {
+          const on = (box.material as THREE.MeshStandardMaterial[]).map(x => x.clone());
+          this.fx.push({ kind: 'flicker', id: c.id, t0: performance.now(), dur: FLICKER_MS, off: stencilAll(crateMats(c, false), 0), on,
+            ei: on.map(x => x.emissiveIntensity), gi: on.map(x => (typeof x.userData.glow === 'object' ? x.userData.glow.i : 1)) });
+        }
+      }
       pm.userData.ok = ok;
     }
+    // a box that left its pad mid-flicker stops flickering
+    this.fx = this.fx.filter(f => f.kind !== 'flicker' || lit.has(f.id));
+    this.litIds = lit;
     return n;
   }
   crateById(id: number): Crate {
@@ -389,14 +410,16 @@ export class View {
       found.push({ c, m: this.crates.get(c.id)! });
     }
     // the last crate down flares up first, then opens; the others follow one by one
-    const last = found.findIndex(f => f.c.id === this.lastDrop), pre = last >= 0 ? PRE_GLOW : 0;
+    // (if it's still flickering on, the flare waits until it's lit)
+    const last = found.findIndex(f => f.c.id === this.lastDrop), fl = this.fx.find(f => f.kind === 'flicker' && f.id === this.lastDrop);
+    const pre = last >= 0 ? PRE_GLOW + (fl ? Math.max(0, fl.t0 + fl.dur - now) : 0) : 0;
     if (last > 0) found.unshift(...found.splice(last, 1));
     found.forEach(({ c, m }, i) => {
       const burst = crateBurst(c), box: THREE.Mesh = m.userData.box;
       m.add(burst.root);
       let pulse;
       if (i === 0 && pre) { // its own copy of the materials, so only this crate flares
-        const mats = (box.material as THREE.MeshStandardMaterial[]).map(x => x.clone());
+        const mats = (stencilAll(crateMats(c, true), 0) as THREE.MeshStandardMaterial[]).map(x => x.clone());
         box.material = mats;
         pulse = { mats, ei: mats.map(x => x.emissiveIntensity), gi: mats.map(x => (x.userData.glow?.i ?? 1)) };
       }
@@ -475,6 +498,7 @@ export class View {
     for (const x of this.bursts) {
       x.b.root.visible = pn >= x.t0;
       if (x.pulse && pn < x.t0) { // the winning crate swells brighter, then opens at its brightest
+        if (pn >= x.t0 - PRE_GLOW) x.box.material = x.pulse.mats;
         const k = Math.sin(Math.max(0, 1 - (x.t0 - pn) / PRE_GLOW) * Math.PI / 2) ** 2;
         x.pulse.mats.forEach((m, j) => { m.emissiveIntensity = x.pulse!.ei[j] * (1 + 3 * k); if (m.userData.glow && typeof m.userData.glow === 'object') m.userData.glow.i = Math.round(x.pulse!.gi[j] * (1 + 2 * k) * 10) / 10; } /* steps of 0.1: each step is a cached glow material */);
       }
@@ -537,12 +561,23 @@ export class View {
       if (p >= 1) {
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
         if (f.kind === 'blink') for (const m of [f.lm, ...(f.lm.userData.links || [])]) m.emissiveIntensity = m.userData.base ?? 0.3;
+        if (f.kind === 'flicker') { const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined; if (box && box.material === f.on) box.material = stencilAll(crateMats(this.crateById(f.id), true), 0); f.on.forEach(m => m.dispose()); }
         return false;
       }
       if (f.kind === 'bump') { jolt += f.dir * Math.sin(p * Math.PI) * 0.09; spin += f.spin * Math.sin(p * Math.PI) * 8; }
       if (f.kind === 'judder') judder += Math.sin(p * Math.PI * 4) * (1 - p) * 0.09;
       if (f.kind === 'shake') { shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45; narrow = Math.max(narrow, Math.min(1, p * 6, (1 - p) * 4)); } // the eyes narrow while it shakes its head
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
+      if (f.kind === 'flicker') {
+        const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined, b = flickerAt(now - f.t0);
+        if (box && !this.bursts.some(x => x.box === box && x.pulse && now >= x.t0 - PRE_GLOW)) {
+          if (b < 0.05) box.material = f.off;
+          else {
+            box.material = f.on;
+            f.on.forEach((m, j) => { m.emissiveIntensity = f.ei[j] * b; if (typeof m.userData.glow === 'object') m.userData.glow.i = Math.round(f.gi[j] * b * 10) / 10; });
+          }
+        }
+      }
       if (f.kind === 'blink') { const k = Math.abs(Math.cos(p * Math.PI * 2)) * Math.sqrt(1 - p); /* full at once, a second flash, then fading */ f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k * (f.lm.userData.gain ?? 1); for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k * (m.userData.gain ?? 1); }
       if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
       return true;
