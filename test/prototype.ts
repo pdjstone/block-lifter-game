@@ -36,7 +36,8 @@ export interface Prototype {
 export function loadPrototype(): Prototype {
   const html = readFileSync(new URL('../prototype/index.html', import.meta.url), 'utf8');
   const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  const code = scripts[scripts.length - 1].trim().replace(/^\{/, '').replace(/\}$/, '');
+  let code = scripts[scripts.length - 1].trim().replace(/^\{/, '').replace(/\}$/, '');
+  if (process.env.SOLVE_LIMIT) code = code.replace('const SOLVE_LIMIT=2000000', 'const SOLVE_LIMIT=' + process.env.SOLVE_LIMIT);
   const ctx: Record<string, unknown> = { console, setTimeout, clearTimeout, setInterval, clearInterval, performance, URL, Blob, structuredClone };
   ctx.self = ctx;
   vm.createContext(ctx);
