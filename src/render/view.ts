@@ -24,7 +24,7 @@ type Fx = { t0: number; dur: number } & (
   | { kind: 'judder' | 'shake' | 'win' }
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
   | { kind: 'blink'; lm: THREE.MeshStandardMaterial }
-  | { kind: 'flicker'; id: number; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
+  | { kind: 'flicker'; id: number; steps: [number, number][]; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
 type SuccessResult = Extract<Result, { ok: true }>;
 
 /** the same material set to write ref into the stencil buffer wherever it's drawn (0: changed in place; else a copy, kept) */
@@ -46,10 +46,20 @@ const stencilAll = (ms: THREE.Material[], ref: number) => ms.map(m => stencil(m,
 
 /** how long the crate that completes a level glows before the crates open (ms) */
 const PRE_GLOW = 420;
-/** a box landing on its pad flickers on like a fluorescent tube: [ms from the start, brightness] steps, then steady */
-const FLICKER: [number, number][] = [[0, 0.5], [45, 0], [120, 0.8], [150, 0], [300, 0.35], [345, 0], [400, 1], [450, 0.15], [500, 0.7], [530, 0.85], [600, 1]];
-const FLICKER_MS = 620;
-const flickerAt = (t: number) => { let v = 0; for (const [at, b] of FLICKER) if (t >= at) v = b; return v; };
+/** a box landing on its pad flickers on like a fluorescent tube: a different pattern each time, as [ms from the start,
+ * brightness] steps (a few blinks of different lengths and strengths, sometimes a dim flutter), ending fully lit */
+function flickerSteps(): { steps: [number, number][]; dur: number } {
+  const r = (a: number, b: number) => a + Math.random() * (b - a), steps: [number, number][] = [];
+  let t = 0;
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 4); i < n; i++) {
+    steps.push([t, r(0.25, 1)]); t += r(18, 75); // a blink on...
+    steps.push([t, Math.random() < 0.25 ? r(0.08, 0.2) : 0]); t += r(25, 170); // ...and off (or nearly)
+  }
+  if (Math.random() < 0.6) for (let i = 0; i < 3; i++) { steps.push([t, r(0.55, 0.95)]); t += r(25, 55); } // a flutter as it catches
+  steps.push([t, 1]);
+  return { steps, dur: t + 20 };
+}
+const flickerAt = (steps: [number, number][], t: number) => { let v = 0; for (const [at, b] of steps) if (t >= at) v = b; return v; };
 export const TIMING = { drive: 190, turn: 230, lift: 170, reach: 170, grab: 150, drop: 170, undo: 150 };
 
 export class View {
@@ -275,7 +285,8 @@ export class View {
         // just landed: flicker on (its own copy of the lit materials, so only this box flickers)
         if (flicker && !this.litIds.has(c.id) && !this.fx.some(f => f.kind === 'flicker' && f.id === c.id)) {
           const on = (box.material as THREE.MeshStandardMaterial[]).map(x => x.clone());
-          this.fx.push({ kind: 'flicker', id: c.id, t0: performance.now(), dur: FLICKER_MS, off: stencilAll(crateMats(c, false), 0), on,
+          const { steps, dur } = flickerSteps();
+          this.fx.push({ kind: 'flicker', id: c.id, steps, t0: performance.now(), dur, off: stencilAll(crateMats(c, false), 0), on,
             ei: on.map(x => x.emissiveIntensity), gi: on.map(x => (typeof x.userData.glow === 'object' ? x.userData.glow.i : 1)) });
         }
       }
@@ -569,7 +580,7 @@ export class View {
       if (f.kind === 'shake') { shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45; narrow = Math.max(narrow, Math.min(1, p * 6, (1 - p) * 4)); } // the eyes narrow while it shakes its head
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
       if (f.kind === 'flicker') {
-        const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined, b = flickerAt(now - f.t0);
+        const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined, b = flickerAt(f.steps, now - f.t0);
         if (box && !this.bursts.some(x => x.box === box && x.pulse && now >= x.t0 - PRE_GLOW)) {
           if (b < 0.05) box.material = f.off;
           else {
