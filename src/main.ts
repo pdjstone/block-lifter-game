@@ -176,6 +176,18 @@ function showLevels(): void {
     b.title = pb ? `Done, your best ${pb} moves` : '';
   });
 }
+/* hold the Levels heading for 2 seconds to clear completed levels (and their best scores) in this browser */
+{
+  const h = $('lvlH'); let t: ReturnType<typeof setTimeout> | undefined;
+  Object.assign(h.style, { userSelect: 'none', webkitUserSelect: 'none', touchAction: 'none', transition: 'opacity .3s' });
+  const up = () => { clearTimeout(t); h.style.opacity = ''; };
+  h.addEventListener('pointerdown', e => {
+    e.preventDefault(); clearTimeout(t); h.style.opacity = '.5';
+    t = setTimeout(() => { h.style.opacity = ''; prog = {}; try { localStorage.setItem(PKEY, '{}'); } catch { /* blocked */ } showLevels(); say('Completed levels reset.'); }, 2000);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) h.addEventListener(ev, up);
+  h.addEventListener('contextmenu', e => e.preventDefault());
+}
 $('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1}</button>`).join('');
 $('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
 showLevels();
