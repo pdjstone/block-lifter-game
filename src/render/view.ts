@@ -205,7 +205,7 @@ export class View {
     }
     // fixed ramp halves never move either
     for (let y = 0; y < game.h; y++) for (let x = 0; x < game.w; x++) S.g[y][x].forEach((t, i) => {
-      if (typeof t !== 'string' || t === 'w') return;
+      if (typeof t !== 'string' || t === 'w' || t === 'e') return;
       const m = rampHalfModel(t[0] === 'H' ? 1 : 0); m.position.set(this.wx(x), i * HU, this.wz(y)); m.rotation.y = -+t[1] * Math.PI / 2; world.add(m);
     });
     this.padMeshes = [];
@@ -242,7 +242,7 @@ export class View {
   armBase(held: boolean, fork = this.vis.fork): number {
     const g = this.g, v = this.vis, B = this.bot, a = rad(v.ang), ux = Math.cos(a), uy = Math.sin(a);
     const bx = v.x + 0.5, by = v.y + 0.5, bz = g.surfaceAt(bx, by);
-    const fz = held ? Math.max(bz + fork, g.surfaceAt(bx + ux, by + uy)) - bz : fork;
+    const fz = held ? Math.max(bz + fork, g.loadSurfaceAt(bx + ux, by + uy, bz + fork)) - bz : fork;
     return B.root.position.y + B.turn.position.y + (fz * HU) + B.load.position.y + this.world.position.y;
   }
   placeCrate(c: Crate, x: number, y: number, layer: number): void {
@@ -369,7 +369,7 @@ export class View {
       return;
     }
     if (a === 'grab') { // put-down: the forks lower if they need to and the crate settles onto the stack
-      const c = P.held!, fx = S.x + DX[S.d], fy = S.y + DY[S.d], layer = S.g[fy][fx].length - 1, m = this.crates.get(c.id)!;
+      const c = P.held!, fx = S.x + DX[S.d], fy = S.y + DY[S.d], layer = S.g[fy][fx].findIndex(t => isCrate(t) && t.id === c.id), m = this.crates.get(c.id)!;
       const from = m.getWorldPosition(new THREE.Vector3()).y;
       this.placeCrate(c, fx, fy, layer);
       // the arms lower with the crate all the way down, even below their riding height (as when it's set down off
@@ -629,7 +629,7 @@ export class View {
     B.ghost.visible = B.ghost.opacity > 0.01;
     // the forks: a carried load rides at fork height, or on the slope in front if that's higher
     let fz = v.fork + judder;
-    if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.surfaceAt(bx + ux, by + uy)) - bz;
+    if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.loadSurfaceAt(bx + ux, by + uy, bz + v.fork)) - bz;
     if (this.relax) { this.lift *= 1 - Math.min(1, dt * 7); if (Math.abs(this.lift) < 1e-3) { this.lift = 0; this.relax = false; } }
     B.carriage.position.y = fz * HU + this.lift;
     // the carried crate's shadow on whatever is below it, darker and tighter the lower it rides

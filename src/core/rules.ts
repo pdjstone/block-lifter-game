@@ -3,7 +3,8 @@
 // (v1/test). Keep the two in step: a level must play and score the same in both.
 //
 // Directions: 0 N, 1 E, 2 S, 3 W. Heights are in blocks. A cell holds a stack, bottom first, of 'w' (wall) and
-// crate objects {id, s: symbol|null, r: rotation, ramp: 'lo'|'hi'|null, k: colour}.
+// crate objects {id, s: symbol|null, r: rotation, ramp: 'lo'|'hi'|null, k: colour}. A box pulled out from under a
+// wall or fixed ramp leaves an empty slot 'e' (the terrain above stays put); only a box can go back into it.
 
 import { toV2, type Level, type LevelV1 } from './format.ts';
 
@@ -22,8 +23,8 @@ export type Sym = 'arrow' | 'bar';
 export interface Crate { id: number; s: Sym | null; r: number; ramp: 'lo' | 'hi' | null; k: number }
 /** a fixed ramp half (lower L, upper H) facing uphill in direction R */
 export type FixedRamp = `${'L' | 'H'}${number}`;
-export type Item = 'w' | FixedRamp | Crate;
-const isFixed = (t: Item | undefined): t is FixedRamp => typeof t === 'string' && t !== 'w';
+export type Item = 'w' | 'e' | FixedRamp | Crate;
+const isFixed = (t: Item | undefined): t is FixedRamp => typeof t === 'string' && (t[0] === 'L' || t[0] === 'H');
 export interface State {
   x: number; y: number; z: number;
   /** facing 0 N, 1 E, 2 S, 3 W */
@@ -52,7 +53,7 @@ export const isCrate = (t: Item | undefined | null): t is Crate => typeof t === 
 
 /** a cell code from the level format (see format.ts), except pads: w, LR, HR, c, cK, aR, aRK, bR, bRK, lR, hR */
 export function decodeCell(c: string, id: number): Item {
-  if (c === 'w') return 'w';
+  if (c === 'w' || c === 'e') return c;
   if (/^[LH][0-3]$/.test(c)) return c as FixedRamp;
   if (c[0] === 'c') return { id, s: null, r: 0, ramp: null, k: +(c[1] || 0) };
   const s = ({ a: 'arrow', b: 'bar' } as Record<string, Sym>)[c[0]] || null;
@@ -139,6 +140,24 @@ export class Game {
     return R ? R.b + (R.part === 0 && d !== R.r ? 0.5 : R.part * 0.5) : this.top(x, y);
   }
 
+  /** an empty slot (left by a box pulled out from under terrain) at whole level lvl of this cell */
+  slotAt(x: number, y: number, lvl: number): boolean {
+    return this.inb(x, y) && Number.isInteger(lvl) && this.state.g[y][x][lvl] === 'e';
+  }
+  /** does this cell block a carried load at level lvl (a load can go into an empty slot at its level) */
+  blocksLoad(x: number, y: number, lvl: number, d = -1): boolean {
+    return this.loadH(x, y, d) > lvl && !this.slotAt(x, y, lvl);
+  }
+  /** a box at fork reach in front that can be pulled out from under a wall or fixed ramp (which stay put): its layer */
+  slotCrate(x: number, y: number, base: number): number {
+    const st = this.state.g[y][x], order = this.noLift ? [0] : [this.state.fork, 1 - this.state.fork];
+    for (const f of order) {
+      const i = base + f, above = st[i + 1];
+      if (Number.isInteger(i) && isCrate(st[i]) && (above === 'w' || isFixed(above))) return i;
+    }
+    return -1;
+  }
+
   /** height of a cell's edge on side m; a ramp's sides can't be crossed (null) */
   edgeH(x: number, y: number, m: number): number | null {
     const R = this.rampAt(x, y);
@@ -162,6 +181,12 @@ export class Game {
     if (!R) return this.top(x, y);
     const fx = px - x, fy = py - y, t = [1 - fy, fx, fy, 1 - fx][R.r];
     return R.b + R.part * 0.5 + 0.5 * Math.max(0, Math.min(1, t));
+  }
+
+  /** where a carried load at level lvl rests over a point: on the surface, or in an empty slot at its level */
+  loadSurfaceAt(px: number, py: number, lvl: number): number {
+    const r = Math.round(lvl);
+    return Math.abs(lvl - r) < 1e-6 && this.slotAt(Math.floor(px), Math.floor(py), r) ? r : this.surfaceAt(px, py);
   }
 
   /** one cell in direction m from (x,y): {to:[x,y,z]} or a refusal {why, cells} */
@@ -191,7 +216,7 @@ export class Game {
     return list.filter(([x, y]) => {
       const R = this.rampAt(x, y);
       if (!R0 && R && R.part === 0 && R.b === S.z && (x - S.x) * DX[R.r] + (y - S.y) * DY[R.r] === 1) return R.b > z + S.fork;
-      return this.loadH(x, y) > z + S.fork;
+      return this.blocksLoad(x, y, z + S.fork);
     });
   }
 
@@ -211,7 +236,7 @@ export class Game {
       const [x, y, z] = p.to;
       if (S.held) {
         const lx = x + DX[S.d], ly = y + DY[S.d];
-        if (this.loadH(lx, ly, S.d) > this.loadBase(x, y, z, S.d) + S.fork) return { why: 'load-hits', cells: [[lx, ly]], dir: k };
+        if (this.blocksLoad(lx, ly, this.loadBase(x, y, z, S.d) + S.fork, S.d)) return { why: 'load-hits', cells: [[lx, ly]], dir: k };
       }
       S.x = x; S.y = y; S.z = z;
       return null;
@@ -230,6 +255,7 @@ export class Game {
     if (a === 'lift') return this.apply(S.fork ? 'lower' : 'raise');
     if (a === 'raise') {
       if (S.fork >= MAXF) return { why: 'forks-top', cells: [] };
+      if (S.held && this.slotAt(fx, fy, this.baseNow() + S.fork)) return { why: 'load-under', cells: [[fx, fy]] }; // in a slot, under terrain
       S.fork++;
       return null;
     }
@@ -241,6 +267,14 @@ export class Game {
     }
     if (a === 'grab') {
       if (!this.inb(fx, fy)) return { why: S.held ? 'off-edge' : 'nothing', cells: [] };
+      if (S.held && this.rampEndOK() && this.slotAt(fx, fy, this.baseNow() + S.fork)) { // back into a slot
+        S.g[fy][fx][this.baseNow() + S.fork] = S.held; S.held = null; return null;
+      }
+      if (!S.held && this.rampEndOK()) { // pull a box out from under the terrain above it, which stays put
+        const base = this.baseNow(), st = S.g[fy][fx], t = st[st.length - 1], topIn = isCrate(t) && st.length - 1 - base >= 0 && st.length - 1 - base <= MAXF;
+        const slot = topIn ? -1 : this.slotCrate(fx, fy, base);
+        if (slot >= 0) { S.fork = slot - base; S.held = st[slot] as Crate; st[slot] = 'e'; return null; }
+      }
       if (this.fixedRampAt(fx, fy)) return { why: S.held ? 'onto-ramp' : 'fixed-ramp', cells: [[fx, fy]] };
       if (S.held && this.rampAt(fx, fy)) return { why: 'onto-slope', cells: [[fx, fy]] };
       if (!this.rampEndOK()) return { why: 'ramp-end', cells: [[fx, fy]] };
