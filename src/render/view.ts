@@ -24,7 +24,7 @@ type Fx = { t0: number; dur: number } & (
   | { kind: 'judder' | 'shake' | 'win' }
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
   | { kind: 'blink'; lm: THREE.MeshStandardMaterial }
-  | { kind: 'flicker'; id: number; steps: [number, number][]; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
+  | { kind: 'flicker'; id: number; out: boolean; ref: number; level: (t: number) => number; dim: number; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
 type SuccessResult = Extract<Result, { ok: true }>;
 
 /** the same material set to write ref into the stencil buffer wherever it's drawn (0: changed in place; else a copy, kept) */
@@ -60,6 +60,12 @@ function flickerSteps(): { steps: [number, number][]; dur: number } {
   return { steps, dur: t + 20 };
 }
 const flickerAt = (steps: [number, number][], t: number) => { let v = 0; for (const [at, b] of steps) if (t >= at) v = b; return v; };
+/** a box landing on its pad flickers on one time in FLICKER_ODDS; otherwise its glow fades in over FADE_IN ms.
+ * Taken off its pad, it fades out over FADE_OUT ms */
+const FLICKER_ODDS = 20, FADE_IN = 110, FADE_OUT = 300;
+/** how much darker a box is off its pad than on it (its lit colour is scaled by this as it fades) */
+const lumOf = (c: string) => { const v = new THREE.Color(c); return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b; };
+const dimOf = (k: number) => Math.min(1, lumOf(LOOK.crates[k][1]) / lumOf(LOOK.cratesOn[k][1]));
 export const TIMING = { drive: 190, turn: 230, lift: 170, reach: 170, grab: 150, drop: 170, undo: 150 };
 
 export class View {
@@ -282,20 +288,28 @@ export class View {
         const m = this.crates.get(c.id)!, box = m.userData.box as THREE.Mesh | undefined;
         if (!box) continue;
         box.material = stencilAll(crateMats(c, true), 0);
-        // just landed: flicker on (its own copy of the lit materials, so only this box flickers)
-        if (flicker && !this.litIds.has(c.id) && !this.fx.some(f => f.kind === 'flicker' && f.id === c.id)) {
-          const on = (box.material as THREE.MeshStandardMaterial[]).map(x => x.clone());
-          const { steps, dur } = flickerSteps();
-          this.fx.push({ kind: 'flicker', id: c.id, steps, t0: performance.now(), dur, off: stencilAll(crateMats(c, false), 0), on,
-            ei: on.map(x => x.emissiveIntensity), gi: on.map(x => (typeof x.userData.glow === 'object' ? x.userData.glow.i : 1)) });
+        // just landed: fade in quickly, now and then flicker on (its own copy of the lit materials, so only this box changes)
+        if (flicker && !this.litIds.has(c.id) && !this.fx.some(f => f.kind === 'flicker' && f.id === c.id && !f.out)) {
+          this.fx = this.fx.filter(f => f.kind !== 'flicker' || f.id !== c.id);
+          if (Math.random() < 1 / FLICKER_ODDS) { const { steps, dur } = flickerSteps(); this.glowFx(c, false, 0, dur, t => flickerAt(steps, t)); }
+          else this.glowFx(c, false, 0, FADE_IN, t => Math.min(1, t / FADE_IN));
         }
       }
       pm.userData.ok = ok;
     }
-    // a box that left its pad mid-flicker stops flickering
-    this.fx = this.fx.filter(f => f.kind !== 'flicker' || lit.has(f.id));
+    // a box that left its pad mid-flicker stops flickering (and one back on its pad stops fading out)
+    this.fx = this.fx.filter(f => f.kind !== 'flicker' || (f.out ? !lit.has(f.id) && f.ref === (S.held?.id === f.id ? BOT_STENCIL : 0) : lit.has(f.id)));
+    // just taken off its pad: fade out, a little slower than it came on
+    if (flicker) for (const id of this.litIds) if (!lit.has(id) && this.crates.get(id)?.userData.box)
+      this.glowFx(this.crateById(id), true, S.held?.id === id ? BOT_STENCIL : 0, FADE_OUT, t => 1 - Math.min(1, t / FADE_OUT));
     this.litIds = lit;
     return n;
+  }
+  /** a box's glow coming on (or going off), as level(ms) from 0 to 1, drawn with its own copy of the lit materials */
+  private glowFx(c: Crate, out: boolean, ref: number, dur: number, level: (t: number) => number): void {
+    const on = crateMats(c, true).map(x => setStencil(x.clone(), ref) as THREE.MeshStandardMaterial);
+    this.fx.push({ kind: 'flicker', id: c.id, out, ref, level, dim: dimOf(c.k || 0), t0: performance.now(), dur, on, off: stencilAll(crateMats(c, false), ref),
+      ei: on.map(x => x.emissiveIntensity), gi: on.map(x => (typeof x.userData.glow === 'object' ? x.userData.glow.i : 1)) });
   }
   crateById(id: number): Crate {
     const S = this.g.state;
@@ -572,7 +586,7 @@ export class View {
       if (p >= 1) {
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
         if (f.kind === 'blink') for (const m of [f.lm, ...(f.lm.userData.links || [])]) m.emissiveIntensity = m.userData.base ?? 0.3;
-        if (f.kind === 'flicker') { const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined; if (box && box.material === f.on) box.material = stencilAll(crateMats(this.crateById(f.id), true), 0); f.on.forEach(m => m.dispose()); }
+        if (f.kind === 'flicker') { const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined; if (box && (box.material === f.on || box.material === f.off)) box.material = stencilAll(crateMats(this.crateById(f.id), !f.out), f.ref); f.on.forEach(m => m.dispose()); }
         return false;
       }
       if (f.kind === 'bump') { jolt += f.dir * Math.sin(p * Math.PI) * 0.09; spin += f.spin * Math.sin(p * Math.PI) * 8; }
@@ -580,12 +594,12 @@ export class View {
       if (f.kind === 'shake') { shake += Math.sin(p * Math.PI * 6) * (1 - p * 0.7) * 0.45; narrow = Math.max(narrow, Math.min(1, p * 6, (1 - p) * 4)); } // the eyes narrow while it shakes its head
       if (f.kind === 'flash') f.mesh.material.opacity = 0.7 * (1 - p);
       if (f.kind === 'flicker') {
-        const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined, b = flickerAt(f.steps, now - f.t0);
+        const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined, b = f.level(now - f.t0);
         if (box && !this.bursts.some(x => x.box === box && x.pulse && now >= x.t0 - PRE_GLOW)) {
           if (b < 0.05) box.material = f.off;
           else {
             box.material = f.on;
-            f.on.forEach((m, j) => { m.emissiveIntensity = f.ei[j] * b; if (typeof m.userData.glow === 'object') m.userData.glow.i = Math.round(f.gi[j] * b * 10) / 10; });
+            f.on.forEach((m, j) => { m.emissiveIntensity = f.ei[j] * b; m.color.setScalar(f.dim + (1 - f.dim) * b); if (typeof m.userData.glow === 'object') m.userData.glow.i = Math.round(f.gi[j] * b * 10) / 10; });
           }
         }
       }
