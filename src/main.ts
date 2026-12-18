@@ -12,6 +12,9 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const LEVELS = Array.isArray(window.LEVELS) ? window.LEVELS : [];
 const view = new View($('stage'), { quality: 'high' });
 type Input = Action | 'undo';
+/** a solution from a link (&s=…), and whether Watch solution is playing it (the controls are off meanwhile) */
+let sharedSol: string | null = null, replaying = false, replayRun = 0;
+function setReplaying(on: boolean): void { replaying = on; document.body.classList.toggle('replaying', on); }
 let game: Game, idx = 0, busy = false, queued: Input | null = null, hold: Input | null = null, won = false;
 
 /** a level from outside the list being played (see playLevel), or null */
@@ -42,7 +45,8 @@ function hud(): void {
 
 /** one player action. Actions pressed during an animation wait their turn (one at a time). */
 /** one player action */
-async function act(a: Input): Promise<void> {
+async function act(a: Input, auto = false): Promise<void> {
+  if (replaying && !auto) return; // the controls are off while a solution plays
   if (won) return; // level complete: no more moves, and no undo either
   if (busy) { if (a !== hold) queued = a; return; } // a held move goes next anyway
   if (a === 'undo') {
@@ -115,6 +119,7 @@ const HOLDABLE: Input[] = ['fwd', 'back', 'left', 'right'];
 /** how the held move's next step moves: speeding up from rest (in), then cruising (lin) */
 let holdEase: Ease = 'in';
 function press(a: Input): void {
+  if (replaying) return;
   if (HOLDABLE.includes(a)) { hold = a; holdEase = 'in'; }
   act(a);
 }
@@ -198,6 +203,7 @@ try { mine = JSON.parse(localStorage.getItem(LSKEY) || 'null') || firstLevel(); 
 let tool: Tool = 'wall', edDir = 0, edHist: string[] = [];
 function setMode(m: Mode): void {
   mode = m;
+  setReplaying(false); watchLabel(false);
   document.body.classList.toggle('editing', m === 'edit');
   document.body.classList.toggle('mine', m === 'mine');
   document.body.classList.toggle('shared', m === 'shared');
@@ -354,28 +360,27 @@ function openLink(): boolean {
   const code = codeFrom(location.hash);
   if (!code) return false;
   try { shared = parseLevel(code); } catch { return false; }
-  replaying = false;
   try { const s = solutionFrom(location.hash); sharedSol = s ? decodeSolution(s) : null; parseSolution(sharedSol || ''); } catch { sharedSol = null; }
   $('watchSol').hidden = !sharedSol; watchLabel(false);
   playShared(shared);
   return true;
 }
 /* a link can carry a solution (&s=…): Watch solution plays it from the start; pressed again, it stops */
-let sharedSol: string | null = null, replaying = false;
 function watchLabel(stop: boolean): void { $('watchSol').innerHTML = stop ? 'Stop' : '<span class="lg">Watch solution</span><span class="sm">Solution</span>'; }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 $('watchSol').onclick = async () => {
   if (!shared || !sharedSol) return;
-  if (replaying) { replaying = false; return; }
+  if (replaying) { setReplaying(false); return; }
   playShared(shared);
-  replaying = true; watchLabel(true);
+  const run = ++replayRun;
+  setReplaying(true); watchLabel(true);
   await sleep(300);
   for (const a of parseSolution(sharedSol)) {
-    if (!replaying || won) break;
-    await act(a);
+    if (!replaying || won || run !== replayRun) break;
+    await act(a, true);
     while (busy) await sleep(20);
   }
-  replaying = false; watchLabel(false);
+  if (run === replayRun && replaying) { setReplaying(false); watchLabel(false); }
 };
 /* after a win: a link to this level with the moves just played */
 $('solLink').onclick = async () => {
