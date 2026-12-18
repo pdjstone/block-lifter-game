@@ -62,7 +62,9 @@ function flickerSteps(): { steps: [number, number][]; dur: number } {
 const flickerAt = (steps: [number, number][], t: number) => { let v = 0; for (const [at, b] of steps) if (t >= at) v = b; return v; };
 /** a box landing on its pad flickers on one time in FLICKER_ODDS; otherwise its glow fades in over FADE_IN ms.
  * Taken off its pad, it fades out over FADE_OUT ms */
-const FLICKER_ODDS = 20, FADE_IN = 110, FADE_OUT = 300;
+const FLICKER_ODDS = 20, FADE_IN = 110, FADE_OUT = 400;
+/** fading out: mostly off in the first 60ms, then the last of the glow dies away more slowly */
+const fadeOut = (t: number) => t < 60 ? 1 - 0.75 * t / 60 : 0.25 * (1 - Math.min(1, (t - 60) / (FADE_OUT - 60))) ** 1.5;
 /** how much darker a box is off its pad than on it (its lit colour is scaled by this as it fades) */
 const lumOf = (c: string) => { const v = new THREE.Color(c); return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b; };
 const dimOf = (k: number) => Math.min(1, lumOf(LOOK.crates[k][1]) / lumOf(LOOK.cratesOn[k][1]));
@@ -301,7 +303,7 @@ export class View {
     this.fx = this.fx.filter(f => f.kind !== 'flicker' || (f.out ? !lit.has(f.id) && f.ref === (S.held?.id === f.id ? BOT_STENCIL : 0) : lit.has(f.id)));
     // just taken off its pad: fade out, a little slower than it came on
     if (flicker) for (const id of this.litIds) if (!lit.has(id) && this.crates.get(id)?.userData.box)
-      this.glowFx(this.crateById(id), true, S.held?.id === id ? BOT_STENCIL : 0, FADE_OUT, t => 1 - Math.min(1, t / FADE_OUT));
+      this.glowFx(this.crateById(id), true, S.held?.id === id ? BOT_STENCIL : 0, FADE_OUT, fadeOut);
     this.litIds = lit;
     return n;
   }
