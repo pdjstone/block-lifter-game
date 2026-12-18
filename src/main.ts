@@ -1,10 +1,10 @@
 // Test page: the new game core and 3D view with keyboard and on-screen controls, a level picker and a HUD.
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
-import { Game, type Action } from './core/rules.ts';
+import { Game, ACODE, parseSolution, type Action } from './core/rules.ts';
 import { View, type Ease } from './render/view.ts';
 import { LOOK, usePalette } from './render/look.ts';
 import { toV1, toV2, type Level, type LevelV1 } from './core/format.ts';
-import { encodeLevel, decodeLevel, codeFrom } from './share.ts';
+import { encodeLevel, decodeLevel, codeFrom, encodeSolution, decodeSolution, solutionFrom } from './share.ts';
 import { applyTool, paintFloor, target, DIRTOOLS, MAXSIZE, N, type Tool, type Hit } from './editor.ts';
 
 /** an element the page is known to have */
@@ -354,9 +354,37 @@ function openLink(): boolean {
   const code = codeFrom(location.hash);
   if (!code) return false;
   try { shared = parseLevel(code); } catch { return false; }
+  replaying = false;
+  try { const s = solutionFrom(location.hash); sharedSol = s ? decodeSolution(s) : null; parseSolution(sharedSol || ''); } catch { sharedSol = null; }
+  $('watchSol').hidden = !sharedSol; watchLabel(false);
   playShared(shared);
   return true;
 }
+/* a link can carry a solution (&s=…): Watch solution plays it from the start; pressed again, it stops */
+let sharedSol: string | null = null, replaying = false;
+function watchLabel(stop: boolean): void { $('watchSol').innerHTML = stop ? 'Stop' : '<span class="lg">Watch solution</span><span class="sm">Solution</span>'; }
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+$('watchSol').onclick = async () => {
+  if (!shared || !sharedSol) return;
+  if (replaying) { replaying = false; return; }
+  playShared(shared);
+  replaying = true; watchLabel(true);
+  await sleep(300);
+  for (const a of parseSolution(sharedSol)) {
+    if (!replaying || won) break;
+    await act(a);
+    while (busy) await sleep(20);
+  }
+  replaying = false; watchLabel(false);
+};
+/* after a win: a link to this level with the moves just played */
+$('solLink').onclick = async () => {
+  let url = '';
+  try { url = shareLink(toV1(game.level)) + '&s=' + encodeSolution(game.actions.map(a => ACODE[a]).join('')); } catch { /* not encodable */ }
+  if (!url) { say("This level can't be put in a link", true); return; }
+  if (navigator.share) { navigator.share({ title: 'Lifter Bot solution', url }).catch(() => {}); return; }
+  try { await navigator.clipboard.writeText(url); say('Link with your solution copied.'); } catch { prompt('Copy this link', url); }
+};
 addEventListener('hashchange', () => { openLink(); });
 
 /* clicking the board in the editor: a click places (right-click erases); with the Floor tool, a drag paints */

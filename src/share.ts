@@ -106,3 +106,25 @@ export function codeFrom(text: string): string | null {
   if (m) return m[1];
   return /^[A-Za-z0-9_-]{4,}$/.test(text.trim()) ? text.trim() : null;
 }
+
+/* A solution can ride along after the level: "#l=<level>&s=<solution>". Each action is 3 bits, in the order of
+ * ACODE (F B L R G T U D), two to a base64url character; the first character is the count mod 2, so an odd count
+ * drops the last half character. */
+const ACTS = 'FBLRGTUD';
+export function encodeSolution(sol: string): string {
+  let s = String(sol.length % 2);
+  for (let i = 0; i < sol.length; i += 2) {
+    const a = ACTS.indexOf(sol[i]), b = i + 1 < sol.length ? ACTS.indexOf(sol[i + 1]) : 0;
+    if (a < 0 || b < 0) throw new Error('Bad action');
+    s += B64[(a << 3) | b];
+  }
+  return s;
+}
+export function decodeSolution(code: string): string {
+  const odd = code[0] === '1';
+  let s = '';
+  for (const ch of code.slice(1)) { const v = B64.indexOf(ch); if (v < 0) throw new Error('Not a solution code'); s += ACTS[v >> 3] + ACTS[v & 7]; }
+  return odd ? s.slice(0, -1) : s;
+}
+/** the solution code in a link, if there is one */
+export const solutionFrom = (text: string): string | null => text.match(/[#?&]s=([01][A-Za-z0-9_-]*)/)?.[1] ?? null;
