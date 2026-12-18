@@ -5,7 +5,7 @@ import type { LevelV1 } from './core/format.ts';
 
 export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 /** default size of a level without w/h, and the largest a level can be */
-export const N = 10, MAXSIZE = 20;
+export const N = 10, MAXSIZE = 20, MAXH = 5;
 
 export type Tool = 'floor' | 'wall' | 'crate' | 'mark' | 'ramp' | 'lo' | 'hi' | 'bot' | 'spin' | 'colour' | 'erase';
 /** tools that place something facing the editor's direction (R turns it) */
@@ -66,10 +66,10 @@ export function applyTool(L: LevelV1, tool: Tool, dir: number, x: number, y: num
   if (t === 'wall' && ri >= 0) {
     // a wall placed on a fixed ramp goes underneath it, raising both halves of the ramp by one
     const [rx, ry, rd] = ramps[ri], k2 = (rx + DX[rd]) + ',' + (ry + DY[rd]), a = cells[rx + ',' + ry] || [], b2 = cells[k2] || [];
-    if (a.length >= 4 || b2.length >= 4) err = 'Stacks go up to 4 high';
+    if (a.length >= MAXH || b2.length >= MAXH) err = 'Stacks go up to ' + MAXH + ' high';
     else { a.push('w'); b2.push('w'); cells[rx + ',' + ry] = a; cells[k2] = b2; }
   } else if (t === 'wall' || t === 'crate' || t === 'lo' || t === 'hi') {
-    err = ri >= 0 ? "Fixed ramps can't have things on top" : sloped ? "Can't stack on a sloped top" : botHere ? 'The bot starts here. Move it first' : st.length >= 4 ? 'Stacks go up to 4 high' : null;
+    err = ri >= 0 ? "Fixed ramps can't have things on top" : sloped ? "Can't stack on a sloped top" : botHere ? 'The bot starts here. Move it first' : st.length >= MAXH ? 'Stacks go up to ' + MAXH + ' high' : null;
     if (!err) { st.push(t === 'wall' ? 'w' : t === 'crate' ? 'c' : t[0] + dir); cells[k] = st; }
   } else if (t === 'ramp') {
     // try the chosen direction first; if the upper half doesn't fit that way, use the next direction clockwise that does
