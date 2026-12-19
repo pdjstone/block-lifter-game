@@ -145,14 +145,27 @@ for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('reset').addE
 $('nextBtn').onclick = () => { if (mode === 'mine') openEditor(); else if (mode === 'shared') $('copyShared').click(); else start(idx + 1); };
 
 /* ---------- drag the board to turn the view ---------- */
-let drag: { x: number; yaw: number; moved: boolean } | null = null;
+/* each swipe locks to one direction once it has moved a few pixels: mostly sideways turns the board (and the page
+ * doesn't scroll), mostly up or down scrolls the page (and the board doesn't turn) */
+let drag: { x: number; y: number; yaw: number; lock: '' | 'h' | 'v' } | null = null;
 const stage = $('stage');
-stage.addEventListener('pointerdown', e => { if (e.button === 0 && !(e.target as Element).closest('button')) { /* buttons on the board keep their clicks */ drag = { x: e.clientX, yaw: view.yawTo, moved: false }; stage.setPointerCapture(e.pointerId); } });
+function dragLock(cx: number, cy: number): void {
+  if (!drag || drag.lock) return;
+  const dx = cx - drag.x, dy = cy - drag.y;
+  if (Math.hypot(dx, dy) >= 5) drag.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v';
+}
+stage.addEventListener('pointerdown', e => { if (e.button === 0 && !(e.target as Element).closest('button')) { /* buttons on the board keep their clicks */ drag = { x: e.clientX, y: e.clientY, yaw: view.yawTo, lock: '' }; stage.setPointerCapture(e.pointerId); } });
 stage.addEventListener('pointermove', e => {
   if (!drag || paint) return;
-  if (!drag.moved && Math.abs(e.clientX - drag.x) > 6) drag.moved = true;
-  if (drag.moved) view.setYaw(drag.yaw - (e.clientX - drag.x) * 0.4, true);
+  dragLock(e.clientX, e.clientY);
+  if (drag.lock === 'h') view.setYaw(drag.yaw - (e.clientX - drag.x) * 0.4, true);
 });
+/* a sideways swipe keeps the page still (touchmove must not be passive for that) */
+stage.addEventListener('touchmove', e => {
+  if (!drag || paint || e.touches.length !== 1) return;
+  dragLock(e.touches[0].clientX, e.touches[0].clientY);
+  if (drag.lock === 'h' && e.cancelable) e.preventDefault();
+}, { passive: false });
 for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { drag = null; });
 
 /* ---------- level picker ---------- */
