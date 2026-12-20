@@ -198,8 +198,11 @@ export class View {
         let n = 0; while (st[i + n] === 'w') n++;
         // which neighbours' walls end at the same height, so the trim outlines the whole wall top at that level
         const top = i + n, flat = (dx: number, dy: number) => { const o = S.g[y + dy]?.[x + dx]; return !!o && o[top - 1] === 'w' && o[top] !== 'w'; };
-        const same = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]].reduce((m, [dx, dy], b) => m | (flat(dx, dy) ? 1 << b : 0), 0);
-        const m = wallModel(n, same); m.position.x = this.wx(x); m.position.y += i * HU; m.position.z = this.wz(y); world.add(m);
+        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]];
+        const same = dirs.reduce((m, [dx, dy], b) => m | (flat(dx, dy) ? 1 << b : 0), 0);
+        // and which have a wall beside each block, so a face's corner lines stop where it carries on into a wall beside it
+        const occ = [...Array(n)].map((_, j) => dirs.reduce((m, [dx, dy], b) => m | (S.g[y + dy]?.[x + dx]?.[i + j] === 'w' ? 1 << b : 0), 0));
+        const m = wallModel(n, same, occ); m.position.x = this.wx(x); m.position.y += i * HU; m.position.z = this.wz(y); world.add(m);
         i += n;
       }
     }

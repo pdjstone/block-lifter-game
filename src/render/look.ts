@@ -174,8 +174,10 @@ export function floorTile(): THREE.Group {
 }
 
 /** a column of n wall blocks. same: which neighbours' walls end at the same height (bits 1 north, 2 east, 4 south,
- * 8 west; 16 NE, 32 SE, 64 SW, 128 NW), so the cyan trim traces the outline of the whole wall top at that level */
-export function wallModel(n: number, same = 0): THREE.Mesh {
+ * 8 west; 16 NE, 32 SE, 64 SW, 128 NW), so the cyan trim traces the outline of the whole wall top at that level.
+ * occ[j]: which neighbours have a wall at the column's block j (same bits), so a face only shows a corner line at
+ * a height where it really turns a corner, not where it carries on into a lower or taller wall beside it */
+export function wallModel(n: number, same = 0, occ: number[] = []): THREE.Group {
   const top = M('wallTop' + same, () => mat('#ffffff', {
     // a dark joint, like the floor's, along each edge where another wall top of the same height carries on
     map: canvasTex('wallT' + (same & 15), (g, z) => {
@@ -217,17 +219,23 @@ export function wallModel(n: number, same = 0): THREE.Mesh {
     emap: canvasTex(`wallE${+trim}`, (g, z) => { g.fillStyle = '#000'; g.fillRect(0, 0, z, z); g.fillStyle = '#0f6e78'; if (trim) g.fillRect(0, 0, z, 5); }),
     emissive: '#ffffff', ei: 0.7, metal: 0.6, rough: 0.4,
   }));
-  // does the face on side d carry on into the next wall along (same height, and that wall's face on side d is open too)?
-  const on = (bit: number, diag: number) => !!(same & bit) && !(same & diag);
-  // faces: east, west, top, bottom, south, north; each face's texture runs left to right as seen from outside
-  const face = (bit: number, l: boolean, r: boolean) => sideM(!(same & bit), !l, !r);
-  // square-edged, so walls side by side or stacked read as one solid face with no joins
-  const m = mesh(rbox(1, n * HU, 1, 0), [
-    face(2, on(4, 32), on(1, 16)), face(8, on(1, 128), on(4, 64)), top, sideM(false, false, false),
-    face(4, on(8, 64), on(2, 32)), face(1, on(2, 16), on(8, 128)),
-  ]);
-  m.position.y = n * HU / 2;
-  return m;
+  // one block per level, square-edged, so walls side by side or stacked read as one solid face with no joins
+  const col = new THREE.Group(), geo = rbox(1, HU, 1, 0), hidden = sideM(false, false, false);
+  for (let j = 0; j < n; j++) {
+    const o = occ[j] ?? 0, last = j === n - 1;
+    // does the face carry on into the next wall along at this level (that wall's face on the same side is open too)?
+    const on = (bit: number, diag: number) => !!(o & bit) && !(o & diag);
+    // faces: east, west, top, bottom, south, north; each face's texture runs left to right as seen from outside.
+    // only the top block's faces carry the trim
+    const face = (bit: number, l: boolean, r: boolean) => sideM(last && !(same & bit), !l, !r);
+    const m = mesh(geo, [
+      face(2, on(4, 32), on(1, 16)), face(8, on(1, 128), on(4, 64)), last ? top : hidden, hidden,
+      face(4, on(8, 64), on(2, 32)), face(1, on(2, 16), on(8, 128)),
+    ]);
+    m.position.y = (j + 0.5) * HU;
+    col.add(m);
+  }
+  return col;
 }
 
 /** half of a fixed ramp (part 0 lower, 1 upper), one cell, rising north: a whole ramp is two cells long and one
