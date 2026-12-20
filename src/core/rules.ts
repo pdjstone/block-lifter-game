@@ -148,12 +148,14 @@ export class Game {
   blocksLoad(x: number, y: number, lvl: number, d = -1): boolean {
     return this.loadH(x, y, d) > lvl && !this.slotAt(x, y, lvl);
   }
-  /** a box at fork reach in front that can be pulled out from under a wall or fixed ramp (which stay put): its layer */
+  /** a box at fork reach in front that can be pulled out from under a wall or fixed ramp (which stay put), or from
+   * under an empty slot below one: its layer */
   slotCrate(x: number, y: number, base: number): number {
     const st = this.state.g[y][x], order = this.noLift ? [0] : [this.state.fork, 1 - this.state.fork];
     for (const f of order) {
       const i = base + f, above = st[i + 1];
-      if (Number.isInteger(i) && isCrate(st[i]) && (above === 'w' || isFixed(above))) return i;
+      // under terrain, or under an empty slot left by a box already pulled out from under it
+      if (Number.isInteger(i) && isCrate(st[i]) && (above === 'w' || above === 'e' || isFixed(above))) return i;
     }
     return -1;
   }
@@ -255,21 +257,26 @@ export class Game {
     if (a === 'lift') return this.apply(S.fork ? 'lower' : 'raise');
     if (a === 'raise') {
       if (S.fork >= MAXF) return { why: 'forks-top', cells: [] };
-      if (S.held && this.slotAt(fx, fy, this.baseNow() + S.fork)) return { why: 'load-under', cells: [[fx, fy]] }; // in a slot, under terrain
+      const lv = this.baseNow() + S.fork; // in a slot, under terrain, unless there's an empty slot above it too
+      if (S.held && this.slotAt(fx, fy, lv) && !this.slotAt(fx, fy, lv + 1)) return { why: 'load-under', cells: [[fx, fy]] };
       S.fork++;
       return null;
     }
     if (a === 'lower') {
       if (S.fork <= 0) return { why: 'forks-bottom', cells: [] };
-      if (S.held && this.baseNow() + S.fork - 1 < this.loadH(fx, fy, S.d)) return { why: 'load-resting', cells: [[fx, fy]] };
+      if (S.held && this.baseNow() + S.fork - 1 < this.loadH(fx, fy, S.d) && !this.slotAt(fx, fy, this.baseNow() + S.fork - 1))
+        return { why: 'load-resting', cells: [[fx, fy]] }; // (in a slot, it can lower into an empty slot below)
       S.fork--;
       return null;
     }
     if (a === 'grab') {
       if (!this.inb(fx, fy)) return { why: S.held ? 'off-edge' : 'nothing', cells: [] };
-      if (S.held && this.rampEndOK() && this.slotAt(fx, fy, this.baseNow() + S.fork)) { // back into a slot
-        S.g[fy][fx][this.baseNow() + S.fork] = S.held; S.held = null; return null;
+      const into = this.baseNow() + S.fork;
+      // back into a slot, unless the slot below it is empty too (the box would float)
+      if (S.held && this.rampEndOK() && this.slotAt(fx, fy, into) && !this.slotAt(fx, fy, into - 1)) {
+        S.g[fy][fx][into] = S.held; S.held = null; return null;
       }
+      if (S.held && this.slotAt(fx, fy, into)) return { why: 'too-high-to-drop', cells: [[fx, fy]] }; // the slot below is empty
       if (!S.held && this.rampEndOK()) { // pull a box out from under the terrain above it, which stays put
         const base = this.baseNow(), st = S.g[fy][fx], t = st[st.length - 1], topIn = isCrate(t) && st.length - 1 - base >= 0 && st.length - 1 - base <= MAXF;
         const slot = topIn ? -1 : this.slotCrate(fx, fy, base);

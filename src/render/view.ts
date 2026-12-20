@@ -639,7 +639,12 @@ export class View {
     const sh = this.loadShadow, load = B.load.children[0];
     if (S.held && load) {
       const p = load.getWorldPosition(new THREE.Vector3()), gx = p.x + g.w / 2, gy = p.z + g.h / 2, cx = Math.floor(gx), cy = Math.floor(gy);
-      const onFloor = g.floor.has(cx + ',' + cy), under = g.surfaceAt(gx, gy) * HU, gap = Math.max(0, p.y - under);
+      const onFloor = g.floor.has(cx + ',' + cy);
+      // the surface below the load: under terrain (in a slot), that's the top of what's under the slot, not the terrain's top
+      let surf = g.surfaceAt(gx, gy);
+      const st = onFloor ? S.g[cy][cx] : [];
+      if (surf * HU > p.y + 0.01 && Number.isInteger(surf)) { surf = Math.min(surf, Math.floor(p.y / HU + 0.01)); while (surf > 0 && st[surf - 1] === 'e') surf--; }
+      const under = surf * HU, gap = Math.max(0, p.y - under);
       sh.visible = onFloor;
       sh.position.set(p.x, under + 0.006, p.z);
       const q = new THREE.Euler().setFromQuaternion(load.getWorldQuaternion(new THREE.Quaternion()), 'YXZ'); sh.rotation.set(-Math.PI / 2, 0, q.y);
