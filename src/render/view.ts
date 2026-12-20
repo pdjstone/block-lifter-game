@@ -244,7 +244,7 @@ export class View {
    * does it; empty, at fork height (fork: the fork height to use, default as drawn now) */
   armBase(held: boolean, fork = this.vis.fork): number {
     const g = this.g, v = this.vis, B = this.bot, a = rad(v.ang), ux = Math.cos(a), uy = Math.sin(a);
-    const bx = v.x + 0.5, by = v.y + 0.5, bz = g.surfaceAt(bx, by);
+    const bx = v.x + 0.5, by = v.y + 0.5, bz = g.botSurfaceAt(bx, by, g.state.z);
     const fz = held ? Math.max(bz + fork, g.loadSurfaceAt(bx + ux, by + uy, bz + fork)) - bz : fork;
     return B.root.position.y + B.turn.position.y + (fz * HU) + B.load.position.y + this.world.position.y;
   }
@@ -613,7 +613,7 @@ export class View {
       return true;
     });
     const a = rad(v.ang + spin), ux = Math.cos(a), uy = Math.sin(a);
-    const bx = v.x + 0.5 + ux * jolt, by = v.y + 0.5 + uy * jolt, bz = g.surfaceAt(bx, by);
+    const bx = v.x + 0.5 + ux * jolt, by = v.y + 0.5 + uy * jolt, bz = g.botSurfaceAt(bx, by, g.state.z);
     B.root.position.set(this.wx(bx - 0.5), bz * HU + hop, this.wz(by - 0.5));
     B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl);
     B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);

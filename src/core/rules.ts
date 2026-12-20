@@ -4,7 +4,8 @@
 //
 // Directions: 0 N, 1 E, 2 S, 3 W. Heights are in blocks. A cell holds a stack, bottom first, of 'w' (wall) and
 // crate objects {id, s: symbol|null, r: rotation, ramp: 'lo'|'hi'|null, k: colour}. A box pulled out from under a
-// wall or fixed ramp leaves an empty slot 'e' (the terrain above stays put); only a box can go back into it.
+// wall or fixed ramp leaves an empty slot 'e' (the terrain above stays put); only a box can go back into it. The bot
+// can drive into a gap of two empty slots, one above the other.
 
 import { toV2, type Level, type LevelV1 } from './format.ts';
 
@@ -144,6 +145,15 @@ export class Game {
   slotAt(x: number, y: number, lvl: number): boolean {
     return this.inb(x, y) && Number.isInteger(lvl) && this.state.g[y][x][lvl] === 'e';
   }
+  /** a gap the bot can drive into at level lvl: two empty slots, one above the other, on something solid */
+  gapAt(x: number, y: number, lvl: number): boolean {
+    return this.slotAt(x, y, lvl) && this.slotAt(x, y, lvl + 1) && !this.slotAt(x, y, lvl - 1);
+  }
+  /** height the bot stands at over a point, when its level is z: the floor of a gap at that level, or the surface */
+  botSurfaceAt(px: number, py: number, z: number): number {
+    const r = Math.round(z);
+    return Math.abs(z - r) < 1e-6 && this.gapAt(Math.floor(px), Math.floor(py), r) ? r : this.surfaceAt(px, py);
+  }
   /** does this cell block a carried load at level lvl (a load can go into an empty slot at its level) */
   blocksLoad(x: number, y: number, lvl: number, d = -1): boolean {
     return this.loadH(x, y, d) > lvl && !this.slotAt(x, y, lvl);
@@ -192,10 +202,13 @@ export class Game {
   }
 
   /** one cell in direction m from (x,y): {to:[x,y,z]} or a refusal {why, cells} */
-  step(x: number, y: number, m: number): { to: [number, number, number] } | Refusal {
+  step(x: number, y: number, m: number, z = this.state.z): { to: [number, number, number] } | Refusal {
     const nx = x + DX[m], ny = y + DY[m];
     if (!this.inb(nx, ny)) return { why: 'edge', cells: [[nx, ny]] };
-    const a = this.edgeH(x, y, m), R = this.rampAt(nx, ny), b = this.edgeH(nx, ny, (m + 2) % 4);
+    // in a gap under terrain, the bot's level is the gap's floor, not the top of the stack
+    const a = this.gapAt(x, y, z) ? z : this.edgeH(x, y, m), R = this.rampAt(nx, ny);
+    if (a !== null && this.gapAt(nx, ny, a)) return { to: [nx, ny, a] }; // into a gap two slots high
+    const b = this.edgeH(nx, ny, (m + 2) % 4);
     if (a === null || b === null) {
       // across a wide slope: onto the same half of a ramp beside this one (same direction and height)
       const C = this.rampAt(x, y);
