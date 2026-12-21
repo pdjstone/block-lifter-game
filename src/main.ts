@@ -642,7 +642,8 @@ stage.addEventListener('pointermove', e => {
   if (edPress && Math.hypot(e.clientX - edPress.x, e.clientY - edPress.y) > 6) edPress.moved = true;
   const c = toolHit(e), tg = c && target(mine, tool, c, false);
   if (paint && c && paint.add !== game.inb(c.x, c.y) && !paint.cells.has(c.x + ',' + c.y)) { paint.cells.add(c.x + ',' + c.y); view.setPaint(paint.cells, paint.add); }
-  if (e.pointerType === 'mouse') view.setHover(tg, DIRTOOLS.includes(tool) ? edDir : null, !tg && !!c);
+  /* red where the click would take something away: no target, or the floor tool over an existing floor tile */
+  if (e.pointerType === 'mouse') view.setHover(tg, DIRTOOLS.includes(tool) ? edDir : null, (!tg && !!c) || (tool === 'floor' && !!c && game.inb(c.x, c.y)));
 });
 stage.addEventListener('pointerup', e => {
   if (mode !== 'edit' || !edPress) return;
