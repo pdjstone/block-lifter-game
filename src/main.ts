@@ -292,21 +292,30 @@ function buildLevelButtons(): void {
   showLevels();
   $('orderRow').hidden = !(editSet && reordered());
 }
-/* drag a level button (pointer events, so touch works too); it moves live among the others and drops where let go */
+/* drag a level button (pointer events). A mouse drags as soon as it moves; a finger must hold the button still for
+ * HOLD_MS first, so a swipe over the buttons still scrolls the page. The button moves live among the others. */
 let dragged = false;
 {
-  const box = $('lvls');
-  let drag: HTMLElement | null = null, sx = 0, sy = 0, moving = false;
+  const box = $('lvls'), HOLD_MS = 400;
+  let drag: HTMLElement | null = null, sx = 0, sy = 0, moving = false, touch = false, armed = false;
+  let holdT: ReturnType<typeof setTimeout> | undefined;
+  const begin = (id: number) => { moving = true; drag!.classList.add('dragging'); try { box.setPointerCapture(id); } catch { /* pointer gone */ } navigator.vibrate?.(15); };
   box.addEventListener('pointerdown', e => {
     const b = (e.target as HTMLElement).closest('button');
     if (!editSet || !b) return;
-    drag = b; sx = e.clientX; sy = e.clientY; moving = false; dragged = false;
+    drag = b; sx = e.clientX; sy = e.clientY; moving = false; dragged = false; touch = e.pointerType !== 'mouse'; armed = !touch;
+    clearTimeout(holdT);
+    if (touch) holdT = setTimeout(() => { if (drag) { armed = true; begin(e.pointerId); } }, HOLD_MS);
   });
+  /* once a finger drag has started, stop the page scrolling under it */
+  box.addEventListener('touchmove', e => { if (moving) e.preventDefault(); }, { passive: false });
+  box.addEventListener('contextmenu', e => { if (editSet) e.preventDefault(); });
   box.addEventListener('pointermove', e => {
     if (!drag) return;
     if (!moving) {
       if (Math.hypot(e.clientX - sx, e.clientY - sy) < 8) return;
-      moving = true; drag.classList.add('dragging'); box.setPointerCapture(e.pointerId);
+      if (!armed) { clearTimeout(holdT); drag = null; return; } // a finger moved before the hold: it's a scroll
+      begin(e.pointerId);
     }
     const over = [...box.querySelectorAll('button')].find(o => { const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom; });
     if (!over || over === drag) return;
@@ -314,12 +323,13 @@ let dragged = false;
     box.insertBefore(drag, all.indexOf(over) > all.indexOf(drag) ? over.nextSibling : over);
   });
   const end = () => {
+    clearTimeout(holdT);
     if (!drag) return;
-    const was = moving, d = drag; drag = null; d.classList.remove('dragging');
+    const was = moving, d = drag; drag = null; moving = false; d.classList.remove('dragging');
     if (!was) return;
     dragged = true; setTimeout(() => { dragged = false; }, 0);
-    const btns = [...box.querySelectorAll('button')];
-    const now = btns.map(b => LEVELS[+(b.dataset.i || 0)]);
+    const now = [...box.querySelectorAll('button')].map(b => LEVELS[+(b.dataset.i || 0)]);
+    if (now.every((L, i) => L === LEVELS[i])) return;
     order = now.map(L => L.id || '');
     try { localStorage.setItem(OKEY, JSON.stringify(order)); } catch { /* blocked */ }
     applyOrder();
