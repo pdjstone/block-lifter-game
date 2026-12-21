@@ -340,6 +340,7 @@ let dragged = false;
 /* dev mode only (Paul 2026-12-21): replays the bot's win spin and fist pump */
 $('cheerBtn').onclick = () => view.cheer(undefined, 'pump');
 $('jiveBtn').onclick = () => view.cheer(undefined, 'jive');
+$('dabBtn').onclick = () => view.cheer(undefined, 'dab');
 $('copyOrder').onclick = async () => {
   const text = 'Level order: ' + LEVELS.map((L, i) => `${i + 1}=${L.id}(was ${repoNum(i)})`).join(' ');
   try { await navigator.clipboard.writeText(text); say('Level order copied.'); } catch { say(text); }

@@ -467,7 +467,7 @@ export function botModel(): Bot {
   // win); its origin is the pod's middle, front along -z
   const podSides: THREE.Group[] = [];
   if (style === 'c') for (const [i, sx] of [[0, -1], [1, 1]] as const) {
-    const side = new THREE.Group(); side.position.set(sx * ARM_X, 0.04, -0.05); pods.add(side); podSides.push(side);
+    const side = new THREE.Group(); side.position.set(sx * ARM_X, 0.04, -0.05); side.rotation.order = 'ZYX'; pods.add(side); podSides.push(side); // tilt (x) first, then yaw, then lean (z)
     const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; side.add(pod);
     const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); ey.position.set(0, 0, -0.14); side.add(ey);
     const bk = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); bk.position.set(0, 0, 0.14); side.add(bk); armBacks.push(bk);
