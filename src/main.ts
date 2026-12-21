@@ -378,9 +378,12 @@ $('backEd').onclick = () => openEditor();
 $('editLvl').onclick = () => editLevel(idx);
 let revertArm = 0;
 $('revertLvl').onclick = () => {
-  const b = $('revertLvl');
-  if (performance.now() - revertArm > 3000) { revertArm = performance.now(); b.textContent = 'Tap again to revert'; setTimeout(() => { b.textContent = 'Revert'; }, 3000); return; }
-  revertArm = 0; b.textContent = 'Revert';
+  if (performance.now() - revertArm > 3000) {
+    revertArm = performance.now(); const msg = 'Tap Revert again to go back to the original level.'; say(msg);
+    setTimeout(() => { const t = $('tip'); if (t.textContent === msg) t.textContent = game.level.tip || ''; }, 3000);
+    return;
+  }
+  revertArm = 0;
   delete mods[LEVELS[idx].id!]; saveMods(); if (edIdx === idx) toMine();
   showLevels(); start(idx); say('Level ' + (idx + 1) + ' is back to the original.');
 };
