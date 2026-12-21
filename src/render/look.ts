@@ -274,7 +274,7 @@ export interface Bot {
   eyes: THREE.Group; lights: THREE.MeshStandardMaterial[]; eyeM: THREE.MeshStandardMaterial;
   /** the see-through outline, shown while something hides the bot */
   ghost: THREE.MeshBasicMaterial;
-  /** the eyes in the see-through outline: dark cut-outs, so you can tell which way the bot faces (opacity set by view.ts) */
+  /** the eyes in the see-through outline, a second layer of it, so you can tell which way the bot faces (opacity set by view.ts) */
   ghostEyes: THREE.MeshBasicMaterial;
 }
 /** the eye textures: one cell of a repeating pattern, white where lit; PITCH is one cell's size on the eye (world units) */
@@ -317,7 +317,7 @@ export function botModel(): Bot {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, // pulled forward, so the bot's own surface never counts as hiding it
     stencilWrite: true, stencilRef: BOT_STENCIL, stencilFunc: THREE.NotEqualStencilFunc,
     stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
-  const ghostEyesM = ghostM.clone(); ghostEyesM.color.set('#04070b');
+  const ghostEyesM = ghostM.clone(); // same colour, drawn over the outline, so the eyes show at twice its strength
   // turn colours: lights (blink on a turn) and side panels, left then right
   // the darker turn colour glows harder, so both sides look equally bright at rest and when they pulse
   // (balanced on each colour's strongest channel, so neither washes out to white when it flashes)

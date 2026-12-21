@@ -636,7 +636,7 @@ export class View {
     const hidden = this.botHidden(), op = B.ghost.opacity;
     B.ghost.opacity = op + ((hidden ? 0.4 : 0) - op) * 0.2;
     B.ghost.visible = B.ghost.opacity > 0.01;
-    B.ghostEyes.opacity = Math.min(1, B.ghost.opacity * 2.2); B.ghostEyes.visible = B.ghost.visible;
+    B.ghostEyes.opacity = B.ghost.opacity; B.ghostEyes.visible = B.ghost.visible;
     // the forks: a carried load rides at fork height, or on the slope in front if that's higher
     let fz = v.fork + judder;
     if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.loadSurfaceAt(bx + ux, by + uy, bz + v.fork)) - bz;
