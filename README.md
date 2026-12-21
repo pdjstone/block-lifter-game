@@ -96,7 +96,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-12.json` | 6×6 | Level 11's layout with arrow and double-arrow crates and pads | 38 moves |
 | `level-13.json` | 6×5 | Two ramps up onto walls; fetch a crate from a wall top and take a blue crate up to a blue pad in the corner. No Raise/Lower | 44 moves |
 | `level-14.json` | 7×5 | Two ramps over a wall; six crates (a coloured stack of three) to six pads, some coloured; no Raise/Lower | 122 moves (best found; at least 107) |
-| `level-15.json` | 9×9 | Four coloured arrow boxes in the corners to arrow pads on walls round a central block, reached by four ramps; boxes must be used to help turn each other; no Raise/Lower | not solved yet (Paul updated the pad colours; earlier version 136) |
+| `level-15.json` | 9×9 | Four coloured arrow boxes in the corners to arrow pads on walls round a central block, reached by four ramps; boxes must be used to help turn each other; no Raise/Lower | 128 moves (found offline: a search over box moves, then re-routed and merged; not proven) |
 | `level-16.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
 | `level-17.json` | 7×9 | Four coloured boxes on two stacks to four pads at the far ends of a long board, with ramps and wall steps; Raise/Lower needed | 56 moves (Paul's 64, its box moves re-ordered and re-routed offline; not proven) |
 | `level-18.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 57 moves (fewest possible) |
