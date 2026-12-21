@@ -23,20 +23,47 @@ function start(i: number): void {
   setMode('play');
   testLevel = null;
   idx = (i + LEVELS.length) % LEVELS.length;
-  game = new Game(LEVELS[idx]);
+  const mod = modOf(idx);
+  game = new Game(mod ? toV2(mod) : LEVELS[idx]);
   view.load(game);
   won = false; queued = null; busy = false;
   document.querySelectorAll('#lvls button').forEach((b, j) => b.setAttribute('aria-pressed', String(j === idx)));
   $('lift').style.visibility = game.noLift ? 'hidden' : '';
-  $('tip').textContent = LEVELS[idx].tip || '';
+  $('tip').textContent = game.level.tip || ''; $('tip').classList.remove('bad');
   hud();
 }
+/* ---------- editing the game's own levels (a hidden switch: hold the title for 2 seconds) ----------
+ * an edited level is kept in this browser by level id, apart from My level, and is played in place of the original
+ * until reverted. Its wins don't count towards progress. */
+const EKEY = 'lifterbot.editlevels', MKEY = 'lifterbot.mods.v1';
+let editSet = false, mods: Record<string, LevelV1> = {};
+try { editSet = localStorage.getItem(EKEY) === '1'; mods = JSON.parse(localStorage.getItem(MKEY) || '{}') || {}; } catch { /* nothing saved */ }
+function modOf(i: number): LevelV1 | null { const id = LEVELS[i]?.id; return (id && mods[id]) || null; }
+function saveMods(): void { try { localStorage.setItem(MKEY, JSON.stringify(mods)); } catch { /* storage full or blocked */ } }
+{
+  const h = document.querySelector('header h1') as HTMLElement; let t: ReturnType<typeof setTimeout> | undefined;
+  Object.assign(h.style, { userSelect: 'none', webkitUserSelect: 'none', touchAction: 'none', transition: 'opacity .3s' });
+  const up = () => { clearTimeout(t); h.style.opacity = ''; };
+  h.addEventListener('pointerdown', e => {
+    e.preventDefault(); clearTimeout(t); h.style.opacity = '.5';
+    t = setTimeout(() => {
+      h.style.opacity = ''; editSet = !editSet;
+      try { localStorage.setItem(EKEY, editSet ? '1' : '0'); } catch { /* blocked */ }
+      hud(); say(editSet ? 'Level editing is on: Edit level opens a copy of this level.' : 'Level editing is off.');
+    }, 2000);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) h.addEventListener(ev, up);
+  h.addEventListener('contextmenu', e => e.preventDefault());
+}
 function hud(): void {
-  $('hl').textContent = mode === 'mine' ? 'My level' : mode === 'shared' ? 'Shared level' : testLevel ? 'Test' : 'Level ' + (idx + 1);
+  const setLvl = mode === 'play' && !testLevel, edited = setLvl && !!modOf(idx);
+  document.body.classList.toggle('setlvl', setLvl && editSet);
+  document.body.classList.toggle('mod', edited && editSet);
+  $('hl').textContent = mode === 'mine' ? 'My level' : mode === 'shared' ? 'Shared level' : testLevel ? 'Test' : 'Level ' + (idx + 1) + (edited ? ' (edited)' : '');
   $('nextBtn').textContent = mode === 'mine' ? 'Back to editor' : mode === 'shared' ? 'Edit a copy' : 'Next level';
   $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
   $('mv').textContent = String(game.state.moves);
-  $('best').textContent = !testLevel && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
+  $('best').textContent = !testLevel && !edited && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
   $('win').hidden = !won;
   $<HTMLButtonElement>('undo').disabled = won || !game.history.length;
   $('grab').firstElementChild!.textContent = game.state.held ? 'Put down' : 'Pick up';
@@ -174,7 +201,7 @@ const PKEY = 'lifterbot.progress.v2';
 let prog: Record<string, number> = {};
 try { prog = JSON.parse(localStorage.getItem(PKEY) || '{}') || {}; } catch { /* no saved progress */ }
 function recordWin(): void {
-  const id = mode === 'play' && !testLevel && LEVELS[idx].id, moves = game.state.moves;
+  const id = mode === 'play' && !testLevel && !modOf(idx) && LEVELS[idx].id, moves = game.state.moves;
   if (!id || (prog[id] && prog[id] <= moves)) return;
   prog[id] = moves;
   try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch { /* storage full or blocked */ }
@@ -186,6 +213,7 @@ function showLevels(): void {
     const pb = prog[LEVELS[i].id || ''];
     b.textContent = String(i + 1) + (pb ? ' ✓' : '');
     b.classList.toggle('won', !!pb);
+    b.classList.toggle('mod', !!mods[LEVELS[i].id || '']);
     b.title = pb ? `Done, your best ${pb} moves` : '';
   });
 }
@@ -226,6 +254,14 @@ function firstLevel(): LevelV1 { const { id, best, solution, ...L } = toV1(LEVEL
 let mine: LevelV1;
 try { mine = JSON.parse(localStorage.getItem(LSKEY) || 'null') || firstLevel(); } catch { mine = firstLevel(); }
 let tool: Tool = 'wall', edDir = 0, edHist: string[] = [];
+/** the game level being edited (its index), or -1 for My level */
+let edIdx = -1;
+/** edit My level again (the game level being edited, if any, is already saved) */
+function toMine(): void {
+  if (edIdx < 0) return;
+  edIdx = -1; edHist = [];
+  try { mine = JSON.parse(localStorage.getItem(LSKEY) || 'null') || firstLevel(); } catch { mine = firstLevel(); }
+}
 function setMode(m: Mode): void {
   mode = m;
   setReplaying(false); watchLabel(false);
@@ -237,6 +273,7 @@ function setMode(m: Mode): void {
   $('mineBtn').setAttribute('aria-pressed', String(m === 'mine'));
   if (m !== 'edit') { view.setHover(null, null); view.setGhosts(0); view.setPaint([], true); say(''); }
   if (m !== 'play') document.querySelectorAll('#lvls button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  if (m !== 'play') { document.body.classList.remove('setlvl', 'mod'); }
 }
 /** a message under the board (the editor's notes and errors) */
 let sayT: ReturnType<typeof setTimeout> | undefined;
@@ -246,7 +283,12 @@ function say(msg: string, bad = false): void {
 }
 function saveMine(): void {
   if (mode === 'edit') mine.yaw = ((Math.round(view.yawTo) % 360) + 360) % 360;
-  try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
+  if (edIdx >= 0) { // kept only while it differs from the original
+    const id = LEVELS[edIdx].id!, same = canon(mine) === canon(original(edIdx));
+    if (same) delete mods[id]; else mods[id] = JSON.parse(JSON.stringify(mine));
+    saveMods(); showLevels();
+  }
+  else try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
   $<HTMLInputElement>('shareUrl').value = shareLink(mine);
 }
 /** show the level being edited (after every change) */
@@ -259,13 +301,33 @@ function showMine(keepView = true): boolean {
   $<HTMLInputElement>('tipIn').value = mine.tip || '';
   return true;
 }
-function openEditor(): void {
+function openEditor(): void { toMine(); enterEditor(); }
+/** edit a copy of game level i (its edited version if there is one) */
+function editLevel(i: number): void {
+  if (edIdx !== i) {
+    edIdx = i; edHist = [];
+    mine = JSON.parse(JSON.stringify(modOf(i) || original(i)));
+  }
+  enterEditor();
+  say('Editing level ' + (i + 1) + '. Your changes are kept in this browser, apart from My level.');
+}
+/** a level as text that's the same for the same level, whatever order its fields and cells were written in */
+function canon(L: LevelV1): string {
+  const sort = (v: unknown): unknown => Array.isArray(v) ? v.map(sort) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sort((v as Record<string, unknown>)[k])])) : v;
+  const V = toV2({ ...L, yaw: L.yaw ?? 45 }) as unknown as Record<string, unknown>;
+  for (const k of Object.keys(V)) if (V[k] == null || V[k] === false || V[k] === '') delete V[k];
+  const cells = V.cells as Record<string, string[]>; for (const k of Object.keys(cells)) if (!cells[k].length) delete cells[k];
+  return JSON.stringify(sort(V));
+}
+/** game level i as the editor holds it (v1, without its id, best and solution) */
+function original(i: number): LevelV1 { const { id, best, solution, ...L } = toV1(LEVELS[i]); void id; void best; void solution; return L; }
+function enterEditor(): void {
   setMode('edit');
   testLevel = null;
   if (!showMine(false)) { mine = BLANK(); showMine(false); }
   if (mine.yaw != null) view.setYaw(mine.yaw, true);
   saveMine(); setTool(tool); setDir(edDir);
-  say('Pick a tool and click the board.');
+  if (edIdx < 0) say('Pick a tool and click the board.');
 }
 function playMine(): void {
   setMode('mine');
@@ -310,9 +372,18 @@ $('edUndo').onclick = () => {
   mine = JSON.parse(L); showMine(); saveMine(); say('Undone.');
 };
 $('edBtn').onclick = () => openEditor();
-$('mineBtn').onclick = () => { if (mode === 'edit') saveMine(); playMine(); };
-$('testBtn').onclick = () => { saveMine(); playMine(); };
+$('mineBtn').onclick = () => { if (mode === 'edit') saveMine(); toMine(); playMine(); };
+$('testBtn').onclick = () => { saveMine(); if (edIdx >= 0) start(edIdx); else playMine(); };
 $('backEd').onclick = () => openEditor();
+$('editLvl').onclick = () => editLevel(idx);
+let revertArm = 0;
+$('revertLvl').onclick = () => {
+  const b = $('revertLvl');
+  if (performance.now() - revertArm > 3000) { revertArm = performance.now(); b.textContent = 'Tap again to revert'; setTimeout(() => { b.textContent = 'Revert'; }, 3000); return; }
+  revertArm = 0; b.textContent = 'Revert';
+  delete mods[LEVELS[idx].id!]; saveMods(); if (edIdx === idx) toMine();
+  showLevels(); start(idx); say('Level ' + (idx + 1) + ' is back to the original.');
+};
 $('liftOpt').onchange = e => {
   const on = (e.target as HTMLInputElement).checked;
   change(() => { if (on) delete mine.noLift; else mine.noLift = true; });
@@ -376,6 +447,7 @@ function playShared(L: LevelV1): void {
 }
 $('copyShared').onclick = () => {
   if (!shared) return;
+  toMine();
   edHist.push(JSON.stringify(mine));
   mine = JSON.parse(JSON.stringify(shared));
   openEditor();

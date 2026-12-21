@@ -50,7 +50,7 @@ button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
 #win{bottom:66px!important}
 #reset{background-image:linear-gradient(#e5484d55,#e5484d55);background-repeat:no-repeat;background-size:0% 100%}
 #reset.on{background-size:100% 100%;transition:background-size 1.2s linear}
-.lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}.lv button{padding:4px 2px;white-space:nowrap}.lv button.won{background:#1f4d2e;border-color:#2f7044;color:#e6f5ea}.lv button.won[aria-pressed=true]{background:var(--cy);color:#04201e;border-color:var(--cy)}
+.lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}.lv button{padding:4px 2px;white-space:nowrap}.lv button{position:relative;overflow:hidden}.lv button.mod::after{content:'';position:absolute;top:0;right:0;border-style:solid;border-width:0 12px 12px 0;border-color:transparent var(--acc) transparent transparent}.lv button.won{background:#1f4d2e;border-color:#2f7044;color:#e6f5ea}.lv button.won[aria-pressed=true]{background:var(--cy);color:#04201e;border-color:var(--cy)}
 .keys{font-size:13px;color:var(--mut);margin:8px 0 0}
 kbd{font:600 12px ui-monospace,Menlo,monospace;background:#272b33;border:1px solid var(--line);border-radius:5px;padding:0 5px}
 @media (hover:none),(pointer:coarse){.keys{display:none}}
@@ -65,7 +65,7 @@ body.editing #hud,body.editing #win{display:none}
 .sm{display:none}@media(max-width:860px){.hbtn .lg{display:none}.hbtn .sm{display:inline}.hbtn{padding:6px 12px}}
 @media(max-width:860px){.hbtn{order:1}header p{order:2;flex-basis:100%}}
 body.replaying .pad button,body.replaying #undo{opacity:.4;pointer-events:none}
-body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:none}
+body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:none}body:not(.setlvl) .setlvl-only,body:not(.mod) .mod-only{display:none}body.mod #revertLvl~#editLvl{margin-left:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tg h3{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -83,7 +83,7 @@ body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:n
 </style>
 </head>
 <body>
-<header><h1>Lifter Bot</h1><button id="testBtn" class="hot edit-only hbtn">Test this level</button><button id="backEd" class="hot mine-only hbtn">Edit level</button><button id="watchSol" class="shared-only hbtn" hidden></button><button id="copyShared" class="hot shared-only hbtn">Edit a copy</button><p>Guide the bot to pick up the boxes and place them onto the round pads.</p></header>
+<header><h1>Lifter Bot</h1><button id="testBtn" class="hot edit-only hbtn">Test this level</button><button id="backEd" class="hot mine-only hbtn">Edit level</button><button id="watchSol" class="shared-only hbtn" hidden></button><button id="copyShared" class="hot shared-only hbtn">Edit a copy</button><button id="revertLvl" class="setlvl-only mod-only hbtn">Revert</button><button id="editLvl" class="hot setlvl-only hbtn">Edit level</button><p>Guide the bot to pick up the boxes and place them onto the round pads.</p></header>
 <main>
   <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best" style="margin-left:8px"></span></div>
     <div id="viewBtns"><button data-a="camL" aria-label="Turn view left" title="Turn view (Q)">⟲</button><button data-a="camR" aria-label="Turn view right" title="Turn view (E)">⟳</button></div>
