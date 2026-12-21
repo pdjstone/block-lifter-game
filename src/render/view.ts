@@ -474,19 +474,25 @@ export class View {
     const w = this.host.clientWidth, h = this.host.clientHeight, g = this.game;
     if (!w || !h) return;
     this.renderer.setSize(w, h); this.composer.setSize(w, h); this.bloomComposer.setSize(w, h);
-    let maxH = 1;
-    for (const row of g.state.g) for (const st of row) maxH = Math.max(maxH, st.length + 1);
+    // the floor tiles, each as a column from under the floor to above its stack (room for the bot or a raised box), so a
+    // board with holes or an odd shape is fitted by the tiles it has, not by its bounding rectangle
+    const cols: [number, number, number][] = [];
+    for (const k of g.floor) {
+      const [x, y] = k.split(',').map(Number);
+      cols.push([x - g.w / 2, y - g.h / 2, Math.max((g.state.g[y][x].length + 1) * HU, 1.2) + 0.1]);
+    }
     // the board's size on screen at each of the four snapped views; the camera fits the largest, so it doesn't zoom as it turns
     let bw = 0, bh = 0; this.fitCy = [];
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 4 + k * Math.PI / 2, rx = Math.cos(a), rz = -Math.sin(a);
       const ux = -Math.sin(a) * Math.sin(EL), uy = Math.cos(EL), uz = -Math.cos(a) * Math.sin(EL);
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-      for (const X of [-g.w / 2, g.w / 2]) for (const Z of [-g.h / 2, g.h / 2]) for (const Y of [-0.5, Math.max(maxH * HU, 1.2) + 0.1]) {
+      for (const [cx, cz, top] of cols) for (const X of [cx, cx + 1]) for (const Z of [cz, cz + 1]) for (const Y of [-0.5, top]) {
         const px = X * rx + Z * rz, py = X * ux + Y * uy + Z * uz;
         x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
       }
-      bw = Math.max(bw, x1 - x0); bh = Math.max(bh, y1 - y0); this.fitCy.push((y0 + y1) / 2);
+      // the camera stays centred across the board's middle
+      bw = Math.max(bw, 2 * Math.max(-x0, x1)); bh = Math.max(bh, y1 - y0); this.fitCy.push((y0 + y1) / 2);
     }
     const asp = w / h, m = 1.06; let vw = bw * m, vh = bh * m;
     if (vw / vh > asp) vh = vw / asp; else vw = vh * asp;
