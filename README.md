@@ -37,7 +37,7 @@ Pick-ups and put-downs each count as one move. Driving, turning and Raise/Lower 
 
 ## Level designer
 
-Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R turns the placement direction (shown as a white arrow on the board), Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
+Press **Edit level** to build a level on the same board. Pick a tool and click a cell to place on top of it. Right-click, or use Erase, to remove the top item. R or the mouse wheel turns the placement direction (shown as an arrow on the board), and clicking a placed ramp, ramp box or the bot with its tool turns it, Z undoes an edit and Q/E rotate the camera. **Test this level** switches to play with your layout.
 
 **Check level** runs a solver that uses the real rules and reports the fewest moves, or that there's no solution. **Play solution** then plays it back. **Copy best solution** copies `{"level":…,"moves":N,"solution":"FFLRG…"}` (F fwd, B back, L left, R right, G pick up/put down, T raise/lower toggle, U raise, D lower).
 
@@ -98,7 +98,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-17.json` | 7×8 | Four coloured boxes on two stacks to four pads, two on two-high walls near the stacks and two at the far end past a ramp; Raise/Lower needed | 78 moves (Paul's 96, its box moves re-routed and merged offline; not proven) |
 | `level-18.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 55 moves (fewest possible) |
 | `level-19.json` | 6×6 | Eight arrow boxes to eight arrow pads on the walls around the edge, each facing the right way; Raise/Lower needed | 86 moves (Paul's 112, its box moves re-routed and merged offline; not proven) |
-| `level-20.json` | 9×9 | Pinwheel of four ramps: each arm ends in a wall with a coloured arrow box under a plain box; eight boxes to eight pads round the middle; Raise/Lower needed | 121 moves (Paul's 195, its box moves re-routed and merged offline; not proven) |
+| `level-20.json` | 9×9 | Pinwheel of four ramps: each arm ends in a wall with two coloured boxes stacked on it; eight boxes to eight coloured pads round the middle; Raise/Lower needed | 106 moves (Paul's 195 on the arrow version, box moves re-routed and merged offline; not proven) |
 | `level-21.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
 | `level-22.json` | 8×5 | Seven pads, some coloured, three up on wall tops reached by a ramp; stacked coloured crates | 71 moves (best found; at least 48) |
 | `level-23.json` | 5×5 | Four coloured arrow crates on corner walls; build a ramp from the two ramp crates to fetch them; no Raise/Lower | 109 moves (Paul's 125, shortened offline; not proven) |

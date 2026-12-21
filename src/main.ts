@@ -474,7 +474,8 @@ function setTool(t: Tool): void {
 }
 /** with the Floor tool, a finger drag on the board paints instead of scrolling the page */
 function paintable(): void { $('stage').classList.toggle('paint', mode === 'edit' && tool === 'floor'); }
-function setDir(d: number): void { edDir = (d + 4) % 4; $('dirBtn').firstElementChild!.textContent = 'Facing ' + 'NESW'[edDir]; if (mode === 'edit' && lastHover.c) showHover(); }
+/** the facing for tools that have one: R or the mouse wheel turns it, and clicking a placed piece turns that piece */
+function setDir(d: number): void { edDir = (d + 4) % 4; if (mode === 'edit' && lastHover.c) showHover(); }
 /** make a change to the level, keeping the old one for undo; f returns an error to refuse it (the level is put back) */
 function change(f: () => string | void | null | undefined, cell?: [number, number]): void {
   const before = JSON.stringify(mine), err = f();
@@ -492,7 +493,6 @@ function edKey(e: KeyboardEvent, k: string): void {
   else if ((k === 'q' || k === 'e' || k === 'h' || k === 'l') && !e.repeat) { camDown(k === 'e' || k === 'l' ? 1 : -1); e.preventDefault(); }
 }
 document.querySelectorAll<HTMLElement>('[data-tool]').forEach(b => { b.onclick = () => setTool(b.dataset.tool as Tool); });
-$('dirBtn').onclick = () => setDir(edDir + 1);
 $('edUndo').onclick = () => {
   const L = edHist.pop();
   if (!L) { say('Nothing to undo', true); return; }
