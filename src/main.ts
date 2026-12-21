@@ -434,11 +434,10 @@ $('clearBtn').onclick = () => {
   if (performance.now() - clearArm > 3000) { clearArm = performance.now(); b.textContent = 'Click again to clear'; setTimeout(() => { b.textContent = 'Clear board'; }, 3000); return; }
   change(() => { mine = BLANK(); }); b.textContent = 'Clear board'; clearArm = 0; say('Board cleared. Undo brings it back.');
 };
-/** links point at the game on GitHub Pages, wherever this copy of it is running */
-const PAGES = 'https://pdjstone.github.io/lifter-bot/';
 /** n: the number of the game level this is an edit of, so the link says which level it's meant to replace */
 function shareLink(L: LevelV1, n?: number): string {
-  const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : PAGES;
+  /* links point at this page itself, wherever it is served from */
+  const base = location.origin + location.pathname;
   try { return base + '#l=' + encodeLevel(L) + (n ? '&n=' + n : ''); } catch { return ''; }
 }
 $('copyBtn').onclick = async () => {
