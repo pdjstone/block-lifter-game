@@ -223,9 +223,9 @@ export class View {
     this.flashes = new THREE.Group(); world.add(this.flashes);
     world.add(this.loadShadow);
     // the stencil buffer tells the outline what hides the bot: everything writes 0 where it's drawn, the bot writes 1
-    world.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m !== this.bot.ghost) stencil(m, 0); });
+    world.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) if (m !== this.bot.ghost && m !== this.bot.ghostEyes) stencil(m, 0); });
     // (the bot's own materials are its alone, so they change in place: its eyes and lights keep animating)
-    this.bot.root.traverse(o => { if (o instanceof THREE.Mesh && o.material !== this.bot.ghost) for (const m of [o.material].flat()) setStencil(m, BOT_STENCIL); });
+    this.bot.root.traverse(o => { if (o instanceof THREE.Mesh && o.material !== this.bot.ghost && o.material !== this.bot.ghostEyes) for (const m of [o.material].flat()) setStencil(m, BOT_STENCIL); });
     if (!keepView) { this.yaw = this.yawTo = typeof game.level.yaw === 'number' ? game.level.yaw : 45; }
     this.sync();
     this.resize();
@@ -264,7 +264,7 @@ export class View {
   /** a carried crate draws as part of the bot (stencil 1) and gets the outline too; set down, it's back to normal */
   carried(m: THREE.Group, on: boolean): void {
     m.traverse(o => {
-      if (!(o instanceof THREE.Mesh) || o.material === this.bot.ghost) return;
+      if (!(o instanceof THREE.Mesh) || o.material === this.bot.ghost || o.material === this.bot.ghostEyes) return;
       if (on && !o.userData.ghost) {
         o.userData.ghost = new THREE.Mesh(o.geometry, this.bot.ghost); o.userData.ghost.renderOrder = 5; o.userData.ghost.userData.isGhost = true;
       }
@@ -636,6 +636,7 @@ export class View {
     const hidden = this.botHidden(), op = B.ghost.opacity;
     B.ghost.opacity = op + ((hidden ? 0.4 : 0) - op) * 0.2;
     B.ghost.visible = B.ghost.opacity > 0.01;
+    B.ghostEyes.opacity = Math.min(1, B.ghost.opacity * 2.2); B.ghostEyes.visible = B.ghost.visible;
     // the forks: a carried load rides at fork height, or on the slope in front if that's higher
     let fz = v.fork + judder;
     if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.loadSurfaceAt(bx + ux, by + uy, bz + v.fork)) - bz;
@@ -696,7 +697,7 @@ export class View {
     const hits = this.ray.intersectObjects(this.world.children.filter(o => !skip.has(o)), true);
     const cell = (x: number, z: number) => [Math.floor(x + g.w / 2), Math.floor(z + g.h / 2)] as const;
     for (const h of hits) {
-      if (!h.face || (h.object as THREE.Mesh).material === B.ghost) continue;
+      if (!h.face || (h.object as THREE.Mesh).material === B.ghost || (h.object as THREE.Mesh).material === B.ghostEyes) continue;
       let o: THREE.Object3D | null = h.object; while (o && o !== B.root) o = o.parent;
       if (o === B.root) return { x: g.state.x, y: g.state.y };
       const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), p = h.point;

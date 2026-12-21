@@ -274,6 +274,8 @@ export interface Bot {
   eyes: THREE.Group; lights: THREE.MeshStandardMaterial[]; eyeM: THREE.MeshStandardMaterial;
   /** the see-through outline, shown while something hides the bot */
   ghost: THREE.MeshBasicMaterial;
+  /** the eyes in the see-through outline: dark cut-outs, so you can tell which way the bot faces (opacity set by view.ts) */
+  ghostEyes: THREE.MeshBasicMaterial;
 }
 /** the eye textures: one cell of a repeating pattern, white where lit; PITCH is one cell's size on the eye (world units) */
 const EYE_PITCH: Record<string, [number, number]> = { led: [0.034, 0.034], grid: [0.03, 0.03], scan: [1, 0.022], mask: [0.03, 0.052] };
@@ -315,6 +317,7 @@ export function botModel(): Bot {
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8, // pulled forward, so the bot's own surface never counts as hiding it
     stencilWrite: true, stencilRef: BOT_STENCIL, stencilFunc: THREE.NotEqualStencilFunc,
     stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
+  const ghostEyesM = ghostM.clone(); ghostEyesM.color.set('#04070b');
   // turn colours: lights (blink on a turn) and side panels, left then right
   // the darker turn colour glows harder, so both sides look equally bright at rest and when they pulse
   // (balanced on each colour's strongest channel, so neither washes out to white when it flashes)
@@ -347,6 +350,7 @@ export function botModel(): Bot {
       const eyeMs: [THREE.Mesh, number][] = [];
       for (const [i, a0] of [[0, Math.PI + 2 * st], [1, Math.PI - 10 * st]] as const) {
         const e = mesh(new THREE.LatheGeometry(eyeP, 32, a0, 8 * st), lights[i], false, false); head.add(e); eyeMs.push([e, a0]);
+        const ge = new THREE.Mesh(e.geometry, ghostEyesM); ge.renderOrder = 6; e.add(ge); e.userData.ghostEye = ge; // over the outline
       }
       // blinking and narrowing: the eye keeps to the dome's curve, opening from a line across its middle
       const len = eyeP.slice(1).map((q, j) => q.distanceTo(eyeP[j])), total = len.reduce((a, b) => a + b);
@@ -366,7 +370,7 @@ export function botModel(): Bot {
         const d0 = total * (0.5 - o / 2), d1 = total * (0.5 + o / 2), ds = Array.from({ length: 13 }, (_, k) => d0 + (d1 - d0) * k / 12);
         let acc = 0; for (const l of len.slice(0, -1)) { acc += l; if (acc > d0 + 1e-4 && acc < d1 - 1e-4) ds.push(acc); }
         const pts = ds.sort((a, b) => a - b).map(at);
-        const [e, a0] = eyeMs[i]; e.geometry.dispose(); e.geometry = new THREE.LatheGeometry(pts, 32, a0, 8 * st);
+        const [e, a0] = eyeMs[i]; e.geometry.dispose(); e.geometry = e.userData.ghostEye.geometry = new THREE.LatheGeometry(pts, 32, a0, 8 * st);
         if (tex) eyeUV(e.geometry as THREE.LatheGeometry, ds.sort((a, b) => a - b).map(d => d - total / 2), 32, 8 * st, LOOK.eyeTex);
       });
       // lit from within: flat glow rather than shading, so no bands show across the curve
@@ -472,7 +476,7 @@ export function botModel(): Bot {
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
-  return { setEyes: (o: number, r?: number) => setEyes(o, r), root, turn, body, head, carriage, arms, pods, armBacks, load, eyes, lights, eyeM, ghost: ghostM };
+  return { setEyes: (o: number, r?: number) => setEyes(o, r), root, turn, body, head, carriage, arms, pods, armBacks, load, eyes, lights, eyeM, ghost: ghostM, ghostEyes: ghostEyesM };
 }
 
 /* ---------- level complete: each crate on its pad opens its two flaps and sends up a beam of light ---------- */
