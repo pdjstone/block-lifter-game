@@ -1,13 +1,10 @@
 # Block Lifter
 
-An isometric grid puzzle game prototype. A small futuristic lifter bot drives around a 10×10 warehouse floor, picks up crates, raises and lowers its forks, and turns while carrying a load. Ramps lead up to raised decks, and some crates must be delivered to matching pads.
+An isometric grid puzzle game. A small futuristic lifter bot drives around a 10×10 warehouse floor, picks up crates, raises and lowers its forks, and turns while carrying a load. Ramps lead up to raised decks, and some crates must be delivered to matching pads.
 
 ## Play
 
-This branch holds **v1**, a rewrite in TypeScript and Three.js with polished 3D graphics, sound and a short tutorial (in progress; see the spec in the project). The original prototype is in [prototype/](prototype/) until the level editor has been redone in v1.
-
-- **v1:** open `index.html` (it loads `game.js` and `levels/levels.js`; no server needed).
-- **Prototype:** open `prototype/index.html`. It loads `prototype/levels-v1.js`, the same levels in the old format. Served over https (e.g. GitHub Pages) it is an installable app (PWA): `manifest.webmanifest`, `icons/` and the service worker `sw.js`, all in `prototype/`. The service worker fetches the game's files network-first, so an online visit always gets the latest version and refreshes the offline copy; offline, the cached copy is used. Bump `CACHE` in `sw.js` only if you need to throw the old cache away.
+This is **v1**, written in TypeScript and Three.js. Open `index.html` (it loads `game.js` and `levels/levels.js`; no server needed). The original single-file prototype was removed on 2026-12-21 (it's in the git history); its game script is kept in `test/prototype-rules.js` for the tests and the solver only.
 
 ## Development (v1)
 
@@ -15,19 +12,19 @@ This branch holds **v1**, a rewrite in TypeScript and Three.js with polished 3D 
 npm install
 npm run build       # src/ -> game.js and index.html (esbuild); node build.ts --single makes dist/single.html
 npm run typecheck   # tsc
-npm test            # the game rules against the prototype's own code, on every level
+npm test            # the game rules against the old prototype's rules, on every level
 npm run levels      # after adding or changing a level: see Levels below
 ```
 
-Source: `src/core/` the rules and the level format, with no browser code; `src/render/` the Three.js view (`look.ts` models and materials, `view.ts` scene, camera and animation); `src/main.ts` the page. `npm test` loads the prototype's game code headless and checks, on every level, that each known solution wins in its move count in both, and that thousands of random moves leave both in exactly the same state. `node test/solve.ts <level.json>` runs the prototype's solver headless. Node 22.18 or later runs the TypeScript directly.
+Source: `src/core/` the rules and the level format, with no browser code; `src/render/` the Three.js view (`look.ts` models and materials, `view.ts` scene, camera and animation); `src/main.ts` the page. `npm test` loads the old prototype's game code (`test/prototype-rules.js`) headless and checks, on every level, that each known solution wins in its move count in both, and that thousands of random moves leave both in exactly the same state. `node test/solve.ts <level.json>` runs the prototype's solver headless. Node 22.18 or later runs the TypeScript directly.
 
 ## Controls
 
 | Key | Action |
 | --- | --- |
 | Arrow keys / WASD | Drive forward/back, turn left/right 90° |
-| J or Enter | Pick up / put down (the prototype: Space) |
-| K or Shift | Raise / lower forks, a toggle (the prototype: R or F) |
+| J or Enter | Pick up / put down |
+| K or Shift | Raise / lower forks, a toggle |
 | Q / E or H / L | Rotate camera to the next 90° view |
 | Drag the board | Turn the camera freely (in the editor: a plain click places; with Floor tile use right-drag or Shift+drag) |
 | Hold X (2 s) | Reset level |
@@ -62,7 +59,7 @@ Level text format (JSON), version 2:
 
 Directions are 0 N, 1 E, 2 S, 3 W. Everything on a cell is in its stack, bottom first. Cell codes: `w` wall; `c` crate, `aN` arrow crate, `bN` double-arrow crate; `lN` / `hN` movable ramp crate, lower / upper piece; `LN` / `HN` fixed ramp, lower / upper half; `p:<crate>` a pad that needs that crate (N = direction; for ramps, uphill). A crate's colour is an optional last digit (0 orange, the default, 1 blue, 2 pink, 3 teal): `c2`, `a13`. So `p:c1` is a plain blue pad and `p:a12` a pink arrow pad facing east. A crate only fills a pad of its own colour, and of its symbol and direction where the pad has one (a double arrow either way round). A pad sits on its cell's walls, before any crates: `["w","p:c","c3"]` is an orange pad on a wall with a teal crate on it. A fixed ramp is two halves, the upper next to the lower uphill, at the same height. `"noLift": true` turns off Raise/Lower for that level (set with the checkbox in the designer).
 
-The prototype's designer still reads and writes version 1, which kept fixed ramps in `"ramps":[[x,y,dir]]` (the lower cell) and pads in `"pads":[[x,y,symbol?,dir?,colour?]]` (symbol `arrow` or `bar`). v1 and `npm run levels` read it too and convert it.
+Version 1 of the format (the old prototype's, and still My level's in the browser) kept fixed ramps in `"ramps":[[x,y,dir]]` (the lower cell) and pads in `"pads":[[x,y,symbol?,dir?,colour?]]` (symbol `arrow` or `bar`). v1 and `npm run levels` read it too and convert it.
 
 ## Levels
 
@@ -74,7 +71,7 @@ The game loads them from `levels/levels.js`, which bundles the JSON files so it 
 npm run levels
 ```
 
-It rewrites each file in version 2 and the standard layout (one cell per line), gives a new level its id, checks each level's `"solution"`, and rebuilds `levels/levels.js` and `prototype/levels-v1.js`.
+It rewrites each file in version 2 and the standard layout (one cell per line), gives a new level its id, checks each level's `"solution"`, and rebuilds `levels/levels.js`.
 
 Each level file can carry an optional `"best"` (fewest moves, as found by Check level), shown during play, and `"solution"`, a solution in exactly that many moves (the action letters of Copy best solution). Optional `"yaw"` is the camera angle in degrees the level opens at (the editor saves the angle you leave it at; default 45), and optional `"tip"` is a line of text shown, with a short flash, when the level starts.
 

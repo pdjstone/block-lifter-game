@@ -5,11 +5,11 @@
 //   can be renumbered or reordered (by renaming the files) without mixing up anyone's ticks. Never change or reuse one;
 // - checks each level's "solution" fills every pad in exactly "best" moves;
 // - bundles the levels into levels/levels.js for the game (it works opened straight from disk, where fetch() is
-//   blocked), and into prototype/levels-v1.js in the old format for the prototype;
-// - points index.html and prototype/index.html at the new bundles (?v=hash), so no browser or cache keeps old levels.
+//   blocked);
+// - points index.html at the new bundle (?v=hash), so no browser or cache keeps old levels.
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash, randomInt } from 'node:crypto';
-import { toV1, toV2, type Level, type LevelV1 } from '../src/core/format.ts';
+import { toV2, type Level, type LevelV1 } from '../src/core/format.ts';
 import { Game, parseSolution } from '../src/core/rules.ts';
 
 const root = new URL('../', import.meta.url), at = (p: string) => new URL(p, root);
@@ -60,6 +60,5 @@ const bundle = (path: string, data: unknown, page: string, src: string) => {
   writeFileSync(at(page), html.replace(re, `src="${src}?v=${v}"`));
 };
 bundle('levels/levels.js', levels, 'index.html', 'levels/levels.js');
-bundle('prototype/levels-v1.js', levels.map(toV1), 'prototype/index.html', 'levels-v1.js');
-console.log(`Wrote ${levels.length} levels to levels/levels.js and prototype/levels-v1.js`);
+console.log(`Wrote ${levels.length} levels to levels/levels.js`);
 if (bad) process.exit(1);

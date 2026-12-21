@@ -1,4 +1,4 @@
-// Loads the prototype's own game code (prototype/index.html) headless in node, to test the game core against it.
+// Loads the old prototype's own game code (test/prototype-rules.js) headless in node, to test the game core against it.
 // The DOM stubs are the ones the prototype uses to run its solver in a Web Worker.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -34,9 +34,8 @@ export interface Prototype {
 }
 
 export function loadPrototype(): Prototype {
-  const html = readFileSync(new URL('../prototype/index.html', import.meta.url), 'utf8');
-  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  let code = scripts[scripts.length - 1].trim().replace(/^\{/, '').replace(/\}$/, '');
+  const src = readFileSync(new URL('./prototype-rules.js', import.meta.url), 'utf8').replace(/^\/\*[\s\S]*?\*\/\n/, '');
+  let code = src.trim().replace(/^\{/, '').replace(/\}$/, '');
   if (process.env.SOLVE_LIMIT) code = code.replace('const SOLVE_LIMIT=2000000', 'const SOLVE_LIMIT=' + process.env.SOLVE_LIMIT);
   const ctx: Record<string, unknown> = { console, setTimeout, clearTimeout, setInterval, clearInterval, performance, URL, Blob, structuredClone };
   ctx.self = ctx;
