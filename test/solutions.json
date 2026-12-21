@@ -41,7 +41,7 @@
   "solutions": [
    {
     "moves": 24,
-    "solution": "RGLFFLGLFLFFRGLFFLGLFLFFRGLFFLGLFLFFRGLFFLG",
+    "solution": "LFFLGLFFLGLFLFFRGLFFLGLFLFFRGLFFLGLFLFFRGLFFLG",
     "source": "prototype solver (exact)",
     "proven": true
    }
