@@ -88,7 +88,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-04.json` | 6×6 | Four crates in a central square, one pad in each corner; no Raise/Lower | 24 moves |
 | `level-05.json` | 4×4 | Three crates along the top row, three pads along the bottom, one narrow gap | 34 moves |
 | `level-06.json` | 8×5 | Three coloured crates in a row, carried round a wall to pads in a different colour order; no Raise/Lower | 66 moves |
-| `level-07.json` | 6×6 | Level 04's corner layout with coloured crates and pads; no Raise/Lower | 45 moves (best found; at least 39) |
+| `level-07.json` | 6×6 | Level 04's corner layout with coloured crates and pads; no Raise/Lower | 45 moves (best found, with a solution; at least 39) |
 | `level-08.json` | 4×4 | Level 02's layout with arrow crates and arrow pads (hardest of all 4,096 arrow combinations) | 18 moves |
 | `level-09.json` | 3×10 | Four coloured arrow crates down a one-wide corridor beside a wall to matching pads, with a two-wide passing place; no Raise/Lower | 48 moves |
 | `level-10.json` | 4×8 | Narrow corridor, four crates moved up a column of pads | 37 moves |
@@ -97,7 +97,7 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-13.json` | 6×5 | Two ramps up onto walls; fetch a crate from a wall top and take a blue crate up to a blue pad in the corner. No Raise/Lower | 44 moves |
 | `level-14.json` | 7×5 | Two ramps over a wall; six crates (a coloured stack of three) to six pads, some coloured; no Raise/Lower | 122 moves (best found; at least 107) |
 | `level-15.json` | 9×9 | Four coloured arrow boxes in the corners to arrow pads on walls round a central block, reached by four ramps; boxes must be used to help turn each other; no Raise/Lower | 128 moves (found offline: a search over box moves, then re-routed and merged; not proven) |
-| `level-16.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
+| `level-16.json` | 5×5 | Coloured arrow and double-arrow boxes in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
 | `level-17.json` | 7×9 | Four coloured boxes on two stacks to four pads at the far ends of a long board, with ramps and wall steps; Raise/Lower needed | 56 moves (Paul's 64, its box moves re-ordered and re-routed offline; not proven) |
 | `level-18.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 57 moves (fewest possible) |
 | `level-19.json` | 6×6 | Eight arrow boxes to eight arrow pads on the walls around the edge, each facing the right way; Raise/Lower needed | 86 moves (Paul's 112, its box moves re-routed and merged offline; not proven) |

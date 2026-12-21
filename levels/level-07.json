@@ -3,7 +3,7 @@
   "v": 2,
   "w": 6,
   "h": 6,
-  "bot": [1,2,2],
+  "bot": [4,5,1],
   "cells": {
     "0,0": ["p:c"],
     "2,0": ["w"],
@@ -23,6 +23,7 @@
     "5,5": ["p:c3"]
   },
   "noLift": true,
-  "yaw": 21,
-  "best": 45
+  "yaw": 35,
+  "best": 45,
+  "solution": "LFFLGLGRFGBGRFFRBBBRFFFLFFGBBLFFFFLGRBRFFFRFFRGLBBGLBBBLBBLBBRGBLFFFLGLFFFFLFGFGLFGBLFFFLGRBBLBLFFRGFFLG"
 }

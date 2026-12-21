@@ -76,9 +76,9 @@
   "best": 45,
   "solutions": [
    {
-    "moves": 47,
-    "solution": "LGLGRFGBGLBBLBBBLBBBRFFGBBLFFFFLGLFLFFFLBBLGLBBGLBBBLBBLBBRGBLFFFLGLFFLFGBRFGLFLBLGFFLGLFFGFGLFLBLGFFLG",
-    "source": "prototype solver (quick)",
+    "moves": 45,
+    "solution": "LFFLGLGRFGBGRFFRBBBRFFFLFFGBBLFFFFLGRBRFFFRFFRGLBBGLBBBLBBLBBRGBLFFFLGLFFFFLFGFGLFGBLFFFLGRBBLBLFFRGFFLG",
+    "source": "level file (Paul update 2026-12-21)",
     "proven": false
    }
   ]
@@ -125,9 +125,9 @@
   "solutions": [
    {
     "moves": 33,
-    "solution": "RGFFGLGFFRRBLGLBBBRGLFFGBBLFFGBBBRGLFLBLGLGBLFFRGLBBBRG",
-    "source": "prototype solver (exact)",
-    "proven": true
+    "solution": "GFFGLGFFRRBLGLBBBRGLFFGBBLFFGBBBRGLFLBLGLGBLFFRGLBBBRG",
+    "source": "level file (Paul update 2026-12-21)",
+    "proven": false
    }
   ]
  },
@@ -137,9 +137,9 @@
   "solutions": [
    {
     "moves": 38,
-    "solution": "RGFFFRRGLBRGRRRGLBRGBBLGLBBBRGLFFGBBLFFGBBBRGLFLBLGLGBLFFRGLBBBRG",
-    "source": "prototype solver (exact)",
-    "proven": true
+    "solution": "GFFFRRGLBRGRRRGLBRGBBLGLBBBRGLFFGBBLFFGBBBRGLFLBLGLGBLFFRGLBBBRG",
+    "source": "level file (Paul update 2026-12-21)",
+    "proven": false
    }
   ]
  },
@@ -149,9 +149,9 @@
   "solutions": [
    {
     "moves": 44,
-    "solution": "LFFGBRFGLBBBLBLBBBLFRGRFRBBBLFGLBBBLGBLBBRGRGBBLFGBLBBBLBRGLBRFFFFFRGLBBBBBLFLBBBLGBLLG",
-    "source": "prototype solver (exact)",
-    "proven": true
+    "solution": "LLFFGBRFGLBBBLBLBBBLFRGRFRBBBLFGLBBBLGBLBBRGRGBBLFGBLBBBLBRGLBRFFFFFRGLBBBBBLFLBBBLGBLLG",
+    "source": "level file (Paul update 2026-12-21)",
+    "proven": false
    }
   ]
  },
@@ -161,8 +161,8 @@
   "solutions": [
    {
     "moves": 122,
-    "solution": "BBLLGBLLGBBRGFLFFFFFGBBBBBLFRFFGBBRFLFFFFGBBBBLFRFFFFFGBBBBBRFLFFFGBBBLFGBRFFGBBLFLBBBLFLFFFLGRBBBLFRBGBBLBRFFGBRGLFFGBRGLFFGBBBBLFFRFLGLFLFFLFFFFFGBRGLFFLGRBRGLBBBBBLFRFFGBBLBRFFFFFFLFFLFRGLBLFFLBBBBRGLBBLFRFFGBBLBLBBBBLGRFLLFFFLG",
-    "source": "prototype solver (quick)",
+    "solution": "RRBBLLGBLLGBBRGFLFFFFFGBBBBBLFRFFGBBRFLFFFFGBBBBLFRFFFFFGBBBBBRFLFFFGBBBLFGBRFFGBBLFLBBBLFLFFFLGRBBBLFRBGBBLBRFFGBRGLFFGBRGLFFGBBBBLFFRFLGLFLFFLFFFFFGBRGLFFLGRBRGLBBBBBLFRFFGBBLBRFFFFFFLFFLFRGLBLFFLBBBBRGLBBLFRFFGBBLBLBBBBLGRFLLFFFLG",
+    "source": "level file (Paul update 2026-12-21)",
     "proven": false
    }
   ]
@@ -173,7 +173,7 @@
   "solutions": [
    {
     "moves": 21,
-    "solution": "FFLBBLGTFRGLBLFFLBBBBLFFRGTLBRGLFLBLGLLGLFLFFLFFFFLFFFFLFLGLGBBRGRG",
+    "solution": "BBLFFRGTFRGLBLFFLBBBBLFFRGTLBRGLFLBLGLLGLFLFFLFFFFLFFFFLFLGLGBBRGRG",
     "source": "prototype solver (exact)",
     "proven": true
    }
