@@ -362,10 +362,24 @@ function playLevel(L: Level): void {
 type Mode = 'play' | 'edit' | 'mine' | 'shared';
 let mode: Mode = 'play';
 const LSKEY = 'lifterbot.level.v1';
-const BLANK = (): LevelV1 => ({ v: 1, w: 5, h: 5, bot: [0, 4, 0], cells: {}, ramps: [], pads: [] });
-function firstLevel(): LevelV1 { const { id, best, solution, ...L } = toV1(LEVELS[0]); void id; void best; void solution; return L; }
+/** the editor starts from an empty 5×5 board with the bot in the middle */
+const BLANK = (): LevelV1 => ({ v: 1, w: 5, h: 5, bot: [2, 2, 0], cells: {}, ramps: [], pads: [] });
+/** My level is only kept (and its button shown) once it has been edited: a blank board, or the old default copy of
+ * level 1, with or without the view turned, doesn't count */
+function unedited(L: LevelV1): boolean {
+  const c = canon({ ...L, yaw: 45 });
+  return c === canon({ ...BLANK(), yaw: 45 }) || (LEVELS.length > 0 && c === canon({ ...original(0), yaw: 45 }));
+}
+function loadMine(): LevelV1 {
+  try { const L = JSON.parse(localStorage.getItem(LSKEY) || 'null'); if (L && !unedited(L)) return L; } catch { /* nothing saved */ }
+  return BLANK();
+}
+function showMineBtn(): void {
+  const has = !unedited(mine) || mode === 'mine';
+  $('mineBtn').style.display = has ? '' : 'none'; $('edBtn').style.gridColumn = has ? '' : '1 / -1';
+}
 let mine: LevelV1;
-try { mine = JSON.parse(localStorage.getItem(LSKEY) || 'null') || firstLevel(); } catch { mine = firstLevel(); }
+mine = loadMine();
 let tool: Tool = 'wall', edDir = 0, edHist: string[] = [];
 /** the game level being edited (its index), or -1 for My level */
 let edIdx = -1;
@@ -373,7 +387,7 @@ let edIdx = -1;
 function toMine(): void {
   if (edIdx < 0) return;
   edIdx = -1; edHist = [];
-  try { mine = JSON.parse(localStorage.getItem(LSKEY) || 'null') || firstLevel(); } catch { mine = firstLevel(); }
+  mine = loadMine();
 }
 function setMode(m: Mode): void {
   mode = m;
@@ -401,7 +415,8 @@ function saveMine(): void {
     if (same) delete mods[id]; else mods[id] = JSON.parse(JSON.stringify(mine));
     saveMods(); showLevels();
   }
-  else try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
+  else try { if (unedited(mine)) localStorage.removeItem(LSKEY); else localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
+  if (edIdx < 0) showMineBtn();
   $<HTMLInputElement>('shareUrl').value = shareLink(mine, edIdx >= 0 ? repoNum(edIdx) : undefined);
 }
 /** show the level being edited (after every change) */
@@ -656,7 +671,7 @@ stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHove
 stage.addEventListener('pointercancel', () => { paint = null; edPress = null; view.setPaint([], true); });
 stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
-applyOrder(true);
+applyOrder(true); showMineBtn();
 if (!openLink()) {
   const q = new URLSearchParams(location.search).get('level');
   if (q || !restorePlay()) start(Math.max(0, +(q || 1) - 1));
