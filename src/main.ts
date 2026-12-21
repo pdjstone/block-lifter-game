@@ -396,7 +396,6 @@ $('clearBtn').onclick = () => {
   if (performance.now() - clearArm > 3000) { clearArm = performance.now(); b.textContent = 'Click again to clear'; setTimeout(() => { b.textContent = 'Clear board'; }, 3000); return; }
   change(() => { mine = BLANK(); }); b.textContent = 'Clear board'; clearArm = 0; say('Board cleared. Undo brings it back.');
 };
-$('sampleBtn').onclick = () => { change(() => { mine = firstLevel(); }); say('Level 1 copied in. Undo brings your level back.'); };
 /** links point at the game on GitHub Pages, wherever this copy of it is running */
 const PAGES = 'https://pdjstone.github.io/block-lifter-game/';
 function shareLink(L: LevelV1): string {
