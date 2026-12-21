@@ -67,6 +67,7 @@ function hud(): void {
   const yours = setLvl && !edited ? prog[LEVELS[idx].id || ''] : 0, doable = setLvl && !edited && LEVELS[idx].best;
   $('best').textContent = [doable ? 'doable in ' + doable : '', yours ? 'your best ' + yours : ''].filter(Boolean).join(' · ');
   $('win').hidden = !won;
+  $('solLink').style.display = mode === 'mine' || edited ? '' : 'none'; // not for the game's own or shared levels
   $<HTMLButtonElement>('undo').disabled = won || !game.history.length;
   $('grab').firstElementChild!.textContent = game.state.held ? 'Put down' : 'Pick up';
   $('lift').firstElementChild!.textContent = game.state.fork ? 'Lower' : 'Raise';
@@ -490,7 +491,7 @@ $('watchSol').onclick = async () => {
 /* after a win: a link to this level with the moves just played */
 $('solLink').onclick = async () => {
   let url = '';
-  try { url = shareLink(toV1(game.level)) + '&s=' + encodeSolution(game.actions.map(a => ACODE[a]).join('')); } catch { /* not encodable */ }
+  try { url = shareLink(toV1(game.level), mode === 'play' && !testLevel ? idx + 1 : undefined) + '&s=' + encodeSolution(game.actions.map(a => ACODE[a]).join('')); } catch { /* not encodable */ }
   if (!url) { say("This level can't be put in a link", true); return; }
   if (navigator.share) { navigator.share({ title: 'Lifter Bot solution', url }).catch(() => {}); return; }
   try { await navigator.clipboard.writeText(url); say('Link with your solution copied.'); } catch { prompt('Copy this link', url); }
