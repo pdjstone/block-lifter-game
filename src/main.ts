@@ -111,6 +111,8 @@ addEventListener('keydown', e => {
   if (mode === 'edit') { edKey(e, k); return; }
   if (k === 'q' || k === 'e') { if (!e.repeat) camDown(k === 'e' ? 1 : -1); e.preventDefault(); return; }
   if (k === 'enter' && won) { $('nextBtn').click(); return; }
+  // otherwise Enter would press whichever button has focus, often the last level button clicked, restarting the level
+  if (k === 'enter') { e.preventDefault(); return; }
   const a = KEYS[k];
   if (!a) return;
   e.preventDefault();
