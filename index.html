@@ -20,8 +20,8 @@ main{max-width:1240px;margin:auto;padding:0 16px 24px;display:grid;grid-template
 #stage{position:relative;height:min(68vh,680px,max(320px,90vw));border-radius:16px;overflow:hidden;background:#0c0f17;touch-action:pan-y;cursor:grab}
 #stage canvas{display:block;width:100%;height:100%}
 @media(max-width:860px){#stage{margin:0 -8px;border-radius:0}} /* on phones the board runs edge to edge */
-#hud{position:absolute;left:16px;top:12px;display:flex;align-items:baseline;gap:6px;pointer-events:none;text-shadow:0 1px 6px #0008;color:var(--mut)}
-#hud b{font:700 30px/1 'Chakra Petch',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+#hud{position:absolute;left:16px;right:16px;top:12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;pointer-events:none;text-shadow:0 1px 6px #0008;color:var(--mut)}
+#hud b{font:700 30px/1 'Chakra Petch',sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}#hud>span{white-space:nowrap}#best{flex-basis:100%;font-size:13px}
 #hl{font:600 17px 'Chakra Petch',sans-serif;color:var(--ink);margin-right:8px}
 #mv{font:600 20px 'Chakra Petch',sans-serif;color:var(--ink);margin-left:10px}
 #tip{position:absolute;left:16px;right:16px;bottom:12px;margin:0;font-weight:600;pointer-events:none;text-shadow:0 1px 6px #000}
@@ -85,7 +85,7 @@ body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:n
 <body>
 <header><h1>Lifter Bot</h1><button id="testBtn" class="hot edit-only hbtn">Test this level</button><button id="backEd" class="hot mine-only hbtn">Edit level</button><button id="watchSol" class="shared-only hbtn" hidden></button><button id="copyShared" class="hot shared-only hbtn">Edit a copy</button><button id="revertLvl" class="setlvl-only mod-only hbtn">Revert</button><button id="editLvl" class="hot setlvl-only hbtn">Edit level</button><p>Guide the bot to pick up the boxes and place them onto the round pads.</p></header>
 <main>
-  <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best" style="margin-left:8px"></span></div>
+  <div id="stage"><div id="hud"><span id="hl"></span><b id="hp">0/0</b><span>pads</span><span id="mv">0</span><span>moves</span><span id="best"></span></div>
     <div id="viewBtns"><button data-a="camL" aria-label="Turn view left" title="Turn view (Q)">⟲</button><button data-a="camR" aria-label="Turn view right" title="Turn view (E)">⟳</button></div>
     <p id="tip"></p><div id="win" hidden>Level complete! <button id="solLink" class="mine-only">Share solution</button><button id="nextBtn" class="hot">Next level</button></div></div>
   <aside>
@@ -119,6 +119,6 @@ body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:n
   </aside>
 </main>
 <script src="levels/levels.js?v=1afa9be137"></script>
-<script src="game.js?v=a72ca47c00"></script>
+<script src="game.js?v=f155b1267f"></script>
 </body>
 </html>

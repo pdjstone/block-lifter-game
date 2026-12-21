@@ -63,7 +63,9 @@ function hud(): void {
   $('nextBtn').textContent = mode === 'mine' ? 'Back to editor' : mode === 'shared' ? 'Edit a copy' : 'Next level';
   $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
   $('mv').textContent = String(game.state.moves);
-  $('best').textContent = !testLevel && !edited && LEVELS[idx].best ? 'best ' + LEVELS[idx].best : '';
+  // the level's known fewest moves, and the player's own best (kept per level id, see recordWin)
+  const yours = setLvl && !edited ? prog[LEVELS[idx].id || ''] : 0, doable = setLvl && !edited && LEVELS[idx].best;
+  $('best').textContent = [doable ? 'doable in ' + doable : '', yours ? 'your best ' + yours : ''].filter(Boolean).join(' · ');
   $('win').hidden = !won;
   $<HTMLButtonElement>('undo').disabled = won || !game.history.length;
   $('grab').firstElementChild!.textContent = game.state.held ? 'Put down' : 'Pick up';
@@ -207,7 +209,7 @@ function recordWin(): void {
   if (!id || (prog[id] && prog[id] <= moves)) return;
   prog[id] = moves;
   try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch { /* storage full or blocked */ }
-  showLevels();
+  showLevels(); hud();
 }
 /** the level buttons: a completed level gets a tick and a green background */
 function showLevels(): void {
