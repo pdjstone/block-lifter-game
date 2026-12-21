@@ -718,7 +718,9 @@ export class View {
    * floor tool, faint outlines where floor could be added */
   edMarks = new THREE.Group();
   private hoverMesh: THREE.Mesh | null = null;
-  setHover(c: { x: number; y: number } | null, dir: number | null, bad = false): void {
+  private hover2: THREE.Mesh | null = null;
+  /** c2: a second cell to mark (a ramp's upper half) */
+  setHover(c: { x: number; y: number } | null, dir: number | null, bad = false, c2: { x: number; y: number } | null = null): void {
     if (!this.edMarks.parent) this.scene.add(this.edMarks);
     if (!this.hoverMesh) {
       const t = canvasTex('edHover', (g, z) => {
@@ -734,6 +736,9 @@ export class View {
       this.edMarks.add(this.hoverMesh);
     }
     const m = this.hoverMesh; m.visible = !!c;
+    if (!this.hover2) { this.hover2 = new THREE.Mesh(m.geometry, m.material); this.hover2.rotation.copy(m.rotation); this.hover2.renderOrder = 5; this.hover2.raycast = () => {}; this.edMarks.add(this.hover2); }
+    const h2 = this.hover2; h2.visible = !!c && !!c2;
+    if (c && c2) { const g = this.g; h2.position.set(this.wx(c2.x), (g.inb(c2.x, c2.y) ? g.top(c2.x, c2.y) : 0) * HU + 0.03, this.wz(c2.y)); }
     if (!c) return;
     const g = this.g, R = g.inb(c.x, c.y) ? g.rampAt(c.x, c.y) : null, z = !g.inb(c.x, c.y) ? 0 : R ? R.b + R.part * 0.5 + 0.5 : g.top(c.x, c.y);
     m.position.set(this.wx(c.x), z * HU + 0.03, this.wz(c.y));

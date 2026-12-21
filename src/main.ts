@@ -5,7 +5,7 @@ import { View, type Ease } from './render/view.ts';
 import { LOOK, usePalette } from './render/look.ts';
 import { toV1, toV2, type Level, type LevelV1 } from './core/format.ts';
 import { encodeLevel, decodeLevel, codeFrom, encodeSolution, decodeSolution, solutionFrom } from './share.ts';
-import { applyTool, paintFloor, target, DIRTOOLS, MAXSIZE, N, type Tool, type Hit } from './editor.ts';
+import { applyTool, paintFloor, target, DIRTOOLS, DX, DY, MAXSIZE, N, type Tool, type Hit } from './editor.ts';
 
 /** an element the page is known to have */
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -475,7 +475,7 @@ function setTool(t: Tool): void {
 }
 /** with the Floor tool, a finger drag on the board paints instead of scrolling the page */
 function paintable(): void { $('stage').classList.toggle('paint', mode === 'edit' && tool === 'floor'); }
-function setDir(d: number): void { edDir = (d + 4) % 4; $('dirBtn').firstElementChild!.textContent = 'Facing ' + 'NESW'[edDir]; }
+function setDir(d: number): void { edDir = (d + 4) % 4; $('dirBtn').firstElementChild!.textContent = 'Facing ' + 'NESW'[edDir]; if (mode === 'edit' && lastHover.c) showHover(); }
 /** make a change to the level, keeping the old one for undo; f returns an error to refuse it (the level is put back) */
 function change(f: () => string | void | null | undefined, cell?: [number, number]): void {
   const before = JSON.stringify(mine), err = f();
@@ -643,8 +643,34 @@ stage.addEventListener('pointermove', e => {
   const c = toolHit(e), tg = c && target(mine, tool, c, false);
   if (paint && c && paint.add !== game.inb(c.x, c.y) && !paint.cells.has(c.x + ',' + c.y)) { paint.cells.add(c.x + ',' + c.y); view.setPaint(paint.cells, paint.add); }
   /* red where the click would take something away: no target, or the floor tool over an existing floor tile */
-  if (e.pointerType === 'mouse') view.setHover(tg, DIRTOOLS.includes(tool) ? edDir : null, (!tg && !!c) || (tool === 'floor' && !!c && game.inb(c.x, c.y)));
+  if (e.pointerType === 'mouse') { lastHover = { c, tg }; showHover(); }
 });
+/** the editor's hover mark for the cell under the mouse; a ramp shows both its cells, facing the way it would go */
+let lastHover: { c: Hit | null; tg: Hit | null } = { c: null, tg: null };
+function showHover(): void {
+  const { c, tg } = lastHover;
+  let dir: number | null = DIRTOOLS.includes(tool) ? edDir : null, bad = (!tg && !!c) || (tool === 'floor' && !!c && game.inb(c.x, c.y)), c2: { x: number; y: number } | null = null;
+  if (tool === 'ramp' && tg) {
+    const T: LevelV1 = JSON.parse(JSON.stringify(mine)), r = applyTool(T, 'ramp', edDir, tg.x, tg.y, false);
+    const R = (T.ramps || []).find(([x, y]) => x === tg.x && y === tg.y);
+    if (r.err || !R) bad = true;
+    else { dir = R[2]; c2 = { x: tg.x + DX[R[2]], y: tg.y + DY[R[2]] }; }
+  }
+  view.setHover(tg, dir, bad, c2);
+}
+/* mouse wheel in the editor: turns the facing of tools that have one, or (floor tool) turns the view a quarter */
+{
+  let acc = 0, lastT = 0;
+  stage.addEventListener('wheel', e => {
+    if (mode !== 'edit' || !(DIRTOOLS.includes(tool) || tool === 'floor')) return;
+    e.preventDefault();
+    const now = performance.now(); if (now - lastT > 300) acc = 0;
+    acc += e.deltaMode ? e.deltaY * 40 : e.deltaY; lastT = now;
+    if (Math.abs(acc) < 50) return;
+    const d = acc > 0 ? 1 : -1; acc = 0;
+    if (tool === 'floor') view.snapView(d); else setDir(edDir + d);
+  }, { passive: false });
+}
 stage.addEventListener('pointerup', e => {
   if (mode !== 'edit' || !edPress) return;
   const p = edPress; edPress = null;
@@ -668,7 +694,7 @@ stage.addEventListener('pointerup', e => {
     return r.err;
   }, [tg.x, tg.y]);
 });
-stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHover(null, null); });
+stage.addEventListener('pointerleave', () => { lastHover = { c: null, tg: null }; if (mode === 'edit') view.setHover(null, null); });
 stage.addEventListener('pointercancel', () => { paint = null; edPress = null; view.setPaint([], true); });
 stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
