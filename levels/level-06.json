@@ -3,7 +3,7 @@
   "v": 2,
   "w": 8,
   "h": 5,
-  "bot": [7,4,0],
+  "bot": [7,4,1],
   "cells": {
     "0,0": ["c3"],
     "1,0": ["c2"],
@@ -24,8 +24,8 @@
     "5,4": ["p:c1"]
   },
   "noLift": true,
-  "yaw": 67,
+  "yaw": 65,
   "tip": "Match the box colours to the pads",
   "best": 66,
-  "solution": "FFFFLFFLFFLBBBBLFGBLBBBBRFFRFFRFFFFRFFFGBBBLBBBBLBBLBBLFFFFFRFGBLBBBBBRFFRFFRFFFFRFFGBBLBBBBLBBLBBLFFFRFGBLBBBRFFRFFRFFFFRFG"
+  "solution": "LFFFFLFFLFFLBBBBLFGBLBBBBRFFRFFRFFFFRFFFGBBBLBBBBLBBLBBLFFFFFRFGBLBBBBBRFFRFFRFFFFRFFGBBLBBBBLBBLBBLFFFRFGBLBBBRFFRFFRFFFFRFG"
 }
