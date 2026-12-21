@@ -1,7 +1,7 @@
 // Test page: the new game core and 3D view with keyboard and on-screen controls, a level picker and a HUD.
 // The real screens (title, level select, tutorial), sound, gamepad and PWA come next, once the spec is agreed.
 import { Game, ACODE, parseSolution, type Action } from './core/rules.ts';
-import { View, type Ease } from './render/view.ts';
+import { View, type Ease, type Dance } from './render/view.ts';
 import { LOOK, usePalette } from './render/look.ts';
 import { toV1, toV2, type Level, type LevelV1 } from './core/format.ts';
 import { encodeLevel, decodeLevel, codeFrom, encodeSolution, decodeSolution, solutionFrom } from './share.ts';
@@ -338,9 +338,7 @@ let dragged = false;
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
 }
 /* dev mode only (Paul 2026-12-21): replays the bot's win spin and fist pump */
-$('cheerBtn').onclick = () => view.cheer(undefined, 'pump');
-$('jiveBtn').onclick = () => view.cheer(undefined, 'jive');
-$('dabBtn').onclick = () => view.cheer(undefined, 'dab');
+document.querySelectorAll<HTMLElement>('[data-dance]').forEach(b => { b.onclick = () => view.cheer(undefined, b.dataset.dance as Dance); });
 $('copyOrder').onclick = async () => {
   const text = 'Level order: ' + LEVELS.map((L, i) => `${i + 1}=${L.id}(was ${repoNum(i)})`).join(' ');
   try { await navigator.clipboard.writeText(text); say('Level order copied.'); } catch { say(text); }
