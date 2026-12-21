@@ -28,7 +28,7 @@ Agreed rules for the prototype (December 2026).
 
 ## Crate orientation and pads
 - Crates track rotation, which changes only by turning while carrying.
-- Some crates and pads carry a top symbol. A symbol pad needs the matching crate. Symmetrical symbols accept 180°; others need the exact orientation. Plain pads take any crate.
+- Some crates and pads carry a top symbol. A symbol pad needs the matching crate. Symmetrical symbols accept 180°; others need the exact orientation. Plain pads take only plain crates (no symbol).
 
 ## Movable ramp crates (experimental)
 - Two pieces: a lower wedge (0→½) and an upper piece (½→1). Uphill direction = crate rotation.

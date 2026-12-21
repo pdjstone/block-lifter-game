@@ -166,7 +166,7 @@ try{const t=localStorage.getItem(LSKEY);if(t)level=JSON.parse(t)}catch(e){}
 let padSet,PADS;
 const isCrate=t=>typeof t==='object';
 function padOK(x,y){const pad=PADS.get(x+','+y),st=S.g[y][x];let b=0;while(st[b]==='w')b++;const c=st[b];
-  if(!pad||!isCrate(c)||c.ramp||(c.k||0)!==pad.k)return false;if(!pad.s)return true;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
+  if(!pad||!isCrate(c)||c.ramp||(c.k||0)!==pad.k)return false;if(!pad.s)return !c.s;return c.s===pad.s&&(pad.s==='bar'?c.r%2===pad.r%2:c.r===pad.r)}
 const ing=(x,y)=>x>=0&&y>=0&&x<GW&&y<GH;
 const inb=(x,y)=>ing(x,y)&&(!FLOOR||FLOOR.has(x+','+y)); // on a floor tile; holes count as the edge
 function floorSetOf(L){const w=L.w||N,h=L.h||N,f=new Set();for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(!L.floor||(L.floor[y]||'')[x]==='#')f.add(x+','+y);return f}
@@ -854,7 +854,7 @@ function hcost(){
   if(S.held&&!S.held.ramp)cs.push([S.x+DX[S.d],S.y+DY[S.d],S.held,1]);
   const C=[]; // every pad, so the bound changes by at most one per move: a crate already filling a pad costs nothing there
   for(const k of padSet){const[px,py]=k.split(',').map(Number),pad=PADS.get(k),st=S.g[py][px];let w=0;while(st[w]==='w')w++;const on=padOK(px,py)?st[w]:null;
-    const D=hFar&&padDist.get(k);C.push(cs.map(([x,y,c,b])=>c===on?0:(pad.s&&c.s!==pad.s)||(c.k||0)!==pad.k?1e6:b+(D?D[(y+1)*(GW+2)+x+1]:0)))}
+    const D=hFar&&padDist.get(k);C.push(cs.map(([x,y,c,b])=>c===on?0:(pad.s?c.s!==pad.s:!!c.s)||(c.k||0)!==pad.k?1e6:b+(D?D[(y+1)*(GW+2)+x+1]:0)))}
   if(!C.length)return 0;if(C.length>cs.length)return Infinity;
   const h=assignCost(C);return h>=1e6?Infinity:h} // each unfilled pad gets a different crate
 function assignCost(a){ // Hungarian algorithm: cheapest way to give each row (pad) its own column (crate); rows <= columns

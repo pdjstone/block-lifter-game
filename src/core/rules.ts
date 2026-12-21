@@ -341,15 +341,15 @@ export class Game {
 
   snapshot(): State { return structuredClone(this.state); }
 
-  /** a pad is filled when the lowest non-wall item on its cell is a crate of its colour, and of its symbol and
-   * orientation if it has one ('bar' accepts 180°) */
+  /** a pad is filled when the lowest non-wall item on its cell is a crate of its colour and its symbol: a plain pad
+   * takes only a plain crate (Paul 2026-12-21), a symbol pad that symbol in its orientation ('bar' accepts 180°) */
   padOK(x: number, y: number): boolean {
     const pad = this.pads.get(x + ',' + y), st = this.state.g[y][x];
     let b = 0;
     while (st[b] === 'w') b++;
     const c = st[b];
     if (!pad || !isCrate(c) || c.ramp || (c.k || 0) !== pad.k) return false;
-    if (!pad.s) return true;
+    if (!pad.s) return !c.s;
     return c.s === pad.s && (pad.s === 'bar' ? c.r % 2 === pad.r % 2 : c.r === pad.r);
   }
   padsFilled(): number { let n = 0; for (const p of this.pads.values()) if (this.padOK(p.x, p.y)) n++; return n; }
