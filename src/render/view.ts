@@ -44,23 +44,6 @@ const DAB: Frame[] = (() => {
   return [prep, dab, dab, dab, dab, dab, dab];
 })();
 const DAB_BEAT = 170;
-/** the floss: arms straight down, both swung to one side, one in front of the body and one behind, then both to the
- * other side with front and back swapped, the body swaying against them */
-const FLOSS: Frame[] = (() => {
-  const D = -Math.PI / 2; // pointing down
-  const r: Frame = [[0.16, 0.3, -0.46, D, 0.3], [0.52, 0.3, 0.26, D, 0.3], [0, 0.1]], l: Frame = [[-0.52, 0.3, 0.26, D, -0.3], [-0.16, 0.3, -0.46, D, -0.3], [0, -0.1]];
-  return [r, l, r, l, r, l, r, l, r, l];
-})();
-/** the macarena: each pod in turn out in front, flipped over, to the opposite shoulder, behind the head, to the hip,
- * then a wiggle */
-const MACARENA: Frame[] = (() => {
-  const low = (sx: number) => [sx * 0.36, 0.22, -0.2, 0];
-  const out = (sx: number, flip = 0) => [sx * 0.2, 0.46 - flip * 0.03, -0.52, 0, flip * Math.PI];
-  const L = [out(-1), out(-1), out(-1, 1), out(-1, 1), [0.22, 0.6, -0.3, 0, 0.6], [0.22, 0.6, -0.3, 0, 0.6], [-0.22, 0.82, 0.02, 0.6], [-0.22, 0.82, 0.02, 0.6], [-0.42, 0.26, -0.12, 0], [-0.42, 0.26, -0.12, 0], [-0.42, 0.26, -0.12, 0], [-0.42, 0.26, -0.12, 0]];
-  const R = [low(1), out(1), out(1), out(1, 1), out(1, 1), [-0.22, 0.62, -0.3, 0, -0.6], [-0.22, 0.62, -0.3, 0, -0.6], [0.22, 0.84, 0.02, 0.6], [0.22, 0.84, 0.02, 0.6], [0.42, 0.26, -0.12, 0], [0.42, 0.26, -0.12, 0], [0.42, 0.26, -0.12, 0]];
-  const body = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.12, -0.12];
-  return L.map((l, j): Frame => [l, R[j], [0, body[j]]]);
-})();
 /** the disco point (Saturday Night Fever): left pod on the hip, the right pointing up and across the body, then down
  * to the right hip, the body leaning with it */
 const DISCO: Frame[] = (() => {
@@ -69,13 +52,13 @@ const DISCO: Frame[] = (() => {
   const down: Frame = [hip, [0.5, 0.22, -0.22, -Math.PI / 2, 0.4], [0, -0.08]];
   return [up, down, up, down, up, down, up];
 })();
-/** the sprinkler: left pod behind the head, the right held out level and ticking round in steps from the front to the
- * side, then sweeping back in one go */
+/** the sprinkler: left pod behind the head, the right held out level and front-right, while the whole bot turns in
+ * sharp ticks from front to side, then sweeps back in one go (body entry: bow, lean, turn) */
 const SPRINKLER: Frame[] = (() => {
   const head = [-0.2, 0.8, 0.06, Math.PI * 0.7, 0.3];
-  const arm = (a: number): Frame => [head, [0.26 + 0.3 * Math.sin(a), 0.5, -0.12 - 0.36 * Math.cos(a), 0, 0, -a], [0, 0.03 * Math.sin(a * 6)]];
-  const ticks = [-0.3, 0.05, 0.4, 0.75, 1.1].map(arm);
-  return [...ticks, arm(-0.3), ...ticks, arm(-0.3)];
+  const at = (a: number, sweep = false): Frame => [head, [0.5, 0.5, -0.36, 0, 0, -0.7], [0, sweep ? 0 : 0.04, a]];
+  const ticks = [0.5, 0.25, 0, -0.25, -0.5, -0.75].map(a => at(a));
+  return [...ticks, at(0.5, true), ...ticks, at(0, true)];
 })();
 /** one beat of the hand jive (ms) */
 const JIVE_BEAT = 190;
@@ -83,10 +66,8 @@ const JIVE_BEAT = 190;
 const DANCES = {
   jive: { F: JIVE, beat: JIVE_BEAT, bob: 0.03 },
   dab: { F: DAB, beat: DAB_BEAT, bob: 0 },
-  floss: { F: FLOSS, beat: 280, bob: 0.015 },
   disco: { F: DISCO, beat: 577, bob: 0.02, snap: 0.3 }, // Stayin' Alive, 104 bpm: snap to each point, hold it
-  sprinkler: { F: SPRINKLER, beat: 190, bob: 0.012 },
-  macarena: { F: MACARENA, beat: 230, bob: 0.025 },
+  sprinkler: { F: SPRINKLER, beat: 260, bob: 0.012, snap: 0.35 },
 };
 export type Dance = 'pump' | keyof typeof DANCES;
 /** how long the fist pump after the win spin takes (ms) */
@@ -796,6 +777,7 @@ export class View {
     });
     const lean = (j: number) => (j >= 0 && j < F.length && F[j][2]) || [0, 0], l0 = lean(k - 1), l1 = lean(k);
     B.body.rotation.set(l0[0] + (l1[0] - l0[0]) * t, 0, l0[1] + (l1[1] - l0[1]) * t);
+    B.turn.rotation.y += (l0[2] ?? 0) + ((l1[2] ?? 0) - (l0[2] ?? 0)) * t; // a turn of the whole bot, pods and all
   }
   /** the fist pump (p 0..1, or -1 for none), like the "success kid" meme: the right (purple) pod, on the side that faces the camera after the spin (the viewer's left,
    * as in the meme), comes forward at chest height, clenched and angled in across the body, gives one short firm pump, holds, then goes back. No arm reaches out; the
