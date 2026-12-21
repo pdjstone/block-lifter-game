@@ -50,7 +50,7 @@ button[data-a=left] .ti{color:#22b357}button[data-a=right] .ti{color:#9a5cf5}
 #win{bottom:66px!important}
 #reset{background-image:linear-gradient(#e5484d55,#e5484d55);background-repeat:no-repeat;background-size:0% 100%}
 #reset.on{background-size:100% 100%;transition:background-size 1.2s linear}
-.lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}.lv button{padding:4px 2px;white-space:nowrap}.lv button{position:relative;overflow:hidden}.lv button.mod::after{content:'';position:absolute;top:0;right:0;border-style:solid;border-width:0 12px 12px 0;border-color:transparent var(--acc) transparent transparent}.lv button.won{background:#1f4d2e;border-color:#2f7044;color:#e6f5ea}.lv button.won[aria-pressed=true]{background:var(--cy);color:#04201e;border-color:var(--cy)}
+.lv.drag button{touch-action:none;cursor:grab}.lv button.dragging{opacity:.6;outline:2px dashed var(--cy)}.orow{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}.orow[hidden]{display:none}.lv{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.lv button{min-height:38px}.lv button{padding:4px 2px;white-space:nowrap}.lv button{position:relative;overflow:hidden}.lv button.mod::after{content:'';position:absolute;top:0;right:0;border-style:solid;border-width:0 12px 12px 0;border-color:transparent var(--acc) transparent transparent}.lv button.won{background:#1f4d2e;border-color:#2f7044;color:#e6f5ea}.lv button.won[aria-pressed=true]{background:var(--cy);color:#04201e;border-color:var(--cy)}
 .keys{font-size:13px;color:var(--mut);margin:8px 0 0}
 kbd{font:600 12px ui-monospace,Menlo,monospace;background:#272b33;border:1px solid var(--line);border-radius:5px;padding:0 5px}
 @media (hover:none),(pointer:coarse){.keys{display:none}}
@@ -114,7 +114,7 @@ body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:n
       </div>
       <p class="keys"><kbd>↑↓←→</kbd>/<kbd>WASD</kbd> drive · <kbd>H</kbd> pick up/put down · <kbd>J</kbd> raise/lower · <kbd>Z</kbd> undo · <kbd>Q</kbd><kbd>E</kbd> view · drag to turn the board</p>
     </div>
-    <div class="card play-only"><h2 id="lvlH">Levels</h2><div class="lv" id="lvls"></div></div>
+    <div class="card play-only"><h2 id="lvlH">Levels</h2><div class="lv" id="lvls"></div><div class="orow" id="orderRow" hidden><button id="copyOrder" class="hot">Copy level order</button><button id="resetOrder">Reset order</button></div></div>
     <div class="card"><h2>Make your own</h2><div class="two"><button id="edBtn" aria-pressed="false">Level Editor</button><button id="mineBtn" aria-pressed="false">My Level</button></div></div>
   </aside>
 </main>

@@ -49,7 +49,7 @@ function saveMods(): void { try { localStorage.setItem(MKEY, JSON.stringify(mods
     t = setTimeout(() => {
       h.style.opacity = ''; editSet = !editSet;
       try { localStorage.setItem(EKEY, editSet ? '1' : '0'); } catch { /* blocked */ }
-      hud(); say(editSet ? 'Level editing is on: Edit level opens a copy of this level.' : 'Level editing is off.');
+      applyOrder(); say(editSet ? 'Level editing is on: Edit level opens a copy of this level.' : 'Level editing is off.');
     }, 2000);
   });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) h.addEventListener(ev, up);
@@ -264,9 +264,77 @@ function showLevels(): void {
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) h.addEventListener(ev, up);
   h.addEventListener('contextmenu', e => e.preventDefault());
 }
-$('lvls').innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false">${i + 1}</button>`).join('');
-$('lvls').querySelectorAll('button').forEach((b, i) => { b.onclick = () => start(i); });
-showLevels();
+/* ---------- level order: with level editing on, the level buttons can be dragged into a new order (kept in this browser
+ * by level id). LEVELS is put in that order, so level numbers follow it; ORIG keeps the game's own order. ---------- */
+const ORIG = LEVELS.slice(), OKEY = 'lifterbot.order.v1';
+let order: string[] = [];
+try { order = JSON.parse(localStorage.getItem(OKEY) || '[]') || []; } catch { /* nothing saved */ }
+/** the game's own number of level i (links say which level an edit replaces by it) */
+function repoNum(i: number): number { return ORIG.indexOf(LEVELS[i]) + 1; }
+const reordered = () => LEVELS.some((L, i) => L !== ORIG[i]);
+/** put LEVELS in the saved order (when level editing is on) or the game's own, keeping the current level selected */
+function applyOrder(init = false): void {
+  const cur = LEVELS[idx], ed = !init && edIdx >= 0 ? LEVELS[edIdx] : null;
+  const rank = new Map((editSet ? order : []).map((id, i) => [id, i]));
+  const sorted = ORIG.slice().sort((a, b) => (rank.get(a.id || '') ?? 1e4 + ORIG.indexOf(a)) - (rank.get(b.id || '') ?? 1e4 + ORIG.indexOf(b)));
+  LEVELS.splice(0, LEVELS.length, ...sorted);
+  idx = Math.max(0, LEVELS.indexOf(cur)); if (ed) edIdx = LEVELS.indexOf(ed);
+  buildLevelButtons(); if (!init) hud();
+}
+function buildLevelButtons(): void {
+  const box = $('lvls');
+  box.innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false" data-i="${i}"></button>`).join('');
+  box.classList.toggle('drag', editSet);
+  box.querySelectorAll('button').forEach((b, i) => {
+    b.onclick = () => { if (!dragged) start(i); };
+    b.setAttribute('aria-pressed', String(mode === 'play' && !testLevel && i === idx));
+  });
+  showLevels();
+  $('orderRow').hidden = !(editSet && reordered());
+}
+/* drag a level button (pointer events, so touch works too); it moves live among the others and drops where let go */
+let dragged = false;
+{
+  const box = $('lvls');
+  let drag: HTMLElement | null = null, sx = 0, sy = 0, moving = false;
+  box.addEventListener('pointerdown', e => {
+    const b = (e.target as HTMLElement).closest('button');
+    if (!editSet || !b) return;
+    drag = b; sx = e.clientX; sy = e.clientY; moving = false; dragged = false;
+  });
+  box.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!moving) {
+      if (Math.hypot(e.clientX - sx, e.clientY - sy) < 8) return;
+      moving = true; drag.classList.add('dragging'); box.setPointerCapture(e.pointerId);
+    }
+    const over = [...box.querySelectorAll('button')].find(o => { const r = o.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom; });
+    if (!over || over === drag) return;
+    const all = [...box.children];
+    box.insertBefore(drag, all.indexOf(over) > all.indexOf(drag) ? over.nextSibling : over);
+  });
+  const end = () => {
+    if (!drag) return;
+    const was = moving, d = drag; drag = null; d.classList.remove('dragging');
+    if (!was) return;
+    dragged = true; setTimeout(() => { dragged = false; }, 0);
+    const btns = [...box.querySelectorAll('button')];
+    const now = btns.map(b => LEVELS[+(b.dataset.i || 0)]);
+    order = now.map(L => L.id || '');
+    try { localStorage.setItem(OKEY, JSON.stringify(order)); } catch { /* blocked */ }
+    applyOrder();
+    say(reordered() ? 'Level order changed. Copy level order puts it on the clipboard.' : 'Levels are back in the game\'s order.');
+  };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+}
+$('copyOrder').onclick = async () => {
+  const text = 'Level order: ' + LEVELS.map((L, i) => `${i + 1}=${L.id}(was ${repoNum(i)})`).join(' ');
+  try { await navigator.clipboard.writeText(text); say('Level order copied.'); } catch { say(text); }
+};
+$('resetOrder').onclick = () => {
+  order = []; try { localStorage.removeItem(OKEY); } catch { /* blocked */ }
+  applyOrder(); say('Levels are back in the game\'s order.');
+};
 
 usePalette('d'); // crate colours: Paul chose palette D (2026-12-15)
 /** play a level that isn't in the list (for tests and screenshots) */
@@ -324,7 +392,7 @@ function saveMine(): void {
     saveMods(); showLevels();
   }
   else try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
-  $<HTMLInputElement>('shareUrl').value = shareLink(mine, edIdx >= 0 ? edIdx + 1 : undefined);
+  $<HTMLInputElement>('shareUrl').value = shareLink(mine, edIdx >= 0 ? repoNum(edIdx) : undefined);
 }
 /** show the level being edited (after every change) */
 function showMine(keepView = true): boolean {
@@ -524,7 +592,7 @@ $('watchSol').onclick = async () => {
 /* after a win: a link to this level with the moves just played */
 $('solLink').onclick = async () => {
   let url = '';
-  try { url = shareLink(toV1(game.level), mode === 'play' && !testLevel ? idx + 1 : undefined) + '&s=' + encodeSolution(game.actions.map(a => ACODE[a]).join('')); } catch { /* not encodable */ }
+  try { url = shareLink(toV1(game.level), mode === 'play' && !testLevel ? repoNum(idx) : undefined) + '&s=' + encodeSolution(game.actions.map(a => ACODE[a]).join('')); } catch { /* not encodable */ }
   if (!url) { say("This level can't be put in a link", true); return; }
   if (navigator.share) { navigator.share({ title: 'Lifter Bot solution', url }).catch(() => {}); return; }
   try { await navigator.clipboard.writeText(url); say('Link with your solution copied.'); } catch { prompt('Copy this link', url); }
@@ -578,6 +646,7 @@ stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHove
 stage.addEventListener('pointercancel', () => { paint = null; edPress = null; view.setPaint([], true); });
 stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
+applyOrder(true);
 if (!openLink()) {
   const q = new URLSearchParams(location.search).get('level');
   if (q || !restorePlay()) start(Math.max(0, +(q || 1) - 1));
