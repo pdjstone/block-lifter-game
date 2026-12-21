@@ -10,22 +10,20 @@
     "4,1": ["L2"],
     "0,2": ["a12"],
     "4,2": ["H2"],
-    "4,3": ["w","p:a2"],
+    "4,3": ["w","p:a23"],
     "1,4": ["L1"],
     "2,4": ["H1"],
     "3,4": ["w","p:a11"],
     "4,4": ["w"],
-    "5,4": ["w","p:a33"],
+    "5,4": ["w","p:a32"],
     "6,4": ["H3"],
     "7,4": ["L3"],
-    "4,5": ["w","p:a02"],
+    "4,5": ["w","p:a0"],
     "4,6": ["H0"],
     "8,6": ["a31"],
     "4,7": ["L0"],
     "2,8": ["a03"]
   },
   "noLift": true,
-  "yaw": 270,
-  "best": 136,
-  "solution": "LFFFFRFGFLBBRBRGRBLBBLBBRFFFFFFFFRFGBRFFFFGRFLFLGFLFFFFGBBBLFFFFRFGBRFFFGLBRFLGFLFFFGBBBBBBBLFGBRFFFFGLFLBLGRGLFRFRGRGLFLBLGFRFFFFFLBBRBBRBRGRBLBBLBBRFFFFRBBBBRBBLFFRFLGLFLFFLFFLFFFGLBRFLGFLFFFFRFGBRFFFFFFFGBBBLLGLFFFFLBBRBBLFLGLFLFFLFFLFFFFRGLFFFGBRRFFGRGRGRBBBBLFGBLBBBBG"
+  "yaw": 70
 }
