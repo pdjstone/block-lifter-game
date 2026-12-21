@@ -19,9 +19,12 @@ export type Quality = 'high' | 'low';
 
 interface Tween { t0: number; dur: number; fn: (t: number) => void; ease: (t: number) => number; res: () => void; kind?: Ease }
 /** short effects that play alongside the tweens */
+/** the win spin ends this many degrees off facing the camera straight on */
+const WIN_FACE_OFFSET = 25;
 type Fx = { t0: number; dur: number } & (
   | { kind: 'bump'; dir: number; spin: number }
-  | { kind: 'judder' | 'shake' | 'win' }
+  | { kind: 'judder' | 'shake' }
+  | { kind: 'win'; w?: number }
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
   | { kind: 'blink'; lm: THREE.MeshStandardMaterial }
   | { kind: 'flicker'; id: number; out: boolean; ref: number; level: (t: number) => number; dim: number; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
@@ -183,7 +186,7 @@ export class View {
   /** build everything for a game (a new level, or after a reset) */
   load(game: Game, keepView = false): void {
     this.game = game;
-    this.tweens = []; this.fx = []; this.clearBursts();
+    this.tweens = []; this.fx = []; this.clearBursts(); this.winTurn = 0;
     const world = this.world, S = game.state;
     world.clear();
     for (const k of game.floor) {
@@ -595,6 +598,7 @@ export class View {
       const p = (now - f.t0) / f.dur;
       if (p < 0) return true; // not started yet
       if (p >= 1) {
+        if (f.kind === 'win') this.winTurn = (f.w ?? 360) % 360; // stay facing the way the spin ended
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
         if (f.kind === 'blink') for (const m of [f.lm, ...(f.lm.userData.links || [])]) m.emissiveIntensity = m.userData.base ?? 0.3;
         if (f.kind === 'flicker') { const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined; if (box && (box.material === f.on || box.material === f.off)) box.material = stencilAll(crateMats(this.crateById(f.id), !f.out), f.ref); f.on.forEach(m => m.dispose()); }
@@ -615,13 +619,17 @@ export class View {
         }
       }
       if (f.kind === 'blink') { const k = Math.abs(Math.cos(p * Math.PI * 2)) * Math.sqrt(1 - p); /* full at once, a second flash, then fading */ f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k * (f.lm.userData.gain ?? 1); for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k * (m.userData.gain ?? 1); }
-      if (f.kind === 'win') { hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * 360; padPulse = Math.sin(p * Math.PI); }
+      if (f.kind === 'win') {
+        // one full spin and a bit, ending facing the camera, a little to one side (Paul 2026-12-21)
+        if (f.w == null) { const to = 90 - this.yaw + WIN_FACE_OFFSET, d = ((to - v.ang) % 360 + 540) % 360 - 180; f.w = 360 + d; }
+        hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * f.w; padPulse = Math.sin(p * Math.PI);
+      }
       return true;
     });
     const a = rad(v.ang + spin), ux = Math.cos(a), uy = Math.sin(a);
     const bx = v.x + 0.5 + ux * jolt, by = v.y + 0.5 + uy * jolt, bz = g.botSurfaceAt(bx, by, g.state.z);
     B.root.position.set(this.wx(bx - 0.5), bz * HU + hop, this.wz(by - 0.5));
-    B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl);
+    B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl + this.winTurn);
     B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);
     B.head.rotation.y = shake;
     // the occasional blink: every 4.2s, sometimes with one eye a little ahead of the other
@@ -728,6 +736,8 @@ export class View {
   private hover2: THREE.Mesh | null = null;
   /** the carried load's height last frame, and the eased-away part of a sudden step in it */
   private fzLast = 0; private fzOff = 0;
+  /** after a win, the extra turn that keeps the bot facing the way its celebration spin ended */
+  private winTurn = 0;
   /** c2: a second cell to mark (a ramp's upper half) */
   setHover(c: { x: number; y: number } | null, dir: number | null, bad = false, c2: { x: number; y: number } | null = null): void {
     if (!this.edMarks.parent) this.scene.add(this.edMarks);
