@@ -72,7 +72,7 @@ function faceTex(base: string, sym?: string | null): THREE.CanvasTexture {
   return canvasTex(['face', base, sym].join(), (g, s) => {
     g.fillStyle = base; g.fillRect(0, 0, s, s);
     g.strokeStyle = LOOK.line; g.lineWidth = LOOK.lineW; g.strokeRect(s * .18, s * .18, s * .64, s * .64);
-    if (sym) { symbolPath(g, s, sym); g.fillStyle = shade(base, -0.72); g.fill(); } // a darker shade of the box's own colour
+    if (sym) { symbolPath(g, s, sym); g.fillStyle = shade(base, -0.8); g.fill(); } // a darker shade of the box's own colour
   });
 }
 
