@@ -4,7 +4,7 @@
   "w": 4,
   "h": 4,
   "floor": ["####","####","####","###."],
-  "bot": [3,2,0],
+  "bot": [3,2,1],
   "cells": {
     "1,0": ["c"],
     "2,0": ["p:c"],
@@ -20,6 +20,7 @@
     "2,3": ["c"]
   },
   "noLift": true,
+  "yaw": 45,
   "best": 18,
-  "solution": "GRRBGBRFGRRBGBRFGRRBGBRFGBG"
+  "solution": "LGRRBGBRFGRRBGBRFGRRBGBRFGBG"
 }

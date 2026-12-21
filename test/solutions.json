@@ -13,11 +13,11 @@
  },
  "zfpqxj1q": {
   "file": "level-02",
-  "best": 18,
+  "best": 11,
   "solutions": [
    {
-    "moves": 18,
-    "solution": "LGRRBGBRFGRRBGBRFGRRBGBRFGBG",
+    "moves": 11,
+    "solution": "BLGBGLGBLLGLFFFRGRG",
     "source": "prototype solver (exact)",
     "proven": true
    }
@@ -29,8 +29,8 @@
   "solutions": [
    {
     "moves": 18,
-    "solution": "GRRBGBRFGRRBGBRFGRRBGBRFGBG",
-    "source": "prototype solver (exact)",
+    "solution": "LGRRBGBRFGRRBGBRFGRRBGBRFGBG",
+    "source": "prototype solver (exact), bot facing east",
     "proven": true
    }
   ]
