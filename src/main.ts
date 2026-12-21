@@ -59,7 +59,7 @@ function hud(): void {
   const setLvl = mode === 'play' && !testLevel, edited = setLvl && !!modOf(idx);
   document.body.classList.toggle('setlvl', setLvl && editSet);
   document.body.classList.toggle('mod', edited && editSet);
-  $('hl').textContent = mode === 'mine' ? 'My level' : mode === 'shared' ? 'Shared level' : testLevel ? 'Test' : 'Level ' + (idx + 1) + (edited ? ' (edited)' : '');
+  $('hl').textContent = mode === 'mine' ? 'My level' : mode === 'shared' ? (sharedN ? 'Edit of level ' + sharedN : 'Shared level') : testLevel ? 'Test' : 'Level ' + (idx + 1) + (edited ? ' (edited)' : '');
   $('nextBtn').textContent = mode === 'mine' ? 'Back to editor' : mode === 'shared' ? 'Edit a copy' : 'Next level';
   $('hp').textContent = game.padsFilled() + '/' + game.pads.size;
   $('mv').textContent = String(game.state.moves);
@@ -289,7 +289,7 @@ function saveMine(): void {
     saveMods(); showLevels();
   }
   else try { localStorage.setItem(LSKEY, JSON.stringify(mine)); } catch { /* storage full or blocked */ }
-  $<HTMLInputElement>('shareUrl').value = shareLink(mine);
+  $<HTMLInputElement>('shareUrl').value = shareLink(mine, edIdx >= 0 ? edIdx + 1 : undefined);
 }
 /** show the level being edited (after every change) */
 function showMine(keepView = true): boolean {
@@ -398,9 +398,10 @@ $('clearBtn').onclick = () => {
 };
 /** links point at the game on GitHub Pages, wherever this copy of it is running */
 const PAGES = 'https://pdjstone.github.io/block-lifter-game/';
-function shareLink(L: LevelV1): string {
+/** n: the number of the game level this is an edit of, so the link says which level it's meant to replace */
+function shareLink(L: LevelV1, n?: number): string {
   const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : PAGES;
-  try { return base + '#l=' + encodeLevel(L); } catch { return ''; }
+  try { return base + '#l=' + encodeLevel(L) + (n ? '&n=' + n : ''); } catch { return ''; }
 }
 $('copyBtn').onclick = async () => {
   const t = $<HTMLInputElement>('shareUrl'); t.select();
@@ -433,7 +434,7 @@ $('loadBtn').onclick = () => {
   say('Level loaded. Undo brings your previous one back.');
 };
 /* a shared link (#l=…) opens that level to play; Edit a copy makes it My level (the old one stays in undo) */
-let shared: LevelV1 | null = null;
+let shared: LevelV1 | null = null, sharedN = 0;
 function playShared(L: LevelV1): void {
   setMode('shared');
   const L2 = toV2(L);
@@ -456,6 +457,7 @@ function openLink(): boolean {
   const code = codeFrom(location.hash);
   if (!code) return false;
   try { shared = parseLevel(code); } catch { return false; }
+  sharedN = +(location.hash.match(/[#&]n=(\d+)/)?.[1] || 0);
   try { const s = solutionFrom(location.hash); sharedSol = s ? decodeSolution(s) : null; parseSolution(sharedSol || ''); } catch { sharedSol = null; }
   $('watchSol').hidden = !sharedSol; watchLabel(false);
   playShared(shared);
