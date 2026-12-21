@@ -56,6 +56,7 @@ function saveMods(): void { try { localStorage.setItem(MKEY, JSON.stringify(mods
   h.addEventListener('contextmenu', e => e.preventDefault());
 }
 function hud(): void {
+  savePlay();
   const setLvl = mode === 'play' && !testLevel, edited = setLvl && !!modOf(idx);
   document.body.classList.toggle('setlvl', setLvl && editSet);
   document.body.classList.toggle('mod', edited && editSet);
@@ -199,6 +200,35 @@ stage.addEventListener('touchmove', e => {
   if (drag.lock === 'h' && e.cancelable) e.preventDefault();
 }, { passive: false });
 for (const ev of ['pointerup', 'pointercancel']) stage.addEventListener(ev, () => { drag = null; });
+
+/* ---------- the level being played and its moves so far, kept so a reload carries on where you were (as the prototype did) ---------- */
+const PLAYKEY = 'lifterbot.play.v1';
+let restoring = false;
+function savePlay(): void {
+  if (restoring || replaying || !game || (mode !== 'play' && mode !== 'mine') || (mode === 'play' && testLevel)) return;
+  const P = { m: mode, id: mode === 'play' ? LEVELS[idx].id : null, lv: JSON.stringify(game.level), a: won ? '' : game.actions.map(a => ACODE[a]).join(''), yaw: Math.round(view.yawTo) };
+  try { localStorage.setItem(PLAYKEY, JSON.stringify(P)); } catch { /* storage full or blocked */ }
+}
+addEventListener('pagehide', () => savePlay()); // keeps the view angle too
+/** back to the saved level and moves; false if there's nothing to restore */
+function restorePlay(): boolean {
+  let P: { m: string; id: string | null; lv: string; a: string; yaw: number } | null = null;
+  try { P = JSON.parse(localStorage.getItem(PLAYKEY) || 'null'); } catch { /* nothing saved */ }
+  if (!P) return false;
+  restoring = true;
+  try {
+    if (P.m === 'mine') playMine();
+    else { const i = LEVELS.findIndex(L => L.id === P!.id); if (i < 0) return false; start(i); }
+    // the moves only if the level is still the one they were played on
+    if (P.a && JSON.stringify(game.level) === P.lv) {
+      for (const a of parseSolution(P.a)) if (!game.do(a).ok) break;
+      if (game.won) { if (P.m === 'mine') playMine(); else start(idx); } else view.load(game, true);
+    }
+    if (typeof P.yaw === 'number') view.setYaw(P.yaw, true);
+  } finally { restoring = false; }
+  hud();
+  return true;
+}
 
 /* ---------- level picker ---------- */
 /* ---------- progress: each completed level keeps the player's best move count, by level id (as in the prototype) ---------- */
@@ -545,4 +575,7 @@ stage.addEventListener('pointerleave', () => { if (mode === 'edit') view.setHove
 stage.addEventListener('pointercancel', () => { paint = null; edPress = null; view.setPaint([], true); });
 stage.addEventListener('contextmenu', e => { if (mode === 'edit') e.preventDefault(); });
 window.__lb = { view, get game() { return game; }, start, act, playLevel, usePalette, LOOK, openEditor, playMine, get mine() { return mine; } };
-if (!openLink()) start(Math.max(0, +(new URLSearchParams(location.search).get('level') || 1) - 1));
+if (!openLink()) {
+  const q = new URLSearchParams(location.search).get('level');
+  if (q || !restorePlay()) start(Math.max(0, +(q || 1) - 1));
+}
