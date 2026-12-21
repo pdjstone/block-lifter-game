@@ -61,13 +61,31 @@ const MACARENA: Frame[] = (() => {
   const body = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.12, -0.12];
   return L.map((l, j): Frame => [l, R[j], [0, body[j]]]);
 })();
+/** the disco point (Saturday Night Fever): left pod on the hip, the right pointing up and across the body, then down
+ * to the right hip, the body leaning with it */
+const DISCO: Frame[] = (() => {
+  const hip = [-0.42, 0.3, -0.12, 0];
+  const up: Frame = [hip, [-0.1, 1.0, -0.28, Math.PI / 2, 0.6], [0, 0.12]];
+  const down: Frame = [hip, [0.5, 0.22, -0.22, -Math.PI / 2, 0.4], [0, -0.08]];
+  return [up, down, up, down, up, down, up, up];
+})();
+/** the sprinkler: left pod behind the head, the right held out level and ticking round in steps from the front to the
+ * side, then sweeping back in one go */
+const SPRINKLER: Frame[] = (() => {
+  const head = [-0.2, 0.8, 0.06, Math.PI * 0.7, 0.3];
+  const arm = (a: number): Frame => [head, [0.26 + 0.3 * Math.sin(a), 0.5, -0.12 - 0.36 * Math.cos(a), 0, 0, -a], [0, 0.03 * Math.sin(a * 6)]];
+  const ticks = [-0.3, 0.05, 0.4, 0.75, 1.1].map(arm);
+  return [...ticks, arm(-0.3), ...ticks, arm(-0.3)];
+})();
 /** one beat of the hand jive (ms) */
 const JIVE_BEAT = 190;
 /** the dances a win can end with (besides the fist pump): poses, beat (ms) and how much the bot bobs on each beat */
 const DANCES = {
   jive: { F: JIVE, beat: JIVE_BEAT, bob: 0.03 },
   dab: { F: DAB, beat: DAB_BEAT, bob: 0 },
-  floss: { F: FLOSS, beat: 150, bob: 0.015 },
+  floss: { F: FLOSS, beat: 280, bob: 0.015 },
+  disco: { F: DISCO, beat: 300, bob: 0.02 },
+  sprinkler: { F: SPRINKLER, beat: 190, bob: 0.012 },
   macarena: { F: MACARENA, beat: 230, bob: 0.025 },
 };
 export type Dance = 'pump' | keyof typeof DANCES;
