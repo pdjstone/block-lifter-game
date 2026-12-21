@@ -107,23 +107,22 @@ function next(): Promise<void> | void {
 }
 
 /* ---------- keys ---------- */
-const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back', s: 'back', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', h: 'grab', j: 'lift', z: 'undo', backspace: 'undo' };
+const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back', s: 'back', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', j: 'grab', enter: 'grab', k: 'lift', shift: 'lift', z: 'undo', backspace: 'undo' };
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if ((e.target as Element).closest?.('input,textarea')) return;
   if (mode === 'edit') { edKey(e, k); return; }
-  if (k === 'q' || k === 'e') { if (!e.repeat) camDown(k === 'e' ? 1 : -1); e.preventDefault(); return; }
-  if (k === 'enter' && won) { $('nextBtn').click(); return; }
-  // otherwise Enter would press whichever button has focus, often the last level button clicked, restarting the level
-  if (k === 'enter') { e.preventDefault(); return; }
+  if (k === 'q' || k === 'e' || k === 'h' || k === 'l') { if (!e.repeat) camDown(k === 'e' || k === 'l' ? 1 : -1); e.preventDefault(); return; }
+  if (k === 'enter' && won) { e.preventDefault(); $('nextBtn').click(); return; }
+  // Enter picks up / puts down (below); preventDefault stops it also pressing whichever button has focus
   const a = KEYS[k];
   if (!a) return;
   e.preventDefault();
   if (e.repeat) return;
   press(a);
 });
-addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'q' || k === 'e') camUp(); const a = KEYS[k]; if (a) release(a); });
+addEventListener('keyup', e => { const k = e.key.toLowerCase(); if (k === 'q' || k === 'e' || k === 'h' || k === 'l') camUp(); const a = KEYS[k]; if (a) release(a); });
 addEventListener('blur', () => { release(hold); camUp(); });
 
 /* ---------- view turning: a tap steps 90 degrees, holding turns the view smoothly until let go ---------- */
@@ -490,7 +489,7 @@ function change(f: () => string | void | null | undefined, cell?: [number, numbe
 function edKey(e: KeyboardEvent, k: string): void {
   if (k === 'r') { setDir(edDir + 1); e.preventDefault(); }
   else if (k === 'z') { $('edUndo').click(); e.preventDefault(); }
-  else if ((k === 'q' || k === 'e') && !e.repeat) { camDown(k === 'e' ? 1 : -1); e.preventDefault(); }
+  else if ((k === 'q' || k === 'e' || k === 'h' || k === 'l') && !e.repeat) { camDown(k === 'e' || k === 'l' ? 1 : -1); e.preventDefault(); }
 }
 document.querySelectorAll<HTMLElement>('[data-tool]').forEach(b => { b.onclick = () => setTool(b.dataset.tool as Tool); });
 $('dirBtn').onclick = () => setDir(edDir + 1);

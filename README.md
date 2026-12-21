@@ -26,9 +26,9 @@ Source: `src/core/` the rules and the level format, with no browser code; `src/r
 | Key | Action |
 | --- | --- |
 | Arrow keys / WASD | Drive forward/back, turn left/right 90° |
-| H | Pick up / put down (the prototype: Space) |
-| J | Raise / lower forks, a toggle (the prototype: R or F) |
-| Q / E | Rotate camera to the next 90° view |
+| J or Enter | Pick up / put down (the prototype: Space) |
+| K or Shift | Raise / lower forks, a toggle (the prototype: R or F) |
+| Q / E or H / L | Rotate camera to the next 90° view |
 | Drag the board | Turn the camera freely (in the editor: a plain click places; with Floor tile use right-drag or Shift+drag) |
 | Hold X (2 s) | Reset level |
 
