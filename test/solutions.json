@@ -13,11 +13,11 @@
  },
  "zfpqxj1q": {
   "file": "level-02",
-  "best": 11,
+  "best": 18,
   "solutions": [
    {
-    "moves": 11,
-    "solution": "BLGBGLGBLLGLFFFRGRG",
+    "moves": 18,
+    "solution": "LGRRBGBRFGRRBGBRFGRRBGBRFGBG",
     "source": "prototype solver (exact)",
     "proven": true
    }
