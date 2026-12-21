@@ -96,17 +96,18 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-12.json` | 6×6 | Level 11's layout with arrow and double-arrow crates and pads | 38 moves |
 | `level-13.json` | 6×5 | Two ramps up onto walls; fetch a crate from a wall top and take a blue crate up to a blue pad in the corner. No Raise/Lower | 44 moves |
 | `level-14.json` | 7×5 | Two ramps over a wall; six crates (a coloured stack of three) to six pads, some coloured; no Raise/Lower | 122 moves (best found; at least 107) |
-| `level-15.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
-| `level-16.json` | 7×9 | Four coloured boxes on two stacks to four pads at the far ends of a long board, with ramps and wall steps; Raise/Lower needed | 56 moves (Paul's 64, its box moves re-ordered and re-routed offline; not proven) |
-| `level-17.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 57 moves (fewest possible) |
-| `level-18.json` | 6×6 | Eight arrow boxes to eight arrow pads on the walls around the edge, each facing the right way; Raise/Lower needed | 86 moves (Paul's 112, its box moves re-routed and merged offline; not proven) |
-| `level-19.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
-| `level-20.json` | 8×5 | Seven pads, some coloured, three up on wall tops reached by a ramp; stacked coloured crates | 71 moves (best found; at least 48) |
-| `level-21.json` | 5×5 | Four coloured arrow crates on corner walls; build a ramp from the two ramp crates to fetch them; no Raise/Lower | 109 moves (Paul's 125, shortened offline; not proven) |
-| `level-22.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
-| `level-23.json` | 5×5 | One pad on a two-high wall between two fixed ramps; ramp crates to reposition; no Raise/Lower | not solved yet (no solution found within 10M positions) |
-| `level-24.json` | 6×6 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | 179 moves (Paul's 195-move solution, shortened offline; not proven) |
-| `level-25.json` | 5×5 | Swap the pink and teal boxes between a ground pad and a pad on a four-high wall, and the blue and orange boxes between pads on the walls, climbing a zigzag of ramps on stacks you build; Raise/Lower needed | 343 moves (Paul's 386, its box moves re-routed and merged offline; not proven) |
+| `level-15.json` | 9×9 | Four coloured arrow boxes in the corners to arrow pads on walls round a central block, reached by four ramps; boxes must be used to help turn each other; no Raise/Lower | 136 moves (Paul's 282, its box moves re-routed and merged offline; not proven) |
+| `level-16.json` | 5×5 | Arrow and double-arrow crates in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
+| `level-17.json` | 7×9 | Four coloured boxes on two stacks to four pads at the far ends of a long board, with ramps and wall steps; Raise/Lower needed | 56 moves (Paul's 64, its box moves re-ordered and re-routed offline; not proven) |
+| `level-18.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 57 moves (fewest possible) |
+| `level-19.json` | 6×6 | Eight arrow boxes to eight arrow pads on the walls around the edge, each facing the right way; Raise/Lower needed | 86 moves (Paul's 112, its box moves re-routed and merged offline; not proven) |
+| `level-20.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
+| `level-21.json` | 8×5 | Seven pads, some coloured, three up on wall tops reached by a ramp; stacked coloured crates | 71 moves (best found; at least 48) |
+| `level-22.json` | 5×5 | Four coloured arrow crates on corner walls; build a ramp from the two ramp crates to fetch them; no Raise/Lower | 109 moves (Paul's 125, shortened offline; not proven) |
+| `level-23.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
+| `level-24.json` | 5×5 | One pad on a two-high wall between two fixed ramps; ramp crates to reposition; no Raise/Lower | not solved yet (no solution found within 10M positions) |
+| `level-25.json` | 6×6 | One pad on a two-high wall: build a ramp from the movable ramp crates; no Raise/Lower | 179 moves (Paul's 195-move solution, shortened offline; not proven) |
+| `level-26.json` | 5×5 | Swap the pink and teal boxes between a ground pad and a pad on a four-high wall, and the blue and orange boxes between pads on the walls, climbing a zigzag of ramps on stacks you build; Raise/Lower needed | 343 moves (Paul's 386, its box moves re-routed and merged offline; not proven) |
 
 ## Design notes
 
