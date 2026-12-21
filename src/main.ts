@@ -435,7 +435,7 @@ $('clearBtn').onclick = () => {
   change(() => { mine = BLANK(); }); b.textContent = 'Clear board'; clearArm = 0; say('Board cleared. Undo brings it back.');
 };
 /** links point at the game on GitHub Pages, wherever this copy of it is running */
-const PAGES = 'https://pdjstone.github.io/block-lifter-game/';
+const PAGES = 'https://pdjstone.github.io/lifter-bot/';
 /** n: the number of the game level this is an edit of, so the link says which level it's meant to replace */
 function shareLink(L: LevelV1, n?: number): string {
   const base = location.hostname.endsWith('github.io') ? location.origin + location.pathname : PAGES;
