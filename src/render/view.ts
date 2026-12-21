@@ -24,7 +24,7 @@ const fistAmount = (p: number) => p < 0 ? 0 : ease(Math.min(1, p / 0.2)) * ease(
 /** how long the fist pump after the win spin takes (ms) */
 const PUMP_MS = 1500;
 /** the win spin ends this many degrees off facing the camera straight on */
-const WIN_FACE_OFFSET = 25;
+const WIN_FACE_OFFSET = -25;
 type Fx = { t0: number; dur: number } & (
   | { kind: 'bump'; dir: number; spin: number }
   | { kind: 'judder' | 'shake' }
@@ -701,20 +701,21 @@ export class View {
   cheer(winT = performance.now()): void {
     this.fx = this.fx.filter(f => f.kind !== 'win' && f.kind !== 'pump');
     this.fx.push({ kind: 'win', t0: winT, dur: 1400 });
-    const side = 0, pumpT = winT + 1400 + 80;
+    const side = 1, pumpT = winT + 1400 + 80;
     this.fx.push({ kind: 'pump', side, t0: pumpT, dur: PUMP_MS });
     this.fx.push({ kind: 'blink', lm: this.bot.lights[side], t0: pumpT + 0.3 * PUMP_MS, dur: 650 });
   }
-  /** the fist pump (p 0..1, or -1 for none), like the "success kid" meme: the left (green) pod, the side that faces the camera after the spin, comes round to the front
-   * at chin height, clenched (pointing up), gives one short firm pump, holds, then goes back. No arm reaches out; the
+  /** the fist pump (p 0..1, or -1 for none), like the "success kid" meme: the right (purple) pod, on the side that faces the camera after the spin (the viewer's left,
+   * as in the meme), comes forward at chest height, clenched and angled in across the body, gives one short firm pump, holds, then goes back. No arm reaches out; the
    * eyes squint (fistAmount) and the bot leans back a touch. */
   poseFist(p: number, side: number, podY: number): void {
     const B = this.bot, a = fistAmount(p);
     B.podSides.forEach((g, i) => {
       const sx = i ? 1 : -1, k = i === side ? a : 0;
       const q = Math.max(0, Math.min(1, (p - 0.22) / 0.3)), pump = i === side && p >= 0 ? -0.06 * Math.sin(Math.PI * q) : 0;
-      g.position.set(sx * (ARM_X - 0.31 * k), 0.04 + k * (0.47 - podY) + pump * k, -0.05 - 0.42 * k);
-      g.rotation.set(k * Math.PI / 2, 0, sx * 0.25 * k);
+      // out to the side, in front, at chest height, angled in across the body like the kid's forearm
+      g.position.set(sx * (ARM_X - 0.08 * k), 0.04 + k * (0.4 - podY) + pump * k, -0.05 - 0.33 * k);
+      g.rotation.set(k * Math.PI * 0.42, 0, -sx * 0.65 * k);
     });
     B.body.rotation.x = 0.07 * a; // leaning back, pleased with itself
   }

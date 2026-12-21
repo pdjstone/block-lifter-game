@@ -49,7 +49,7 @@ function saveMods(): void { try { localStorage.setItem(MKEY, JSON.stringify(mods
     t = setTimeout(() => {
       h.style.opacity = ''; editSet = !editSet;
       try { localStorage.setItem(EKEY, editSet ? '1' : '0'); } catch { /* blocked */ }
-      applyOrder(); say(editSet ? 'Level editing is on: Edit level opens a copy of this level.' : 'Level editing is off.');
+      applyOrder(); say(editSet ? 'Dev mode on: Edit level opens a copy of this level, level buttons can be dragged to reorder.' : 'Dev mode off.');
     }, 2000);
   });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) h.addEventListener(ev, up);
@@ -284,6 +284,7 @@ function buildLevelButtons(): void {
   const box = $('lvls');
   box.innerHTML = LEVELS.map((_, i) => `<button aria-pressed="false" data-i="${i}"></button>`).join('');
   box.classList.toggle('drag', editSet);
+  document.body.classList.toggle('dev', editSet); // dev mode: hold the title 2s (edit and reorder set levels, test buttons)
   box.querySelectorAll('button').forEach((b, i) => {
     b.onclick = () => { if (!dragged) start(i); };
     b.setAttribute('aria-pressed', String(mode === 'play' && !testLevel && i === idx));
@@ -336,7 +337,7 @@ let dragged = false;
   };
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
 }
-/* temporary (Paul 2026-12-21): replays the bot's win spin and fist pump */
+/* dev mode only (Paul 2026-12-21): replays the bot's win spin and fist pump */
 $('cheerBtn').onclick = () => view.cheer();
 $('copyOrder').onclick = async () => {
   const text = 'Level order: ' + LEVELS.map((L, i) => `${i + 1}=${L.id}(was ${repoNum(i)})`).join(' ');
