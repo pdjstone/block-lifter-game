@@ -347,14 +347,14 @@ export class View {
   async play(a: Action, res: SuccessResult, { ease: e = 'inout' as Ease } = {}): Promise<void> {
     const S = this.g.state, P = res.prev, v = this.vis;
     if (a === 'fwd' || a === 'back') {
-      const x0 = v.x, y0 = v.y, dur = TIMING.drive * (e === 'in' ? 2 : 1); // speeding up from rest takes twice as long
+      const x0 = v.x, y0 = v.y, dur = TIMING.drive * (e === 'in' || e === 'out' ? 2 : 1); // speeding up from rest, or slowing to a stop, takes twice as long
       await this.tween(dur, t => { v.x = x0 + (S.x - x0) * t; v.y = y0 + (S.y - y0) * t; }, { ease: e });
       return;
     }
     if (a === 'left' || a === 'right') {
       const a0 = v.ang, lm = this.bot.lights[a === 'left' ? 0 : 1];
       this.blink(lm); // the light on that side flashes as soon as the turn starts
-      await this.tween(TIMING.turn * (e === 'in' ? 2 : 1), t => { v.ang = a0 + (S.ang - a0) * t; }, { ease: e });
+      await this.tween(TIMING.turn * (e === 'in' || e === 'out' ? 2 : 1), t => { v.ang = a0 + (S.ang - a0) * t; }, { ease: e });
       return;
     }
     if (a === 'grab' && !P.held) { // pick-up: forks to the crate, then lift it onto them

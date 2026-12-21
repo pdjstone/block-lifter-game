@@ -76,7 +76,7 @@ function hud(): void {
 
 /** one player action. Actions pressed during an animation wait their turn (one at a time). */
 /** one player action */
-async function act(a: Input, auto = false): Promise<void> {
+async function act(a: Input, auto = false, autoEase?: Ease): Promise<void> {
   if (replaying && !auto) return; // the controls are off while a solution plays
   if (won) return; // level complete: no more moves, and no undo either
   if (busy) { if (a !== hold) queued = a; return; } // a held move goes next anyway
@@ -95,7 +95,7 @@ async function act(a: Input, auto = false): Promise<void> {
   }
   hud();
   busy = true;
-  let ease: Ease = 'inout';
+  let ease: Ease = autoEase || 'inout';
   if (hold === a) { ease = holdEase; holdEase = 'lin'; }
   try { await view.play(a, r, { ease }); } finally { busy = false; }
   if (game.won) { won = true; recordWin(); view.celebrate(); hud(); return; }
@@ -511,9 +511,13 @@ $('watchSol').onclick = async () => {
   const run = ++replayRun;
   setReplaying(true); watchLabel(true);
   await sleep(300);
-  for (const a of parseSolution(sharedSol)) {
+  // a run of the same drive or turn flows as one movement, as when the key is held: speed up, cruise, slow down
+  const acts = parseSolution(sharedSol), flows = (a: Action) => a === 'fwd' || a === 'back' || a === 'left' || a === 'right';
+  for (let i = 0; i < acts.length; i++) {
+    const a = acts[i];
     if (!replaying || won || run !== replayRun) break;
-    await act(a, true);
+    const after = flows(a) && acts[i + 1] === a, before = flows(a) && acts[i - 1] === a;
+    await act(a, true, before ? (after ? 'lin' : 'out') : after ? 'in' : 'inout');
     while (busy) await sleep(20);
   }
   if (run === replayRun && replaying) { setReplaying(false); watchLabel(false); }
