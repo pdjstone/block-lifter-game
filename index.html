@@ -65,7 +65,7 @@ body.editing #hud,body.editing #win{display:none}
 .sm{display:none}@media(max-width:860px){.hbtn .lg{display:none}.hbtn .sm{display:inline}.hbtn{padding:6px 12px}}
 @media(max-width:860px){.hbtn{order:1}header p{order:2;flex-basis:100%}}
 body.replaying .pad button,body.replaying #undo{opacity:.4;pointer-events:none}
-body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:none}body:not(.setlvl) .setlvl-only,body:not(.mod) .mod-only{display:none}body.mod #revertLvl~#editLvl{margin-left:0}
+body.editing #makeCard{display:none}body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:none}body:not(.setlvl) .setlvl-only,body:not(.mod) .mod-only{display:none}body.mod #revertLvl~#editLvl{margin-left:0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .tg h3{font:600 11px Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 6px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -115,7 +115,7 @@ body:not(.mine) .mine-only{display:none}body:not(.shared) .shared-only{display:n
       <p class="keys"><kbd>↑↓←→</kbd>/<kbd>WASD</kbd> drive · <kbd>H</kbd> pick up/put down · <kbd>J</kbd> raise/lower · <kbd>Z</kbd> undo · <kbd>Q</kbd><kbd>E</kbd> view · drag to turn the board</p>
     </div>
     <div class="card play-only"><h2 id="lvlH">Levels</h2><div class="lv" id="lvls"></div><div class="orow" id="orderRow" hidden><button id="copyOrder" class="hot">Copy level order</button><button id="resetOrder">Reset order</button></div></div>
-    <div class="card"><h2>Make your own</h2><div class="two"><button id="edBtn" aria-pressed="false">Level Editor</button><button id="mineBtn" aria-pressed="false">My Level</button></div></div>
+    <div class="card" id="makeCard"><h2>Make your own</h2><div class="two"><button id="edBtn" aria-pressed="false">Level Editor</button><button id="mineBtn" aria-pressed="false">My Level</button></div></div>
   </aside>
 </main>
 <script src="levels/levels.js?v=561ad7b557"></script>
