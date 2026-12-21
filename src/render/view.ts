@@ -21,6 +21,22 @@ interface Tween { t0: number; dur: number; fn: (t: number) => void; ease: (t: nu
 /** short effects that play alongside the tweens */
 /** how far into the fist pump pose (0..1) at fist-pump progress p (-1: none): in over 20%, out over the last 22% */
 const fistAmount = (p: number) => p < 0 ? 0 : ease(Math.min(1, p / 0.2)) * ease(Math.min(1, (1 - p) / 0.22));
+/** the hand jive: one pose per beat for [left pod, right pod], each [x, height, z, tilt (about x: π/2 points the pod
+ * up), lean (about z)], in the bot's own frame (front is -z); the poses before the first and after the last are the pods'
+ * resting places. Pat the knees, clap, pass one hand over the other and back, knock fists, thumbs over the shoulders. */
+const JIVE: [number[], number[]][] = (() => {
+  const pat = (h: number): [number[], number[]] => [[-0.36, h, -0.3, 0], [0.36, h, -0.3, 0]];
+  const clap = (w: number): [number[], number[]] => [[-w, 0.4, -0.42, 0], [w, 0.4, -0.42, 0]];
+  const over = (top: number): [number[], number[]] => [[-0.03, top ? 0.36 : 0.46, -0.42, 0], [0.03, top ? 0.46 : 0.36, -0.42, 0]];
+  const knock = (w: number): [number[], number[]] => [[-w, 0.42, -0.42, Math.PI / 2], [w, 0.42, -0.42, Math.PI / 2]];
+  const thumb = (side: number, h: number): [number[], number[]] => side
+    ? [[-0.36, 0.32, -0.32, 0], [0.38, h, -0.02, Math.PI * 0.75, -0.4]] : [[-0.38, h, -0.02, Math.PI * 0.75, 0.4], [0.36, 0.32, -0.32, 0]];
+  return [pat(0.28), pat(0.18), pat(0.28), pat(0.18), clap(0.2), clap(0.07), clap(0.2), clap(0.07),
+    over(0), over(1), over(0), over(1), knock(0.16), knock(0.07), knock(0.16), knock(0.07),
+    thumb(0, 0.66), thumb(0, 0.6), thumb(1, 0.66), thumb(1, 0.6)];
+})();
+/** one beat of the hand jive (ms) */
+const JIVE_BEAT = 190;
 /** how long the fist pump after the win spin takes (ms) */
 const PUMP_MS = 1500;
 /** the win spin ends this many degrees off facing the camera straight on */
@@ -30,6 +46,7 @@ type Fx = { t0: number; dur: number } & (
   | { kind: 'judder' | 'shake' }
   | { kind: 'win'; w?: number }
   | { kind: 'pump'; side: number }
+  | { kind: 'jive' }
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
   | { kind: 'blink'; lm: THREE.MeshStandardMaterial }
   | { kind: 'flicker'; id: number; out: boolean; ref: number; level: (t: number) => number; dim: number; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
@@ -600,12 +617,12 @@ export class View {
   drawBot(now: number, dt = 0.016): void {
     const g = this.g, S = g.state, v = this.vis, B = this.bot;
     let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0, narrow = 0;
-    let pumpP = -1, pumpSide = 1;
+    let pumpP = -1, pumpSide = 1, jiveP = -1;
     this.fx = this.fx.filter(f => {
       const p = (now - f.t0) / f.dur;
       if (p < 0) return true; // not started yet
       if (p >= 1) {
-        if (f.kind === 'win') this.winTurn = (f.w ?? 360) % 360; // stay facing the way the spin ended
+        if (f.kind === 'win') { this.winTurn = (f.w ?? 360) % 360; this.winAt = [S.x, S.y, S.ang].join(); } // stay facing the way the spin ended
         if (f.kind === 'flash') { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); f.mesh.material.dispose(); }
         if (f.kind === 'blink') for (const m of [f.lm, ...(f.lm.userData.links || [])]) m.emissiveIntensity = m.userData.base ?? 0.3;
         if (f.kind === 'flicker') { const box = this.crates.get(f.id)?.userData.box as THREE.Mesh | undefined; if (box && (box.material === f.on || box.material === f.off)) box.material = stencilAll(crateMats(this.crateById(f.id), !f.out), f.ref); f.on.forEach(m => m.dispose()); }
@@ -627,6 +644,7 @@ export class View {
       }
       if (f.kind === 'blink') { const k = Math.abs(Math.cos(p * Math.PI * 2)) * Math.sqrt(1 - p); /* full at once, a second flash, then fading */ f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k * (f.lm.userData.gain ?? 1); for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k * (m.userData.gain ?? 1); }
       if (f.kind === 'pump') { pumpP = p; pumpSide = f.side; }
+      if (f.kind === 'jive') { jiveP = p; const b = p * (JIVE.length + 1); hop += 0.03 * Math.abs(Math.sin(Math.PI * b)); shake += 0.18 * Math.sin(Math.PI * b / 2) * fistAmount(p); }
       if (f.kind === 'win') {
         // one full spin and a bit, ending facing the camera, a little to one side (Paul 2026-12-21)
         if (f.w == null) { this.winTurn = 0; const to = 90 - this.yaw + WIN_FACE_OFFSET, d = ((to - v.ang) % 360 + 540) % 360 - 180; f.w = 360 + d; }
@@ -637,6 +655,8 @@ export class View {
     const a = rad(v.ang + spin), ux = Math.cos(a), uy = Math.sin(a);
     const bx = v.x + 0.5 + ux * jolt, by = v.y + 0.5 + uy * jolt, bz = g.botSurfaceAt(bx, by, g.state.z);
     B.root.position.set(this.wx(bx - 0.5), bz * HU + hop, this.wz(by - 0.5));
+    // (until the bot moves again, after the test buttons: then it turns back to its real facing)
+    if (this.winTurn && this.winAt !== [S.x, S.y, S.ang].join()) { const d = ((this.winTurn % 360) + 540) % 360 - 180; this.winTurn = Math.abs(d) < 1 ? 0 : d * (1 - Math.min(1, dt * 12)); }
     B.turn.rotation.y = -rad(v.ang + 90 + spin + whirl + this.winTurn);
     B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);
     B.head.rotation.y = shake;
@@ -646,7 +666,7 @@ export class View {
     const lid = (t: number) => { const d = Math.abs(t - 4060); return d < 75 ? 0.06 + d / 75 * 0.94 : 1; };
     const tc = now % 4200;
     B.eyes.scale.y = shut ? 0.15 : 1;
-    const squint = 1 - 0.62 * fistAmount(pumpP); // the fist pump's determined squint (no blinking meanwhile)
+    const squint = 1 - 0.62 * fistAmount(pumpP) - 0.3 * fistAmount(jiveP); // the fist pump's determined squint, the jive's happy one (no blinking meanwhile)
     B.setEyes(Math.min(squint < 1 ? 1 : lid(tc - Math.max(0, lag)), 1 - 0.45 * narrow, squint), Math.min(squint < 1 ? 1 : lid(tc + Math.min(0, lag)), 1 - 0.45 * narrow, squint));
     B.eyeM.emissiveIntensity = 1.6 + Math.sin(now / 1000 * 3) * 0.25;
     // the outline fades in while walls or crates hide the bot from the camera
@@ -689,7 +709,7 @@ export class View {
     // bottom of the eyes (Paul), not a whole block up where a load would ride
     const podY = st * (0.22 - 0.38 * Math.max(0, Math.min(1, fz)));
     B.pods.position.y = podY;
-    this.poseFist(pumpP, pumpSide, podY);
+    if (jiveP >= 0) this.poseJive(jiveP, podY); else this.poseFist(pumpP, pumpSide, podY);
     for (const bk of B.armBacks) { bk.scale.setScalar(Math.max(0.001, st)); bk.visible = st > 0.01; } // a stowed pod lights its back
     if (LOOK.arms === 'c') { B.arms.position.set(0, podY, 0); B.arms.scale.set(1, 1, Math.max(0.001, 1 - st)); B.arms.visible = st < 0.995; } // light blades shrink into their pods
     else { B.arms.scale.set(1, 1, 1); B.arms.visible = true; B.arms.position.set(0, LOOK.arms === 'mast' ? st * 0.25 * HU : 0, st * ARM_STOW); } // forks ride up beside the bot; sleeves swallow the arms
@@ -698,12 +718,24 @@ export class View {
 
   /** the bot's celebration from winT: a hop and spin that ends facing the camera, then a fist pump (see poseFist). Also
    * played by the test button. */
-  cheer(winT = performance.now()): void {
-    this.fx = this.fx.filter(f => f.kind !== 'win' && f.kind !== 'pump');
+  cheer(winT = performance.now(), dance: 'pump' | 'jive' = Math.random() < 0.5 ? 'pump' : 'jive'): void {
+    this.fx = this.fx.filter(f => f.kind !== 'win' && f.kind !== 'pump' && f.kind !== 'jive');
     this.fx.push({ kind: 'win', t0: winT, dur: 1400 });
-    const side = 1, pumpT = winT + 1400 + 80;
-    this.fx.push({ kind: 'pump', side, t0: pumpT, dur: PUMP_MS });
-    this.fx.push({ kind: 'blink', lm: this.bot.lights[side], t0: pumpT + 0.3 * PUMP_MS, dur: 650 });
+    const side = 1, danceT = winT + 1400 + 80;
+    if (dance === 'jive') { this.fx.push({ kind: 'jive', t0: danceT, dur: (JIVE.length + 1) * JIVE_BEAT }); return; }
+    this.fx.push({ kind: 'pump', side, t0: danceT, dur: PUMP_MS });
+    this.fx.push({ kind: 'blink', lm: this.bot.lights[side], t0: danceT + 0.3 * PUMP_MS, dur: 650 });
+  }
+  /** the hand jive (p 0..1): both pods come to the front and run through JIVE's poses, one per beat, easing between
+   * them; the bot bobs and sways its head to the beat (drawBot) and its eyes smile */
+  poseJive(p: number, podY: number): void {
+    const B = this.bot, n = JIVE.length + 1, b = Math.min(n - 1e-6, Math.max(0, p * n)), k = Math.floor(b), t = ease(b - k);
+    const at = (j: number, i: number): number[] => { const q = j < 0 || j >= JIVE.length ? null : JIVE[j][i]; return q ? [q[0], q[1] - podY, q[2], q[3], q[4] ?? 0] : [(i ? 1 : -1) * ARM_X, 0.04, -0.05, 0, 0]; };
+    B.podSides.forEach((g, i) => {
+      const a = at(k - 1, i), c = at(k, i), v = a.map((x, j) => x + (c[j] - x) * t);
+      g.position.set(v[0], v[1], v[2]); g.rotation.set(v[3], 0, v[4]);
+    });
+    B.body.rotation.x = 0;
   }
   /** the fist pump (p 0..1, or -1 for none), like the "success kid" meme: the right (purple) pod, on the side that faces the camera after the spin (the viewer's left,
    * as in the meme), comes forward at chest height, clenched and angled in across the body, gives one short firm pump, holds, then goes back. No arm reaches out; the
@@ -771,7 +803,7 @@ export class View {
   /** the carried load's height last frame, and the eased-away part of a sudden step in it */
   private fzLast = 0; private fzOff = 0;
   /** after a win, the extra turn that keeps the bot facing the way its celebration spin ended */
-  private winTurn = 0;
+  private winTurn = 0; private winAt = '';
   /** c2: a second cell to mark (a ramp's upper half) */
   setHover(c: { x: number; y: number } | null, dir: number | null, bad = false, c2: { x: number; y: number } | null = null): void {
     if (!this.edMarks.parent) this.scene.add(this.edMarks);
