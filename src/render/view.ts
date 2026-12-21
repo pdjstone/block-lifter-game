@@ -701,6 +701,7 @@ export class View {
       let o: THREE.Object3D | null = h.object; while (o && o !== B.root) o = o.parent;
       if (o === B.root) return { x: g.state.x, y: g.state.y };
       const n = h.face.normal.clone().transformDirection(h.object.matrixWorld), p = h.point;
+      if (n.dot(this.ray.ray.direction) > 0) n.negate(); // some faces (ramp prisms) have inward normals: use the side the ray met
       if (n.y > 0.5) { const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01); if (g.inb(x, y) || ghosts) return { x, y }; continue; }
       if (p.y < 0.01) { if (ghosts) break; continue; } // the board's edge: off it, the floor tool takes the cell on the ground beyond
       const [x, y] = cell(p.x - n.x * 0.01, p.z - n.z * 0.01);
@@ -738,7 +739,8 @@ export class View {
     const m = this.hoverMesh; m.visible = !!c;
     if (!this.hover2) { this.hover2 = new THREE.Mesh(m.geometry, m.material); this.hover2.rotation.copy(m.rotation); this.hover2.renderOrder = 5; this.hover2.raycast = () => {}; this.edMarks.add(this.hover2); }
     const h2 = this.hover2; h2.visible = !!c && !!c2;
-    if (c && c2) { const g = this.g; h2.position.set(this.wx(c2.x), (g.inb(c2.x, c2.y) ? g.top(c2.x, c2.y) : 0) * HU + 0.03, this.wz(c2.y)); }
+    const zOf = (q: { x: number; y: number }) => { const g = this.g, R = g.inb(q.x, q.y) ? g.rampAt(q.x, q.y) : null; return !g.inb(q.x, q.y) ? 0 : R ? R.b + R.part * 0.5 + 0.5 : g.top(q.x, q.y); };
+    if (c && c2) h2.position.set(this.wx(c2.x), zOf(c2) * HU + 0.03, this.wz(c2.y));
     if (!c) return;
     const g = this.g, R = g.inb(c.x, c.y) ? g.rampAt(c.x, c.y) : null, z = !g.inb(c.x, c.y) ? 0 : R ? R.b + R.part * 0.5 + 0.5 : g.top(c.x, c.y);
     m.position.set(this.wx(c.x), z * HU + 0.03, this.wz(c.y));

@@ -651,6 +651,9 @@ function showHover(): void {
   const { c, tg } = lastHover;
   let dir: number | null = DIRTOOLS.includes(tool) ? edDir : null, bad = (!tg && !!c) || (tool === 'floor' && !!c && game.inb(c.x, c.y)), c2: { x: number; y: number } | null = null;
   if (tool === 'ramp' && tg) {
+    // over an existing ramp: mark that ramp's own two cells (a click turns it)
+    const E = (mine.ramps || []).find(([x, y, d]) => (x === tg.x && y === tg.y) || (x + DX[d] === tg.x && y + DY[d] === tg.y));
+    if (E) { view.setHover({ x: E[0], y: E[1] }, null, false, { x: E[0] + DX[E[2]], y: E[1] + DY[E[2]] }); return; }
     const T: LevelV1 = JSON.parse(JSON.stringify(mine)), r = applyTool(T, 'ramp', edDir, tg.x, tg.y, false);
     const R = (T.ramps || []).find(([x, y, d]) => (x === tg.x && y === tg.y) || (x + DX[d] === tg.x && y + DY[d] === tg.y));
     if (r.err || !R) bad = true;
