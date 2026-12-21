@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { DX, DY, isCrate, type Action, type Crate, type Game, type Pad, type Refusal, type Result } from '../core/rules.ts';
-import { HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, ARM_STOW, wallModel, rampHalfModel, padModel, botModel, crateBurst, type Burst, type Bot } from './look.ts';
+import { ARM_X, HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMats, floorTile, ARM_STOW, wallModel, rampHalfModel, padModel, botModel, crateBurst, type Burst, type Bot } from './look.ts';
 
 const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
 const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -19,12 +19,15 @@ export type Quality = 'high' | 'low';
 
 interface Tween { t0: number; dur: number; fn: (t: number) => void; ease: (t: number) => number; res: () => void; kind?: Ease }
 /** short effects that play alongside the tweens */
+/** how long the fist pump after the win spin takes (ms) */
+const PUMP_MS = 1500;
 /** the win spin ends this many degrees off facing the camera straight on */
 const WIN_FACE_OFFSET = 25;
 type Fx = { t0: number; dur: number } & (
   | { kind: 'bump'; dir: number; spin: number }
   | { kind: 'judder' | 'shake' }
   | { kind: 'win'; w?: number }
+  | { kind: 'pump'; side: number }
   | { kind: 'flash'; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
   | { kind: 'blink'; lm: THREE.MeshStandardMaterial }
   | { kind: 'flicker'; id: number; out: boolean; ref: number; level: (t: number) => number; dim: number; off: THREE.Material[]; on: THREE.MeshStandardMaterial[]; ei: number[]; gi: number[] });
@@ -460,7 +463,8 @@ export class View {
       burst.update(0); burst.root.visible = false;
     });
     // once every crate has burst open, the bot does its celebration hop and spin
-    this.fx.push({ kind: 'win', t0: now + pre + Math.max(0, found.length - 1) * 120 + 350, dur: 1400 });
+    this.cheer(now + pre + Math.max(0, found.length - 1) * 120 + 350);
+
   }
   clearBursts(): void { for (const { b, box } of this.bursts) { b.dispose(); box.visible = true; } this.bursts = []; }
 
@@ -594,6 +598,7 @@ export class View {
   drawBot(now: number, dt = 0.016): void {
     const g = this.g, S = g.state, v = this.vis, B = this.bot;
     let jolt = 0, spin = 0, judder = 0, shake = 0, hop = 0, whirl = 0, padPulse = 0, narrow = 0;
+    let pumpP = -1, pumpSide = 1;
     this.fx = this.fx.filter(f => {
       const p = (now - f.t0) / f.dur;
       if (p < 0) return true; // not started yet
@@ -619,9 +624,10 @@ export class View {
         }
       }
       if (f.kind === 'blink') { const k = Math.abs(Math.cos(p * Math.PI * 2)) * Math.sqrt(1 - p); /* full at once, a second flash, then fading */ f.lm.emissiveIntensity = (f.lm.userData.base ?? 0.3) + 3 * k * (f.lm.userData.gain ?? 1); for (const m of f.lm.userData.links || []) m.emissiveIntensity = m.userData.base + 2.5 * k * (m.userData.gain ?? 1); }
+      if (f.kind === 'pump') { pumpP = p; pumpSide = f.side; hop += 0.05 * Math.abs(Math.sin(Math.PI * 2 * Math.max(0, Math.min(1, (p - 0.2) / 0.55)))); }
       if (f.kind === 'win') {
         // one full spin and a bit, ending facing the camera, a little to one side (Paul 2026-12-21)
-        if (f.w == null) { const to = 90 - this.yaw + WIN_FACE_OFFSET, d = ((to - v.ang) % 360 + 540) % 360 - 180; f.w = 360 + d; }
+        if (f.w == null) { this.winTurn = 0; const to = 90 - this.yaw + WIN_FACE_OFFSET, d = ((to - v.ang) % 360 + 540) % 360 - 180; f.w = 360 + d; }
         hop = Math.sin(Math.min(1, p * 1.6) * Math.PI) * 0.35; whirl = ease(Math.min(1, p * 1.25)) * f.w; padPulse = Math.sin(p * Math.PI);
       }
       return true;
@@ -680,10 +686,41 @@ export class View {
     // bottom of the eyes (Paul), not a whole block up where a load would ride
     const podY = st * (0.22 - 0.38 * Math.max(0, Math.min(1, fz)));
     B.pods.position.y = podY;
+    this.poseFist(pumpP, pumpSide, podY);
     for (const bk of B.armBacks) { bk.scale.setScalar(Math.max(0.001, st)); bk.visible = st > 0.01; } // a stowed pod lights its back
     if (LOOK.arms === 'c') { B.arms.position.set(0, podY, 0); B.arms.scale.set(1, 1, Math.max(0.001, 1 - st)); B.arms.visible = st < 0.995; } // light blades shrink into their pods
     else { B.arms.scale.set(1, 1, 1); B.arms.visible = true; B.arms.position.set(0, LOOK.arms === 'mast' ? st * 0.25 * HU : 0, st * ARM_STOW); } // forks ride up beside the bot; sleeves swallow the arms
     for (const pm of this.padMeshes) pm.material.color.setScalar(1.35 + (pm.userData.ok ? 0.5 : 0) + padPulse * 0.8);
+  }
+
+  /** the bot's celebration from winT: a hop and spin that ends facing the camera, then a fist pump (one pod rises over
+   * the bot's head on a blade of light and punches the air twice). Also played by the test button. */
+  cheer(winT = performance.now()): void {
+    this.fx = this.fx.filter(f => f.kind !== 'win' && f.kind !== 'pump');
+    this.fx.push({ kind: 'win', t0: winT, dur: 1400 });
+    const side = 1, pumpT = winT + 1400 + 80;
+    this.fx.push({ kind: 'pump', side, t0: pumpT, dur: PUMP_MS });
+    for (const q of [0.3, 0.6]) this.fx.push({ kind: 'blink', lm: this.bot.lights[side], t0: pumpT + q * PUMP_MS, dur: 650 });
+  }
+  /** the fist pump (p 0..1, or -1 for none): the pod on one side rises above the head, tilted out, dips and punches up
+   * twice, then goes back; a blade of light joins it to the bot's side while it's up */
+  poseFist(p: number, side: number, podY: number): void {
+    const B = this.bot;
+    B.podSides.forEach((g, i) => {
+      const sx = i ? 1 : -1, fa = B.forearms[i];
+      const a = i === side && p >= 0 ? ease(Math.min(1, p / 0.2)) * ease(Math.min(1, (1 - p) / 0.22)) : 0;
+      const q = Math.max(0, Math.min(1, (p - 0.2) / 0.55)), dip = i === side && p >= 0 ? -0.18 * Math.sin(Math.PI * 2 * q) ** 2 : 0;
+      g.position.set(sx * (ARM_X + 0.1 * a), 0.04 + a * (1.0 - podY) + dip * a, -0.05 + 0.04 * a);
+      g.rotation.set(a * Math.PI / 2, 0, -sx * 0.3 * a);
+      fa.visible = a > 0.05;
+      if (!fa.visible) return;
+      // from the bot's side, about half way up, to the bottom of the raised pod
+      const from = new THREE.Vector3(sx * 0.4, 0.32, -0.05), dir = new THREE.Vector3(0, 0, -1).applyEuler(g.rotation);
+      const to = g.position.clone().add(new THREE.Vector3(0, podY, 0)).addScaledVector(dir, -0.11);
+      const d = to.clone().sub(from), len = Math.max(0.001, d.length());
+      fa.position.copy(from).addScaledVector(d, 0.5); fa.scale.set(1, len, 1);
+      fa.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    });
   }
 
   /** is something between the camera and the bot? Checked along rays to a few points on the bot. */

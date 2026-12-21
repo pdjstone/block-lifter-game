@@ -336,6 +336,8 @@ let dragged = false;
   };
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
 }
+/* temporary (Paul 2026-12-21): replays the bot's win spin and fist pump */
+$('cheerBtn').onclick = () => view.cheer();
 $('copyOrder').onclick = async () => {
   const text = 'Level order: ' + LEVELS.map((L, i) => `${i + 1}=${L.id}(was ${repoNum(i)})`).join(' ');
   try { await navigator.clipboard.writeText(text); say('Level order copied.'); } catch { say(text); }

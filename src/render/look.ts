@@ -270,7 +270,7 @@ export function padModel(p: Pad): THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasi
 export interface Bot {
   /** how open the eyes are (1 open, about 0 shut; left, and right if different), for designs whose eyes can blink that way */
   setEyes(open: number, right?: number): void;
-  root: THREE.Group; turn: THREE.Group; body: THREE.Group; head: THREE.Group; carriage: THREE.Group; arms: THREE.Group; pods: THREE.Group; armBacks: THREE.Mesh[]; load: THREE.Group;
+  root: THREE.Group; turn: THREE.Group; body: THREE.Group; head: THREE.Group; carriage: THREE.Group; arms: THREE.Group; pods: THREE.Group; podSides: THREE.Group[]; forearms: THREE.Mesh[]; armBacks: THREE.Mesh[]; load: THREE.Group;
   eyes: THREE.Group; lights: THREE.MeshStandardMaterial[]; eyeM: THREE.MeshStandardMaterial;
   /** the see-through outline, shown while something hides the bot */
   ghost: THREE.MeshBasicMaterial;
@@ -463,10 +463,14 @@ export function botModel(): Bot {
   const armCol = [LOOK.left, LOOK.right], armBacks: THREE.Mesh[] = [];
   const podLight = armCol.map((col, i) => lit(col, i, 1.4));
   const pods = new THREE.Group(); carriage.add(pods); // rides a little higher while the arms are stowed (view.ts)
+  // each side's pod is a group of its own (podSides, left then right), so one can be raised as a fist (view.ts, after a
+  // win); its origin is the pod's middle, front along -z
+  const podSides: THREE.Group[] = [];
   if (style === 'c') for (const [i, sx] of [[0, -1], [1, 1]] as const) {
-    const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; pod.position.set(sx * ARM_X, 0.04, -0.05); pods.add(pod);
-    const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); ey.position.set(sx * ARM_X, 0.04, -0.19); pods.add(ey);
-    const bk = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); bk.position.set(sx * ARM_X, 0.04, 0.09); pods.add(bk); armBacks.push(bk);
+    const side = new THREE.Group(); side.position.set(sx * ARM_X, 0.04, -0.05); pods.add(side); podSides.push(side);
+    const pod = mesh(new THREE.CapsuleGeometry(0.05, 0.16, 6, 14), railM); pod.rotation.x = Math.PI / 2; side.add(pod);
+    const ey = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); ey.position.set(0, 0, -0.14); side.add(ey);
+    const bk = mesh(new THREE.SphereGeometry(0.03, 12, 8), podLight[i], false); bk.position.set(0, 0, 0.14); side.add(bk); armBacks.push(bk);
   }
   const bladeMs = armCol.map((col, i) => style === 'c' ? lit(col, i, 1.1, { transparent: true, opacity: 0.85 }) : railM);
   // the pods and blades pulse with the eye on that side when the bot turns
@@ -475,8 +479,11 @@ export function botModel(): Bot {
     const f = mesh(style === 'c' ? rbox(0.05, 0.032, 0.84, 0.014) : rbox(0.06, 0.035, 0.86, 0.014), bladeMs[i], style !== 'c'); f.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -0.86); arms.add(f);
     if (style !== 'c') { const tip = mesh(new THREE.BoxGeometry(0.06, 0.036, 0.04), eyeM, false); tip.position.set(sx * ARM_X, style === 'mast' ? 0.018 : 0.03, -1.27); arms.add(tip); }
   }
+  // the fist pump's forearms: a blade of light from the bot's side up to the raised pod, hidden until then (view.ts
+  // stretches one between its two ends)
+  const forearms = bladeMs.map(m => { const f = mesh(new THREE.BoxGeometry(0.045, 1, 0.03), m, false); f.visible = false; carriage.add(f); return f; });
   const load = new THREE.Group(); load.position.set(0, 0.03, -1); carriage.add(load);
-  return { setEyes: (o: number, r?: number) => setEyes(o, r), root, turn, body, head, carriage, arms, pods, armBacks, load, eyes, lights, eyeM, ghost: ghostM, ghostEyes: ghostEyesM };
+  return { setEyes: (o: number, r?: number) => setEyes(o, r), root, turn, body, head, carriage, arms, pods, podSides, forearms, armBacks, load, eyes, lights, eyeM, ghost: ghostM, ghostEyes: ghostEyesM };
 }
 
 /* ---------- level complete: each crate on its pad opens its two flaps and sends up a beam of light ---------- */
