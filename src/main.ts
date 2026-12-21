@@ -103,7 +103,7 @@ function next(): Promise<void> | void {
 }
 
 /* ---------- keys ---------- */
-const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back', s: 'back', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', ' ': 'grab', r: 'lift', f: 'lift', z: 'undo', backspace: 'undo' };
+const KEYS: Record<string, Input> = { arrowup: 'fwd', w: 'fwd', arrowdown: 'back', s: 'back', arrowleft: 'left', a: 'left', arrowright: 'right', d: 'right', h: 'grab', j: 'lift', z: 'undo', backspace: 'undo' };
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
