@@ -640,6 +640,12 @@ export class View {
     // the forks: a carried load rides at fork height, or on the slope in front if that's higher
     let fz = v.fork + judder;
     if (S.held && B.load.children.length) fz = Math.max(bz + v.fork, g.loadSurfaceAt(bx + ux, by + uy, bz + v.fork)) - bz;
+    // where that height steps (the load reaching a box at the top of a ramp, say), ease across the step instead of jumping:
+    // the step is taken up by an offset that dies away over about a quarter of a second
+    const fzRel = fz - v.fork, fzJump = fzRel - this.fzLast; this.fzLast = fzRel; // (raise/lower moves v.fork: not a step)
+    if (S.held && Math.abs(fzJump) > 0.08) this.fzOff -= fzJump;
+    this.fzOff *= Math.exp(-dt * 12); if (Math.abs(this.fzOff) < 1e-3 || !S.held) this.fzOff = 0;
+    fz += this.fzOff;
     if (this.relax) { this.lift *= 1 - Math.min(1, dt * 7); if (Math.abs(this.lift) < 1e-3) { this.lift = 0; this.relax = false; } }
     B.carriage.position.y = fz * HU + this.lift;
     // the carried crate's shadow on whatever is below it, darker and tighter the lower it rides
@@ -720,6 +726,8 @@ export class View {
   edMarks = new THREE.Group();
   private hoverMesh: THREE.Mesh | null = null;
   private hover2: THREE.Mesh | null = null;
+  /** the carried load's height last frame, and the eased-away part of a sudden step in it */
+  private fzLast = 0; private fzOff = 0;
   /** c2: a second cell to mark (a ramp's upper half) */
   setHover(c: { x: number; y: number } | null, dir: number | null, bad = false, c2: { x: number; y: number } | null = null): void {
     if (!this.edMarks.parent) this.scene.add(this.edMarks);
