@@ -1,7 +1,8 @@
 // Share links: a level packed into as few bits as we can, written in URL-safe base64 after "#l=".
 //
 // Bits, in order (most significant bit first):
-//   version 2 · width-1 5 · height-1 5 · noLift 1 · has floor mask 1 · has tip 1 · yaw in 45° steps 3
+//   version 2 · width-1 5 · height-1 5 · noLift 1 · has floor mask 1 · has tip 1 · yaw: in 45° steps 3 (version 1),
+//   or in 5° steps 7 (version 2, used only when the angle isn't a multiple of 45°, so those links stay as they were)
 //   floor mask: width×height bits, row by row (only if some cells have no floor)
 //   bot: cell index (enough bits for width×height) · facing 2
 //   then for each floor cell, row by row:
@@ -16,7 +17,7 @@ import type { LevelV1 } from './core/format.ts';
 import { N, floorSetOf } from './editor.ts';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
-const VERSION = 1;
+const VERSION = 1, VERSION_FINE_YAW = 2;
 const KINDS = ['w', 'c', 'a', 'b', 'l', 'h'];
 const SYMS = [null, 'arrow', 'bar'];
 const bitsFor = (n: number) => Math.max(1, Math.ceil(Math.log2(n)));
@@ -35,8 +36,9 @@ export function encodeLevel(L: LevelV1): string {
   const w = L.w || N, h = L.h || N, fl = floorSetOf(L), o = new Bits();
   const colour = (k: number) => { if (k) { o.put(1, 1); o.put(k, 2); } else o.put(0, 1); };
   const tip = L.tip ? new TextEncoder().encode(L.tip) : null;
-  o.put(VERSION, 2); o.put(w - 1, 5); o.put(h - 1, 5); o.put(L.noLift ? 1 : 0, 1); o.put(L.floor ? 1 : 0, 1); o.put(tip ? 1 : 0, 1);
-  o.put(Math.round((((L.yaw ?? 45) % 360) + 360) % 360 / 45) % 8, 3);
+  const yaw5 = Math.round((((L.yaw ?? 45) % 360) + 360) % 360 / 5) % 72, fine = yaw5 % 9 !== 0;
+  o.put(fine ? VERSION_FINE_YAW : VERSION, 2); o.put(w - 1, 5); o.put(h - 1, 5); o.put(L.noLift ? 1 : 0, 1); o.put(L.floor ? 1 : 0, 1); o.put(tip ? 1 : 0, 1);
+  if (fine) o.put(yaw5, 7); else o.put(yaw5 / 9, 3);
   if (L.floor) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.put(fl.has(x + ',' + y) ? 1 : 0, 1);
   o.put(L.bot[1] * w + L.bot[0], bitsFor(w * h)); o.put(L.bot[2] & 3, 2);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -68,8 +70,10 @@ export function decodeLevel(code: string): LevelV1 {
   const bytes: number[] = []; let acc = 0, nb = 0;
   for (const ch of code.trim()) { const v = B64.indexOf(ch); if (v < 0) throw new Error('Not a level code'); acc = (acc << 6) | v; nb += 6; if (nb >= 8) { nb -= 8; bytes.push((acc >> nb) & 255); acc &= (1 << nb) - 1; } }
   const r = new Reader(new Uint8Array(bytes));
-  if (r.get(2) !== VERSION) throw new Error('Unknown level code version');
-  const w = r.get(5) + 1, h = r.get(5) + 1, noLift = r.get(1), hasMask = r.get(1), hasTip = r.get(1), yaw = r.get(3) * 45;
+  const ver = r.get(2);
+  if (ver !== VERSION && ver !== VERSION_FINE_YAW) throw new Error('Unknown level code version');
+  const w = r.get(5) + 1, h = r.get(5) + 1, noLift = r.get(1), hasMask = r.get(1), hasTip = r.get(1);
+  const yaw = ver === VERSION_FINE_YAW ? r.get(7) * 5 : r.get(3) * 45;
   if (w > 20 || h > 20) throw new Error('Level too big');
   const L: LevelV1 = { v: 1, w, h, bot: [0, 0, 0], cells: {}, ramps: [], pads: [], yaw };
   if (noLift) L.noLift = true;
