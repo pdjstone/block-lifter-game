@@ -652,9 +652,9 @@ function showHover(): void {
   let dir: number | null = DIRTOOLS.includes(tool) ? edDir : null, bad = (!tg && !!c) || (tool === 'floor' && !!c && game.inb(c.x, c.y)), c2: { x: number; y: number } | null = null;
   if (tool === 'ramp' && tg) {
     const T: LevelV1 = JSON.parse(JSON.stringify(mine)), r = applyTool(T, 'ramp', edDir, tg.x, tg.y, false);
-    const R = (T.ramps || []).find(([x, y]) => x === tg.x && y === tg.y);
+    const R = (T.ramps || []).find(([x, y, d]) => (x === tg.x && y === tg.y) || (x + DX[d] === tg.x && y + DY[d] === tg.y));
     if (r.err || !R) bad = true;
-    else { dir = R[2]; c2 = { x: tg.x + DX[R[2]], y: tg.y + DY[R[2]] }; }
+    else { dir = R[2]; c2 = { x: R[0] + DX[R[2]], y: R[1] + DY[R[2]] }; view.setHover({ x: R[0], y: R[1] }, dir, false, c2); return; }
   }
   view.setHover(tg, dir, bad, c2);
 }

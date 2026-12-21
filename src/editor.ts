@@ -48,6 +48,8 @@ export function setFloor(L: LevelV1, f: Set<string>): string | null {
 export function target(L: LevelV1, tool: Tool, c: Hit | null, erase: boolean): Hit | null {
   if (!c) return null;
   if (!c.side || erase || !PLACERS.includes(tool)) return c;
+  const st = L.cells[c.x + ',' + c.y] || [], tc = st[st.length - 1];
+  if ((tool === 'lo' || tool === 'hi') && tc && tc[0] === tool[0]) return c; // turns that ramp box
   const tx = c.x + c.side[0], ty = c.y + c.side[1];
   return floorSetOf(L).has(tx + ',' + ty) ? { x: tx, y: ty } : null;
 }
@@ -62,8 +64,21 @@ export function applyTool(L: LevelV1, tool: Tool, dir: number, x: number, y: num
   const t = erase ? 'erase' : tool, k = x + ',' + y, st = cells[k] || [];
   const ri = rampIndexAt(x, y), tc = st[st.length - 1], sloped = !!tc && /^[lh]/.test(tc), botHere = L.bot[0] === x && L.bot[1] === y;
   let err: string | null = null, note = '', newDir: number | undefined;
+  /** turn the fixed ramp at (x, y) about that cell, to the next direction clockwise that has room */
+  const turnRamp = (): string | null => {
+    const r = ramps[ri], up = !(r[0] === x && r[1] === y), h = (cells[x + ',' + y] || []).length; ramps.splice(ri, 1);
+    const fits = (ox: number, oy: number) => { const so = cells[ox + ',' + oy] || [], to = so[so.length - 1]; return inb(ox, oy) && rampIndexAt(ox, oy) < 0 && so.length === h && !(to && /^[lh]/.test(to)) && !(L.bot[0] === ox && L.bot[1] === oy); };
+    for (const j of [1, 2, 3]) { const nd = (r[2] + j) % 4, ox = up ? x - DX[nd] : x + DX[nd], oy = up ? y - DY[nd] : y + DY[nd]; if (fits(ox, oy)) { ramps.push(up ? [ox, oy, nd] : [x, y, nd]); newDir = nd; return null; } }
+    ramps.splice(ri, 0, r); return 'No room to turn that ramp';
+  };
   if (t !== 'floor' && !inb(x, y)) return { err: 'That cell has no floor' };
-  if (t === 'wall' && ri >= 0) {
+  if (t === 'ramp' && ri >= 0) {
+    // the ramp tool on a ramp turns it (and the tool's facing follows)
+    err = turnRamp();
+  } else if ((t === 'lo' || t === 'hi') && tc && tc[0] === t[0]) {
+    // a ramp box tool on the same kind of ramp box (on top) turns it
+    const nd = (+tc[1] + 1) % 4; st[st.length - 1] = tc[0] + nd + tc.slice(2); newDir = nd;
+  } else if (t === 'wall' && ri >= 0) {
     // a wall placed on a fixed ramp goes underneath it, raising both halves of the ramp by one
     const [rx, ry, rd] = ramps[ri], k2 = (rx + DX[rd]) + ',' + (ry + DY[rd]), a = cells[rx + ',' + ry] || [], b2 = cells[k2] || [];
     if (a.length >= MAXH || b2.length >= MAXH) err = 'Stacks go up to ' + MAXH + ' high';
@@ -93,20 +108,16 @@ export function applyTool(L: LevelV1, tool: Tool, dir: number, x: number, y: num
       const ok = (old && old[4]) || 0, pad = (sy: string | null, r: number): Pad => ok ? [x, y, sy, r, ok] : sy ? [x, y, sy, r] : [x, y];
       if (!old) L.pads.push([x, y]); else if (!old[2]) L.pads.push(pad('arrow', dir)); else if (old[2] === 'arrow') L.pads.push(pad('bar', old[3] || 0)); else if (ok) L.pads.push(pad(null, 0));
     }
+  } else if (t === 'bot' && botHere) {
+    // the bot start tool on the bot turns it
+    L.bot[2] = newDir = (L.bot[2] + 1) % 4;
   } else if (t === 'bot') {
     if (ri >= 0 || sloped) err = 'The bot has to start on flat ground'; else L.bot = [x, y, dir];
   } else if (t === 'spin') {
     const pad = L.pads.find(p => p[0] === x && p[1] === y && p[2]);
     const si = layer != null && layer < st.length && /^[abhl]/.test(st[layer]) ? layer : st.length - 1, sc = st[si];
     if (sc && /^[abhl]/.test(sc)) st[si] = sc[0] + (+sc[1] + 1) % 4 + sc.slice(2);
-    else if (ri >= 0) {
-      // turn the ramp about the cell that was clicked, to the next direction clockwise that has room
-      const r = ramps[ri], up = !(r[0] === x && r[1] === y), h = (cells[x + ',' + y] || []).length; ramps.splice(ri, 1);
-      const fits = (ox: number, oy: number) => { const so = cells[ox + ',' + oy] || [], to = so[so.length - 1]; return inb(ox, oy) && rampIndexAt(ox, oy) < 0 && so.length === h && !(to && /^[lh]/.test(to)) && !(L.bot[0] === ox && L.bot[1] === oy); };
-      let done = false;
-      for (const j of [1, 2, 3]) { const nd = (r[2] + j) % 4, ox = up ? x - DX[nd] : x + DX[nd], oy = up ? y - DY[nd] : y + DY[nd]; if (fits(ox, oy)) { ramps.push(up ? [ox, oy, nd] : [x, y, nd]); done = true; break; } }
-      if (!done) { ramps.splice(ri, 0, r); err = 'No room to turn that ramp'; }
-    } else if (pad) pad[3] = ((pad[3] || 0) + 1) % 4;
+    else if (ri >= 0) err = turnRamp(); else if (pad) pad[3] = ((pad[3] || 0) + 1) % 4;
     else if (botHere) L.bot[2] = (L.bot[2] + 1) % 4;
     else err = 'Nothing here to rotate';
   } else if (t === 'colour') {
