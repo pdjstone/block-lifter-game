@@ -67,7 +67,7 @@ const DISCO: Frame[] = (() => {
   const hip = [-0.42, 0.3, -0.12, 0];
   const up: Frame = [hip, [-0.1, 1.0, -0.28, Math.PI / 2, 0.6], [0, 0.12]];
   const down: Frame = [hip, [0.5, 0.22, -0.22, -Math.PI / 2, 0.4], [0, -0.08]];
-  return [up, down, up, down, up, down, up, up];
+  return [up, down, up, down, up, down, up];
 })();
 /** the sprinkler: left pod behind the head, the right held out level and ticking round in steps from the front to the
  * side, then sweeping back in one go */
@@ -84,7 +84,7 @@ const DANCES = {
   jive: { F: JIVE, beat: JIVE_BEAT, bob: 0.03 },
   dab: { F: DAB, beat: DAB_BEAT, bob: 0 },
   floss: { F: FLOSS, beat: 280, bob: 0.015 },
-  disco: { F: DISCO, beat: 300, bob: 0.02 },
+  disco: { F: DISCO, beat: 577, bob: 0.02, snap: 0.3 }, // Stayin' Alive, 104 bpm: snap to each point, hold it
   sprinkler: { F: SPRINKLER, beat: 190, bob: 0.012 },
   macarena: { F: MACARENA, beat: 230, bob: 0.025 },
 };
@@ -765,7 +765,7 @@ export class View {
     // bottom of the eyes (Paul), not a whole block up where a load would ride
     const podY = st * (0.22 - 0.38 * Math.max(0, Math.min(1, fz)));
     B.pods.position.y = podY;
-    if (danceP >= 0) this.poseFrames(DANCES[dance].F, danceP, podY); else this.poseFist(pumpP, pumpSide, podY);
+    if (danceP >= 0) { const D: { F: Frame[]; snap?: number } = DANCES[dance]; this.poseFrames(D.F, danceP, podY, D.snap); } else this.poseFist(pumpP, pumpSide, podY);
     for (const bk of B.armBacks) { bk.scale.setScalar(Math.max(0.001, st)); bk.visible = st > 0.01; } // a stowed pod lights its back
     if (LOOK.arms === 'c') { B.arms.position.set(0, podY, 0); B.arms.scale.set(1, 1, Math.max(0.001, 1 - st)); B.arms.visible = st < 0.995; } // light blades shrink into their pods
     else { B.arms.scale.set(1, 1, 1); B.arms.visible = true; B.arms.position.set(0, LOOK.arms === 'mast' ? st * 0.25 * HU : 0, st * ARM_STOW); } // forks ride up beside the bot; sleeves swallow the arms
@@ -785,10 +785,10 @@ export class View {
     this.fx.push({ kind: 'blink', lm: this.bot.lights[side], t0: danceT + 0.3 * PUMP_MS, dur: 650 });
   }
   /** a dance from poses (p 0..1): both pods run through the frames, one per beat, easing from each to the next, from
-   * and back to their resting places; a frame's third entry leans the body. The jive's bob and head sway are in
+   * and back to their resting places (snap: the part of a beat the move takes, the rest is a hold); a frame's third entry leans the body. The jive's bob and head sway are in
    * drawBot. */
-  poseFrames(F: Frame[], p: number, podY: number): void {
-    const B = this.bot, n = F.length + 1, b = Math.min(n - 1e-6, Math.max(0, p * n)), k = Math.floor(b), t = ease(b - k);
+  poseFrames(F: Frame[], p: number, podY: number, snap = 1): void {
+    const B = this.bot, n = F.length + 1, b = Math.min(n - 1e-6, Math.max(0, p * n)), k = Math.floor(b), t = ease(Math.min(1, (b - k) / snap));
     const at = (j: number, i: number): number[] => { const q = j < 0 || j >= F.length ? null : F[j][i]; return q ? [q[0], q[1] - podY, q[2], q[3] ?? 0, q[4] ?? 0, q[5] ?? 0] : [(i ? 1 : -1) * ARM_X, 0.04, -0.05, 0, 0, 0]; };
     B.podSides.forEach((g, i) => {
       const a = at(k - 1, i), c = at(k, i), v = a.map((x, j) => x + (c[j] - x) * t);
