@@ -1,0 +1,26 @@
+{
+  "id": "69xjt69s",
+  "v": 2,
+  "w": 6,
+  "h": 5,
+  "floor": ["....#.","######","#..#.#","#..#.#","######"],
+  "bot": [3,1,0],
+  "cells": {
+    "0,1": ["c1"],
+    "1,1": ["L1"],
+    "2,1": ["H1"],
+    "5,1": ["p:c1"],
+    "0,2": ["c"],
+    "3,2": ["H0"],
+    "5,2": ["p:c"],
+    "0,3": ["c2"],
+    "3,3": ["L0"],
+    "5,3": ["p:c2"],
+    "0,4": ["c3"],
+    "5,4": ["p:c3"]
+  },
+  "noLift": true,
+  "yaw": 45,
+  "best": 92,
+  "solution": "LBBLFFFRFFFFGBBBBLBBBRFGBLFFFLBBLFFFLFFGBBRBBBLBBLBBBGRFGRGLBLGRFGBLFFFLBBLFFFLFFFLGLFFFLBBBLGBBLBBBLBLGRFLBBBRBBRBBBRFFGBBLFFFLFFLFFFLFGBRBGBBLFFGBBRFGBLFFFFFRGRFFFFFLGLFFFFFRFFGBBRFFFFG"
+}

@@ -238,5 +238,17 @@
     "proven": false
    }
   ]
+ },
+ "69xjt69s": {
+  "file": "level-28",
+  "best": 92,
+  "solutions": [
+   {
+    "moves": 92,
+    "solution": "LBBLFFFRFFFFGBBBBLBBBRFGBLFFFLBBLFFFLFFGBBRBBBLBBLBBBGRFGRGLBLGRFGBLFFFLBBLFFFLFFFLGLFFFLBBBLGBBLBBBLBLGRFLBBBRBBRBBBRFFGBBLFFFLFFLFFFLFGBRBGBBLFFGBBRFGBLFFFFFRGRFFFFFLGLFFFFFRFFGBBRFFFFG",
+    "source": "prototype solver (exact)",
+    "proven": true
+   }
+  ]
  }
 }
