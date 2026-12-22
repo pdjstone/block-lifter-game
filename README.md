@@ -96,12 +96,12 @@ Every level in the repo also has a permanent random `"id"` (8 letters and digits
 | `level-15.json` | 6×5 | Four coloured boxes down the left edge to four matching pads down the right, on a floor with holes, past two fixed ramps; no Raise/Lower | 92 moves (solver, exact) |
 | `level-16.json` | 9×9 | Four coloured arrow boxes in the corners to arrow pads on walls round a central block, reached by four ramps; boxes must be used to help turn each other; no Raise/Lower | 128 moves (found offline: a search over box moves, then re-routed and merged; not proven) |
 | `level-17.json` | 5×5 | Coloured arrow and double-arrow boxes in pockets of a wall block; Raise/Lower needed (tip says so) | 21 moves |
-| `level-18.json` | 7×8 | Four coloured boxes on two stacks to four pads, two on two-high walls near the stacks and two at the far end past a ramp; Raise/Lower needed | 78 moves (Paul's 96, its box moves re-routed and merged offline; not proven) |
-| `level-19.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 55 moves (fewest possible) |
-| `level-20.json` | 6×6 | Eight arrow boxes to eight arrow pads on the walls around the edge, each facing the right way; Raise/Lower needed | 86 moves (Paul's 112, its box moves re-routed and merged offline; not proven) |
-| `level-21.json` | 9×9 | Pinwheel of four ramps: each arm ends in a wall with two coloured boxes stacked on it; eight boxes to eight coloured pads round the middle; Raise/Lower needed | 106 moves (Paul's 195 on the arrow version, box moves re-routed and merged offline; not proven) |
-| `level-22.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
-| `level-23.json` | 8×5 | Seven pads, some coloured, three up on wall tops reached by a ramp; stacked coloured crates | 71 moves (best found; at least 48) |
+| `level-18.json` | 8×5 | Seven pads, some coloured, three up on wall tops reached by a ramp; stacked coloured crates | 71 moves (best found; at least 48) |
+| `level-19.json` | 7×8 | Four coloured boxes on two stacks to four pads, two on two-high walls near the stacks and two at the far end past a ramp; Raise/Lower needed | 78 moves (Paul's 96, its box moves re-routed and merged offline; not proven) |
+| `level-20.json` | 8×5 | Three coloured boxes in the order 1-3-2 behind a row of walls, carried through the middle to pads in the order 1-2-3; Raise/Lower needed | 55 moves (fewest possible) |
+| `level-21.json` | 6×6 | Eight arrow boxes to eight arrow pads on the walls around the edge, each facing the right way; Raise/Lower needed | 86 moves (Paul's 112, its box moves re-routed and merged offline; not proven) |
+| `level-22.json` | 9×9 | Pinwheel of four ramps: each arm ends in a wall with two coloured boxes stacked on it; eight boxes to eight coloured pads round the middle; Raise/Lower needed | 106 moves (Paul's 195 on the arrow version, box moves re-routed and merged offline; not proven) |
+| `level-23.json` | 8×7 | Four crates to four pads on wall tops, reached over a ramp; no Raise/Lower | 138 moves (fewest possible) |
 | `level-24.json` | 5×5 | Four coloured arrow crates on corner walls; build a ramp from the two ramp crates to fetch them; no Raise/Lower | 109 moves (Paul's 125, shortened offline; not proven) |
 | `level-25.json` | 7×6 | Eight crates in stacks of two, walled off from eight pads; a narrow way round | 101 moves (best found, not proven; at least 73) |
 | `level-26.json` | 5×5 | One pad on a two-high wall between two fixed ramps; ramp crates to reposition; no Raise/Lower | not solved yet (no solution found within 10M positions) |
