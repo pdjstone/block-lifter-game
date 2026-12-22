@@ -708,3 +708,6 @@ if (!openLink()) {
   const q = new URLSearchParams(location.search).get('level');
   if (q || !restorePlay()) start(Math.max(0, +(q || 1) - 1));
 }
+// the old prototype was an installable app with a service worker (since removed): unregister any that's left and drop its caches
+if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+if ('caches' in window) caches.keys().then(ks => ks.forEach(k => caches.delete(k))).catch(() => {});
