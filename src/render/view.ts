@@ -52,14 +52,6 @@ const DISCO: Frame[] = (() => {
   const down: Frame = [hip, [0.5, 0.22, -0.22, -Math.PI / 2, 0.4], [0, -0.08]];
   return [up, down, up, down, up, down, up];
 })();
-/** the sprinkler: left pod behind the head, the right held out level and front-right, while the whole bot turns in
- * sharp ticks from front to side, then sweeps back in one go (body entry: bow, lean, turn) */
-const SPRINKLER: Frame[] = (() => {
-  const head = [-0.2, 0.8, 0.06, Math.PI * 0.7, 0.3];
-  const at = (a: number, sweep = false): Frame => [head, [0.5, 0.5, -0.36, 0, 0, -0.7], [0, sweep ? 0 : 0.04, a]];
-  const ticks = [0.5, 0.25, 0, -0.25, -0.5, -0.75].map(a => at(a));
-  return [...ticks, at(0.5, true), ...ticks, at(0, true)];
-})();
 /** one beat of the hand jive (ms) */
 const JIVE_BEAT = 190;
 /** the dances a win can end with (besides the fist pump): poses, beat (ms) and how much the bot bobs on each beat */
@@ -67,7 +59,6 @@ const DANCES = {
   jive: { F: JIVE, beat: JIVE_BEAT, bob: 0.03 },
   dab: { F: DAB, beat: DAB_BEAT, bob: 0 },
   disco: { F: DISCO, beat: 577, bob: 0.02, snap: 0.3 }, // Stayin' Alive, 104 bpm: snap to each point, hold it
-  sprinkler: { F: SPRINKLER, beat: 260, bob: 0.012, snap: 0.35 },
 };
 export type Dance = 'pump' | keyof typeof DANCES;
 /** how long the fist pump after the win spin takes (ms) */
@@ -758,10 +749,12 @@ export class View {
   /** the bot's celebration from winT: a hop and spin that ends facing the camera, then a fist pump (see poseFist). Also
    * played by the test button. */
   cheer(winT = performance.now(), dance?: Dance): void {
+    // a move after the spin only one time in three (Paul 2026-12-22): the fist pump or a dance; otherwise just the spin
     const all: Dance[] = ['pump', ...Object.keys(DANCES) as (keyof typeof DANCES)[]];
-    dance ??= all[Math.floor(Math.random() * all.length)];
     this.fx = this.fx.filter(f => f.kind !== 'win' && f.kind !== 'pump' && f.kind !== 'dance');
     this.fx.push({ kind: 'win', t0: winT, dur: 1400 });
+    if (dance === undefined && Math.random() >= 1 / 3) return;
+    dance ??= all[Math.floor(Math.random() * all.length)];
     const side = 1, danceT = winT + 1400 + 80;
     if (dance !== 'pump') { const D = DANCES[dance]; this.fx.push({ kind: 'dance', name: dance, t0: danceT, dur: (D.F.length + 1) * D.beat }); return; }
     this.fx.push({ kind: 'pump', side, t0: danceT, dur: PUMP_MS });
