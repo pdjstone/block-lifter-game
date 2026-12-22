@@ -229,12 +229,12 @@
  },
  "2cgl16ou": {
   "file": "level-22",
-  "best": 106,
+  "best": 68,
   "solutions": [
    {
-    "moves": 106,
-    "solution": "FFRFFGBBLFGRBLFFGBBLFGRBBRFRFFGBBRBLBBLGBBLBLFFGBBLFGLFFRBLFFGBBRUBLBBLGRFLFFGBUBLFGLFFLFRFFGBBURGBRFFLFFLFGBLFULFFGBBLFLFRFFGBBULFLFFLGRBBRGLFGBRBBRGLFFLGRBBRGLFGBLLGLLGRBBRGLFGRFFGBBULBGRRGURBG",
-    "source": "plain-box update; box moves re-planned and merged offline",
+    "moves": 68,
+    "solution": "FLFFBLFFGBBLGRFFGBBRFGLLFGBGRRGLBGRFFGBBLGRFFBFGBBRFGBLLGBGRRGLBGRFFGBBLGRFFGBBRFGLLFGBGRRGLBGRFFGBBLGRFFGBBRGRRGLBG",
+    "source": "Paul (floor update 2026-12-22); offline improver found nothing shorter",
     "proven": false
    }
   ]

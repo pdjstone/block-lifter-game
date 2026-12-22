@@ -3,7 +3,7 @@
   "v": 2,
   "w": 9,
   "h": 9,
-  "floor": ["....#....","....#....","...###...","..######.","####.####","..#####..","...###...","....#....","....#...."],
+  "floor": ["....#....","....#....","...##....","...####..","####.####","..####...","....##...","....#....","....#...."],
   "bot": [3,2,2],
   "cells": {
     "4,0": ["w","c3","c"],
@@ -27,7 +27,7 @@
     "4,7": ["H2"],
     "4,8": ["w","c","c3"]
   },
-  "yaw": 40,
-  "best": 106,
-  "solution": "FFRFFGBBLFGRBLFFGBBLFGRBBRFRFFGBBRBLBBLGBBLBLFFGBBLFGLFFRBLFFGBBRUBLBBLGRFLFFGBUBLFGLFFLFRFFGBBURGBRFFLFFLFGBLFULFFGBBLFLFRFFGBBULFLFFLGRBBRGLFGBRBBRGLFFLGRBBRGLFGBLLGLLGRBBRGLFGRFFGBBULBGRRGURBG"
+  "yaw": 45,
+  "best": 68,
+  "solution": "FLFFBLFFGBBLGRFFGBBRFGLLFGBGRRGLBGRFFGBBLGRFFBFGBBRFGBLLGBGRRGLBGRFFGBBLGRFFGBBRFGLLFGBGRRGLBGRFFGBBLGRFFGBBRGRRGLBG"
 }
