@@ -217,7 +217,9 @@ export class View {
       fragmentShader: `uniform sampler2D baseTexture, bloomTexture; varying vec2 vUv;
         void main() {
           vec4 base = texture2D(baseTexture, vUv);
-          vec3 b = 1.0 - exp(-texture2D(bloomTexture, vUv).rgb);
+          // a NaN or infinity that got into the glow (comparisons with NaN are false) adds nothing, rather than a black blot
+          vec3 g = texture2D(bloomTexture, vUv).rgb; g = vec3(g.r < 6e4 ? max(g.r, 0.0) : 0.0, g.g < 6e4 ? max(g.g, 0.0) : 0.0, g.b < 6e4 ? max(g.b, 0.0) : 0.0);
+          vec3 b = 1.0 - exp(-g);
           gl_FragColor = vec4(base.rgb + b * (1.0 - base.rgb), base.a);
         }`,
     }), 'baseTexture'));

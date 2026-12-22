@@ -523,8 +523,12 @@ export function crateBurst(c: Crate): Burst {
       void main() { vH = position.y / ${BEAM_H.toFixed(1)}; vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vN = normalize(normalMatrix * normal); vV = isOrthographic ? vec3(0.0, 0.0, 1.0) : normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `uniform vec3 col; uniform float op; varying vec3 vN; varying vec3 vV; varying float vH;
-      void main() { float c = abs(dot(normalize(vN), vV)); float edge = pow(c, 2.2); float fall = pow(1.0 - vH, 1.6) * smoothstep(0.0, 0.06, vH);
-        vec3 tint = col * (0.55 + 0.75 * pow(c, 4.0)); gl_FragColor = vec4(tint * edge * fall * op, 1.0); }`,
+      void main() {
+        // every pow() base clamped to 0..1: at the beam's top edge vH can come out a hair over 1, and pow() of a negative
+        // number is NaN, which some drivers (Firefox) write to the half-float targets as flickering black (Paul 2026-12-22)
+        vec3 n = vN * inversesqrt(max(dot(vN, vN), 1e-8)); float c = clamp(abs(dot(n, vV)), 0.0, 1.0), h = clamp(vH, 0.0, 1.0);
+        float edge = pow(c, 2.2), fall = pow(1.0 - h, 1.6) * smoothstep(0.0, 0.06, h);
+        vec3 tint = col * (0.55 + 0.75 * pow(c, 4.0)); gl_FragColor = vec4(max(tint * edge * fall * op, 0.0), 1.0); }`,
     transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
   }));
   const beamGeo = new THREE.CylinderGeometry(0.85, 0.36, BEAM_H, 48, 1, true); beamGeo.translate(0, BEAM_H / 2, 0);
@@ -537,7 +541,8 @@ export function crateBurst(c: Crate): Burst {
   const pts = new THREE.Points(pgeo, pm); pts.position.y = base + T; pts.frustumCulled = false; pts.renderOrder = 7; root.add(pts);
   // a little figure that drifts up out of the crate on the beam, paddling its arms and legs, turning now and then and
   // sometimes somersaulting
-  const figM = new THREE.MeshBasicMaterial({ color: '#0b0e15', transparent: true, opacity: 1 });
+  // no depth write: a figure fading out in front of a neighbouring beam would otherwise cut a hard black hole in it
+  const figM = new THREE.MeshBasicMaterial({ color: '#0b0e15', transparent: true, opacity: 1, depthWrite: false });
   // fig (drifts) > tilt (lying back to upright) > pose (somersaults); the body is about 0.85 tall before scaling
   const fig = new THREE.Group(), tilt = new THREE.Group(), pose = new THREE.Group(); fig.add(tilt); tilt.add(pose); fig.scale.setScalar(0.62); root.add(fig);
   const part = (g: THREE.BufferGeometry, x: number, y: number, z: number, sc?: [number, number, number]) => { const m = new THREE.Mesh(g, figM); m.position.set(x, y, z); if (sc) m.scale.set(...sc); return m; };
