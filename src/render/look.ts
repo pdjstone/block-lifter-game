@@ -95,10 +95,19 @@ function ruggedBump(): THREE.CanvasTexture {
 }
 /** rugged boxes' dark rubber corner pads */
 const padM = () => M('rugpad', () => mat('#1b1d23', { rough: 0.9 }));
-const PAD = 0.2, PAD_OUT = 0.014;
-function cornerPad(x: number, y: number, z: number): THREE.Mesh {
-  const m = mesh(rbox(PAD + 2 * PAD_OUT, PAD + 2 * PAD_OUT, PAD + 2 * PAD_OUT, 0.06), padM());
-  m.position.set(x, y, z); return m;
+const PAD_T = 0.085, PAD_A = 0.27, PAD_OUT = 0.014;
+/** a corner guard where three edges meet, like a flight case's: a rounded knuckle on the corner (cx, cy, cz) with an arm
+ * along each edge, inwards (sy: +1 when the box is above the corner, -1 below). Arms: which edges get one (a sloped
+ * top's corner has no arm along the slope). */
+function cornerPad(cx: number, cy: number, cz: number, sy: number, arms = 'xyz'): THREE.Group {
+  const g = new THREE.Group(), sx = -Math.sign(cx), sz = -Math.sign(cz), o = PAD_OUT, T = PAD_T, A = PAD_A;
+  const at = (w: number, h: number, d: number, r: number) => { const m = mesh(rbox(w, h, d, r), padM()); m.position.set(cx + sx * (w / 2 - o), cy + sy * (h / 2 - o), cz + sz * (d / 2 - o)); g.add(m); };
+  const K = T + 0.035;
+  at(K, K, K, 0.035); // the knuckle
+  if (arms.includes('x')) at(A, T, T, 0.025);
+  if (arms.includes('y')) at(T, A, T, 0.025);
+  if (arms.includes('z')) at(T, T, A, 0.025);
+  return g;
 }
 
 /* ---------- shared materials and geometry ---------- */
@@ -170,11 +179,11 @@ export function crateModel(c: Crate): THREE.Group {
     const prof: [number, number][] = lo ? [[-.45, 0], [.45, 0], [.45, HU * .5]] : [[-.45, 0], [.45, 0], [.45, HU], [-.45, HU * .5]];
     g.add(prism(prof, 0.9, M('rampcrate' + c.k + !!c.rg, () => { const m = mat(col[1], { rough: c.rg ? 0.75 : 0.6 }); if (c.rg) { m.bumpMap = ruggedBump(); m.bumpScale = 0.8; } return m; })));
     if (c.rg) { // pads on each corner: four at the foot, and at the top of each end
-      const p = 0.45 - PAD / 2 + PAD_OUT, y0 = PAD / 2 - PAD_OUT, hN = lo ? HU * .5 : HU, hS = lo ? 0 : HU * .5;
+      const p = 0.45, hN = lo ? HU * .5 : HU, hS = lo ? 0 : HU * .5;
       for (const x of [-p, p]) {
-        for (const z of [-p, p]) g.add(cornerPad(x, y0, z));
-        g.add(cornerPad(x, hN - PAD / 2 + PAD_OUT, -p)); // the high (north) end
-        if (hS) g.add(cornerPad(x, hS - PAD / 2 + PAD_OUT, p));
+        g.add(cornerPad(x, 0, -p, 1)); g.add(cornerPad(x, 0, p, 1, hS ? 'xyz' : 'xz'));
+        g.add(cornerPad(x, hN, -p, -1, 'xy')); // the high (north) end
+        if (hS) g.add(cornerPad(x, hS, p, -1, 'xy'));
       }
     }
     const ang = Math.atan2(HU * .5, 0.9), sm = M('rcstripe' + c.k, () => mat(col[0]));
@@ -188,8 +197,8 @@ export function crateModel(c: Crate): THREE.Group {
   box.position.y = HU / 2;
   g.add(box);
   if (c.rg) { // dark padded corners, like a flight case
-    const p = s / 2 - PAD / 2 + PAD_OUT, y0 = HU / 2 - HU * s / 2 + PAD / 2 - PAD_OUT, y1 = HU / 2 + HU * s / 2 - PAD / 2 + PAD_OUT;
-    for (const x of [-p, p]) for (const z of [-p, p]) for (const y of [y0, y1]) g.add(cornerPad(x, y, z));
+    const p = s / 2, y0 = HU / 2 - HU * s / 2, y1 = HU / 2 + HU * s / 2;
+    for (const x of [-p, p]) for (const z of [-p, p]) { g.add(cornerPad(x, y0, z, 1)); g.add(cornerPad(x, y1, z, -1)); }
   }
   g.userData.box = box;
   return g;
