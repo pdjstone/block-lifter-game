@@ -71,12 +71,12 @@ export function symbolPath(g: CanvasRenderingContext2D, s: number, kind: string)
 function faceTex(base: string, sym?: string | null, rugged = false): THREE.CanvasTexture {
   return canvasTex(['face', base, sym, rugged].join(), (g, s) => {
     g.fillStyle = base; g.fillRect(0, 0, s, s);
-    if (rugged) { // a flight case: pebbled laminate inside a darker edge trim, no panel line
-      const rnd = seeded(7);
-      for (let i = 0; i < 2600; i++) {
-        const x = rnd() * s, y = rnd() * s, r = 0.6 + rnd() * 1.4;
-        g.fillStyle = rnd() < 0.55 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.09)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
-      }
+    if (rugged) { // a flight case: a regular dimpled panel inside a darker edge trim, no panel line
+      dimples(g, s, (x, y, r) => {
+        const d = g.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+        d.addColorStop(0, 'rgba(0,0,0,.26)'); d.addColorStop(0.75, 'rgba(0,0,0,.1)'); d.addColorStop(1, 'rgba(255,255,255,.12)');
+        g.fillStyle = d; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      });
       g.strokeStyle = shade(base, -0.35); g.lineWidth = s * 0.07; g.strokeRect(s * 0.035, s * 0.035, s * 0.93, s * 0.93);
     } else { g.strokeStyle = LOOK.line; g.lineWidth = LOOK.lineW; g.strokeRect(s * .18, s * .18, s * .64, s * .64); }
     if (sym) { symbolPath(g, s, sym); g.fillStyle = shade(base, -0.8); g.fill(); } // a darker shade of the box's own colour
@@ -84,18 +84,23 @@ function faceTex(base: string, sym?: string | null, rugged = false): THREE.Canva
 }
 /** a small repeatable random sequence (so textures look the same every load) */
 function seeded(n: number): () => number { let a = n >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-/** the rugged surface's bumps, as a grey height map */
+/** a regular grid of dimples, alternate rows offset half a step (draw gets each centre and radius) */
+function dimples(g: CanvasRenderingContext2D, s: number, draw: (x: number, y: number, r: number) => void): void {
+  const n = 10, step = s / n, r = step * 0.33;
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) draw((i + (j % 2 ? 0.5 : 0)) * step, (j + 0.5) * step * 0.95, r);
+}
+/** the rugged surface's dimples, as a grey height map (dark = low) */
 function ruggedBump(): THREE.CanvasTexture {
-  const t = canvasTex('rugbump', (g, s) => {
-    g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); const rnd = seeded(11);
-    for (let i = 0; i < 3000; i++) { const x = rnd() * s, y = rnd() * s, r = 0.8 + rnd() * 1.6, v = rnd() < 0.5 ? 60 : 200; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  const t = canvasTex('rugbump2', (g, s) => {
+    g.fillStyle = '#a0a0a0'; g.fillRect(0, 0, s, s);
+    dimples(g, s, (x, y, r) => { const d = g.createRadialGradient(x, y, 0, x, y, r); d.addColorStop(0, '#202020'); d.addColorStop(1, '#a0a0a0'); g.fillStyle = d; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); });
   });
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
 /** rugged boxes' dark rubber corner pads */
 const padM = () => M('rugpad', () => mat('#1b1d23', { rough: 0.9 }));
-const PAD_T = 0.085, PAD_A = 0.27, PAD_OUT = 0.014;
+const PAD_T = 0.085, PAD_A = 0.2, PAD_OUT = 0.014;
 /** a corner guard where three edges meet, like a flight case's: a rounded knuckle on the corner (cx, cy, cz) with an arm
  * along each edge, inwards (sy: +1 when the box is above the corner, -1 below). Arms: which edges get one (a sloped
  * top's corner has no arm along the slope). */

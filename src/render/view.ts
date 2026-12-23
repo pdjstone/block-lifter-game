@@ -429,6 +429,21 @@ export class View {
       // the arms lower with the crate all the way down, even below their riding height (as when it's set down off
       // a ramp onto the flat), then drift back while they slide home
       const to = m.position.y, f0 = v.fork, l0 = from - this.armBase(false), l1 = Math.min(0, to - this.armBase(false, S.fork));
+      if (c.rg && S.fork === P.fork && from - to > HU * 0.6) {
+        // a rugged box dropped from a height: the arms just slide back from under it and it falls, with a little bounce
+        this.relax = true; this.stowTo = 1;
+        const d = from - to, fall = Math.sqrt(2 * d / 9) * 1000, hold = 90, bounce = 160, total = hold + fall + bounce;
+        await this.tween(total, t => {
+          const ms = t * total;
+          if (ms < hold) m.position.y = from;
+          else if (ms < hold + fall) { const u = (ms - hold) / 1000; m.position.y = Math.max(to, from - 4.5 * u * u); }
+          else { const b = (ms - hold - fall) / bounce; m.position.y = to + 0.035 * Math.sin(b * Math.PI); }
+        }, { ease: 'lin' });
+        m.position.y = to;
+        this.lastDrop = c.id;
+        this.refreshPads();
+        return;
+      }
       this.relax = false;
       await this.tween(TIMING.drop * (1 + Math.max(0, -l1) * 3), t => { m.position.y = from + (to - from) * t; v.fork = f0 + (S.fork - f0) * t; this.lift = l0 + (l1 - l0) * t; });
       this.relax = true; // the arms drift back up to riding height as they stow
