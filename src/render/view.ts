@@ -433,14 +433,22 @@ export class View {
         // a rugged box dropped from a height: the arms just slide back from under it and it falls, with a little bounce
         this.relax = true; this.stowTo = 1;
         // (raw timing: free fall, y = ½gt², not eased, and not cut short when a held key is let go)
-        const G = 12, d = from - to, fall = Math.sqrt(2 * d / G) * 1000, hold = 110, bounce = 150, total = hold + fall + bounce;
+        // it lands a touch unevenly: one bottom edge (at random) stays down and the far side kicks up and settles
+        const G = 20, d = from - to, fall = Math.sqrt(2 * d / G) * 1000, hold = 100, bounce = 260, total = hold + fall + bounce;
+        const q0 = m.quaternion.clone(), p0 = m.position.clone(), side = Math.floor(Math.random() * 4);
+        const pivot = new THREE.Vector3(DX[side] * 0.45, 0, DY[side] * 0.45), axis = new THREE.Vector3(DY[side], 0, -DX[side]);
+        const tilt = new THREE.Quaternion(), rp = new THREE.Vector3();
         await this.tween(total, t => {
           const ms = t * total;
           if (ms < hold) m.position.y = from;
           else if (ms < hold + fall) { const u = (ms - hold) / 1000; m.position.y = Math.max(to, from - G / 2 * u * u); }
-          else { const b = (ms - hold - fall) / bounce; m.position.y = to + 0.03 * Math.sin(b * Math.PI); }
+          else {
+            const b = (ms - hold - fall) / bounce, a = 0.09 * Math.sin(Math.min(1, b * 1.6) * Math.PI) * (b < 0.62 ? 1 : 0) + 0.025 * Math.sin(Math.max(0, b - 0.62) / 0.38 * Math.PI);
+            tilt.setFromAxisAngle(axis, a); m.quaternion.copy(tilt).multiply(q0);
+            rp.copy(pivot).applyQuaternion(tilt); m.position.set(p0.x + pivot.x - rp.x, to + pivot.y - rp.y, p0.z + pivot.z - rp.z);
+          }
         }, { ease: 'raw' });
-        m.position.y = to;
+        m.quaternion.copy(q0); m.position.copy(p0); m.position.y = to;
         this.lastDrop = c.id;
         this.refreshPads();
         return;
