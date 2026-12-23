@@ -7,7 +7,7 @@ export const DX = [0, 1, 0, -1], DY = [-1, 0, 1, 0];
 /** default size of a level without w/h, and the largest a level can be */
 export const N = 10, MAXSIZE = 20, MAXH = 5;
 
-export type Tool = 'floor' | 'wall' | 'crate' | 'mark' | 'ramp' | 'lo' | 'hi' | 'bot' | 'spin' | 'colour' | 'erase';
+export type Tool = 'floor' | 'wall' | 'crate' | 'mark' | 'ramp' | 'lo' | 'hi' | 'bot' | 'spin' | 'colour' | 'rugged' | 'erase';
 /** tools that place something facing the editor's direction (R turns it) */
 export const DIRTOOLS: Tool[] = ['mark', 'lo', 'hi', 'ramp', 'bot'];
 /** tools that, used on the side of a stack, place in the cell beside it */
@@ -16,9 +16,11 @@ export const PLACERS: Tool[] = ['wall', 'crate', 'lo', 'hi'];
 type Pad = NonNullable<LevelV1['pads']>[number];
 export interface Hit { x: number; y: number; side?: [number, number]; layer?: number }
 
-const codeK = (c: string) => c === 'w' || /^[lh]/.test(c) ? 0 : +(c[0] === 'c' ? c[1] || 0 : c[2] || 0);
-const codeBase = (c: string) => c[0] === 'c' ? 'c' : c.slice(0, 2);
-const withK = (b: string, k: number) => b + (k ? k : '');
+/** a box code's parts: colour, base (c, aR, bR, lR, hR) and the rugged suffix r (kept through the tools' changes) */
+const isRg = (c: string) => c.length > 1 && c.endsWith('r'), noRg = (c: string) => isRg(c) ? c.slice(0, -1) : c;
+const codeK = (c: string) => { c = noRg(c); return c === 'w' || /^[lh]/.test(c) ? 0 : +(c[0] === 'c' ? c[1] || 0 : c[2] || 0); };
+const codeBase = (c: string) => { c = noRg(c); return c[0] === 'c' ? 'c' : c.slice(0, 2); };
+const withK = (b: string, k: number, rg = false) => b + (k ? k : '') + (rg ? 'r' : '');
 
 export function floorSetOf(L: LevelV1): Set<string> {
   const w = L.w || N, h = L.h || N, f = new Set<string>();
@@ -100,7 +102,7 @@ export function applyTool(L: LevelV1, tool: Tool, dir: number, x: number, y: num
     } else if (!err) ramps.push([x, y, dir]);
   } else if (t === 'mark') {
     // one tool cycles symbols: a box on top goes plain, arrow, double arrow; an empty tile goes no pad, pad, arrow pad, double-arrow pad
-    if (tc && tc !== 'w' && !sloped) { const b = codeBase(tc); st[st.length - 1] = withK(b === 'c' ? 'a' + dir : b[0] === 'a' ? 'b' + b[1] : 'c', codeK(tc)); }
+    if (tc && tc !== 'w' && !sloped) { const b = codeBase(tc); st[st.length - 1] = withK(b === 'c' ? 'a' + dir : b[0] === 'a' ? 'b' + b[1] : 'c', codeK(tc), isRg(tc)); }
     else if (tc && tc !== 'w') err = "Ramp boxes can't carry a symbol"; // a wall top takes a pad, which sits on the wall
     else if (ri >= 0) err = "Ramps can't have pads";
     else {
@@ -124,7 +126,7 @@ export function applyTool(L: LevelV1, tool: Tool, dir: number, x: number, y: num
     // cycles a box on top (or the block clicked on a stack's side), or else a pad, through orange, blue, pink and teal
     const pad = L.pads.find(p => p[0] === x && p[1] === y);
     const li = layer != null && layer < st.length ? layer : st.length - 1, lc = st[li];
-    if (lc && lc !== 'w' && !/^[lh]/.test(lc)) st[li] = withK(codeBase(lc), (codeK(lc) + 1) % 4);
+    if (lc && lc !== 'w' && !/^[lh]/.test(lc)) st[li] = withK(codeBase(lc), (codeK(lc) + 1) % 4, isRg(lc));
     else if (lc && /^[lh]/.test(lc)) err = "Ramp boxes don't come in colours";
     else if (lc === 'w' && layer != null && layer < st.length - 1) err = 'Walls have no colour';
     else if (pad) {
@@ -132,6 +134,11 @@ export function applyTool(L: LevelV1, tool: Tool, dir: number, x: number, y: num
       if (pad.length < 4) { pad[2] = pad[2] || null; pad[3] = pad[3] || 0; }
       if (kk) pad[4] = kk; else { pad.length = 4; if (!pad[2]) pad.length = 2; }
     } else err = 'Nothing here to colour';
+  } else if (t === 'rugged') {
+    // makes a box on top (or the block clicked on a stack's side) rugged, or plain again
+    const li = layer != null && layer < st.length ? layer : st.length - 1, lc = st[li];
+    if (lc && lc !== 'w') { st[li] = isRg(lc) ? noRg(lc) : lc + 'r'; note = isRg(lc) ? 'Plain box: it can only be put down at its own level' : 'Rugged box: it can be dropped from a height'; }
+    else err = 'Only boxes can be rugged';
   } else if (t === 'floor') {
     if (fl.has(k)) {
       if (st.length || ri >= 0 || botHere) err = 'Clear this cell before removing its floor';

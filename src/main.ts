@@ -699,7 +699,7 @@ stage.addEventListener('pointerup', e => {
   if (p.moved) return; // a drag turned the view
   const erase = p.btn === 2, c = toolHit(e), tg = target(mine, tool, c, erase);
   if (!c || !tg) return;
-  const useLayer = (erase || tool === 'erase' || tool === 'colour' || tool === 'spin') && c.side ? c.layer : undefined;
+  const useLayer = (erase || tool === 'erase' || tool === 'colour' || tool === 'rugged' || tool === 'spin') && c.side ? c.layer : undefined;
   change(() => {
     const r = applyTool(mine, tool, edDir, tg.x, tg.y, erase, useLayer);
     if (r.dir != null) setDir(r.dir);

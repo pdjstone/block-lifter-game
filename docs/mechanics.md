@@ -13,7 +13,7 @@ Agreed rules for the prototype (December 2026).
 ## Lifting
 - Forks raise a carried block only 1 level (levels 0 and 1, relative to the bot's height). A raised block clears obstacles one level higher.
 - Raise/lower is a single toggle. "Put down" auto-lowers a raised load first if that lets it land.
-- Pick the top crate of a stack whose base is at fork level 0 or 1. Pick up raises or lowers the empty forks to the crate first (unless the level turns Raise/Lower off). Drop only onto a stack exactly at load level (no dropping from above).
+- Pick the top crate of a stack whose base is at fork level 0 or 1. Pick up raises or lowers the empty forks to the crate first (unless the level turns Raise/Lower off). Drop only onto a stack exactly at load level (no dropping from above). Rugged boxes are the exception (below).
 - A box at fork level 0 or 1 with a wall or fixed ramp directly on top can be pulled out from under it (v1 only, not the prototype). The terrain above stays put and leaves an empty slot. The bot can't drive into the slot, a load can't be raised while in it, and only a box can go back in, put down at the slot's level. A box under such a slot can be pulled out too, so a stack of boxes under terrain can be emptied from the top down; a box can't be put back into a slot whose slot below is empty. A load in a slot can be raised or lowered into an empty slot directly above or below it. The bot can drive into a gap two empty slots high (on something solid), from and back out to the same level.
 - A carried block may overhang the edge of the field, but can't be put down off the edge.
 
@@ -29,6 +29,10 @@ Agreed rules for the prototype (December 2026).
 ## Crate orientation and pads
 - Crates track rotation, which changes only by turning while carrying.
 - Some crates and pads carry a top symbol. A symbol pad needs the matching crate. Symmetrical symbols accept 180°; others need the exact orientation. Plain pads take only plain crates (no symbol).
+
+## Rugged boxes
+- Any box (plain, arrow, double arrow, any colour, and the ramp pieces) can be rugged: dark padded corners and a textured flight-case surface (Paul, 2026-12-23).
+- A rugged box can be put down onto a stack lower than the load: it drops onto whatever is below, as one put-down move. Everything else about it is the same; pads take rugged and plain boxes alike.
 
 ## Movable ramp crates (experimental)
 - Two pieces: a lower wedge (0→½) and an upper piece (½→1). Uphill direction = crate rotation.

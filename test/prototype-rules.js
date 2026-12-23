@@ -26,8 +26,10 @@ function fromLegacy(L){
 }
 // cell codes: w wall; c crate; aR / bR arrow / double-arrow crate facing R; lR / hR ramp crate pieces.
 // A crate's colour (0 orange, 1 blue, 2 pink, 3 teal) is an optional last digit: c2, a13. Orange is written without one.
-const decode=c=>c==='w'?'w':c[0]==='c'?{s:null,r:0,ramp:null,k:+(c[1]||0)}:{s:{a:'arrow',b:'bar'}[c[0]]||null,r:+c[1],ramp:{l:'lo',h:'hi'}[c[0]]||null,k:+(c[2]||0)};
-const validCode=c=>/^(w|c[0-3]?|[ab][0-3][0-3]?|[hl][0-3])$/.test(c);
+// A trailing r makes any box rugged (c1r, l2r): it can be put down from a height, dropping onto what's below.
+const decode0=c=>c==='w'?'w':c[0]==='c'?{s:null,r:0,ramp:null,k:+(c[1]||0)}:{s:{a:'arrow',b:'bar'}[c[0]]||null,r:+c[1],ramp:{l:'lo',h:'hi'}[c[0]]||null,k:+(c[2]||0)};
+const decode=c=>{if(c.length>1&&c.endsWith('r')){const t=decode0(c.slice(0,-1));t.rg=true;return t}return decode0(c)};
+const validCode=c=>/^(w|(c[0-3]?|[ab][0-3][0-3]?|[hl][0-3])r?)$/.test(c);
 const codeK=c=>c==='w'||/^[lh]/.test(c)?0:+(c[0]==='c'?c[1]||0:c[2]||0),codeBase=c=>c[0]==='c'?'c':c.slice(0,2),withK=(b,k)=>b+(k?k:'');
 const LSKEY='lifterbot.level.v1';
 let level=fromLegacy(LEVEL);
@@ -173,7 +175,7 @@ function act(a){
     const base=baseNow(),st=S.g[fy][fx],h=st.length,lvl=base+S.fork;
     if(S.held){
       if(h<lvl&&S.fork&&h===lvl-1)S.fork--; // put down lowers the load first when that lets it land
-      else if(h<lvl)return{why:"Too high up to put it down there",cells:[[fx,fy]]};
+      else if(h<lvl&&!S.held.rg)return{why:"Too high up to put it down there",cells:[[fx,fy]]}; // a rugged box drops
       st.push(S.held);S.held=false;return null;
     }
     if(!h||h<=base&&!isCrate(st[h-1]))return{why:'Nothing to pick up',cells:[[fx,fy]]};
@@ -673,11 +675,11 @@ $('liftOpt').addEventListener('change',e=>{edHist.push(JSON.stringify(level));if
 const SOLVE_LIMIT=2000000;
 let solveFallback=true,solveLB=null; // a worker running only the exact search turns the fallback off and reports the proven minimum instead
 let solver=null,solution=null,solutionCost=0,playT=null;
-const enc=t=>t==='w'?'w':t.ramp?(t.ramp==='lo'?'l':'h')+t.r:withK(t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c',t.k);
+const enc=t=>t==='w'?'w':(t.ramp?(t.ramp==='lo'?'l':'h')+t.r:withK(t.s==='arrow'?'a'+t.r:t.s==='bar'?'b'+t.r:'c',t.k))+(t.rg?'r':'');
 function encState(T){const gs=[];for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)gs.push(T.g[y][x].map(enc).join(''));
   return[T.x,T.y,T.z,T.d,T.fork,T.held?enc(T.held):'-',gs.join('|')].join(',')}
 function decState(k){const p=k.split(','),gs=p[6].split('|'),g=[];
-  for(let y=0;y<GH;y++){const row=[];for(let x=0;x<GW;x++)row.push((gs[y*GW+x].match(/w|c[1-3]?|[ab]\d[1-3]?|[hl]\d/g)||[]).map(decode));g.push(row)}
+  for(let y=0;y<GH;y++){const row=[];for(let x=0;x<GW;x++)row.push((gs[y*GW+x].match(/w|(?:c[1-3]?|[ab]\d[1-3]?|[hl]\d)r?/g)||[]).map(decode));g.push(row)}
   return{x:+p[0],y:+p[1],z:+p[2],d:+p[3],ang:0,fork:+p[4],held:p[5]==='-'?false:decode(p[5]),g,moves:0}}
 const allPadsOK=()=>[...padSet].every(k=>padOK(...k.split(',').map(Number)));
 function clearSolve(){if(solver||par)stopSolve('');solution=null;$('playSol').hidden=true}

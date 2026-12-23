@@ -10,7 +10,8 @@
 //     pad 1 — if 1: symbol 2 (0 plain, 1 arrow, 2 double arrow) · facing 2 (only with a symbol) · colour
 //     fixed ramp starting here 1 — if 1: uphill 2 (the upper half is the next cell uphill, as in the v1 format)
 //     stack height 3 (0–4), then each block from the bottom: kind 3 (wall, box, arrow box, double-arrow box,
-//       ramp box lower, ramp box upper) · facing 2 (all but wall and plain box) · colour (boxes)
+//       ramp box lower, ramp box upper) · facing 2 (all but wall and plain box) · colour (boxes). A rugged box is
+//       kind 6 followed by its own kind (older links have no 6, so they read as before)
 //   colour: 0 for orange, else 1 and 2 bits (1 blue, 2 pink, 3 teal)
 //   tip: the rest, as UTF-8 bytes, starting on the next whole byte
 import type { LevelV1 } from './core/format.ts';
@@ -18,7 +19,7 @@ import { N, floorSetOf } from './editor.ts';
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
 const VERSION = 1, VERSION_FINE_YAW = 2;
-const KINDS = ['w', 'c', 'a', 'b', 'l', 'h'];
+const KINDS = ['w', 'c', 'a', 'b', 'l', 'h'], RUGGED = 6;
 const SYMS = [null, 'arrow', 'bar'];
 const bitsFor = (n: number) => Math.max(1, Math.ceil(Math.log2(n)));
 
@@ -51,7 +52,8 @@ export function encodeLevel(L: LevelV1): string {
     o.put(ramp ? 1 : 0, 1);
     if (ramp) o.put(ramp[2] & 3, 2);
     o.put(st.length, 3);
-    for (const c of st) {
+    for (let c of st) {
+      if (c.length > 1 && c.endsWith('r')) { o.put(RUGGED, 3); c = c.slice(0, -1); }
       const k = KINDS.indexOf(c[0]); if (k < 0) throw new Error('Unknown block ' + c);
       o.put(k, 3);
       if (k >= 2) o.put(+c[1] & 3, 2);
@@ -94,9 +96,10 @@ export function decodeLevel(code: string): LevelV1 {
     if (r.get(1)) L.ramps!.push([x, y, r.get(2)]);
     const n = r.get(3), st: string[] = [];
     for (let i = 0; i < n; i++) {
-      const k = r.get(3), K = KINDS[k]; if (!K) throw new Error('Bad block');
+      let k = r.get(3); const rg = k === RUGGED; if (rg) k = r.get(3);
+      const K = KINDS[k]; if (!K || (rg && !k)) throw new Error('Bad block');
       const d = k >= 2 ? r.get(2) : 0, c = k >= 1 && k <= 3 ? colour() : 0;
-      st.push(k === 0 ? 'w' : k === 1 ? 'c' + kk(c) : k <= 3 ? K + d + kk(c) : K + d);
+      st.push((k === 0 ? 'w' : k === 1 ? 'c' + kk(c) : k <= 3 ? K + d + kk(c) : K + d) + (rg ? 'r' : ''));
     }
     if (st.length) L.cells[x + ',' + y] = st;
   }

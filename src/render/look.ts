@@ -68,12 +68,37 @@ export function symbolPath(g: CanvasRenderingContext2D, s: number, kind: string)
   p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](m + x * s, m + y * s));
   g.closePath();
 }
-function faceTex(base: string, sym?: string | null): THREE.CanvasTexture {
-  return canvasTex(['face', base, sym].join(), (g, s) => {
+function faceTex(base: string, sym?: string | null, rugged = false): THREE.CanvasTexture {
+  return canvasTex(['face', base, sym, rugged].join(), (g, s) => {
     g.fillStyle = base; g.fillRect(0, 0, s, s);
-    g.strokeStyle = LOOK.line; g.lineWidth = LOOK.lineW; g.strokeRect(s * .18, s * .18, s * .64, s * .64);
+    if (rugged) { // a flight case: pebbled laminate inside a darker edge trim, no panel line
+      const rnd = seeded(7);
+      for (let i = 0; i < 2600; i++) {
+        const x = rnd() * s, y = rnd() * s, r = 0.6 + rnd() * 1.4;
+        g.fillStyle = rnd() < 0.55 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.09)'; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+      }
+      g.strokeStyle = shade(base, -0.35); g.lineWidth = s * 0.07; g.strokeRect(s * 0.035, s * 0.035, s * 0.93, s * 0.93);
+    } else { g.strokeStyle = LOOK.line; g.lineWidth = LOOK.lineW; g.strokeRect(s * .18, s * .18, s * .64, s * .64); }
     if (sym) { symbolPath(g, s, sym); g.fillStyle = shade(base, -0.8); g.fill(); } // a darker shade of the box's own colour
   });
+}
+/** a small repeatable random sequence (so textures look the same every load) */
+function seeded(n: number): () => number { let a = n >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+/** the rugged surface's bumps, as a grey height map */
+function ruggedBump(): THREE.CanvasTexture {
+  const t = canvasTex('rugbump', (g, s) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, s, s); const rnd = seeded(11);
+    for (let i = 0; i < 3000; i++) { const x = rnd() * s, y = rnd() * s, r = 0.8 + rnd() * 1.6, v = rnd() < 0.5 ? 60 : 200; g.fillStyle = `rgb(${v},${v},${v})`; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+/** rugged boxes' dark rubber corner pads */
+const padM = () => M('rugpad', () => mat('#1b1d23', { rough: 0.9 }));
+const PAD = 0.2, PAD_OUT = 0.014;
+function cornerPad(x: number, y: number, z: number): THREE.Mesh {
+  const m = mesh(rbox(PAD + 2 * PAD_OUT, PAD + 2 * PAD_OUT, PAD + 2 * PAD_OUT, 0.06), padM());
+  m.position.set(x, y, z); return m;
 }
 
 /* ---------- shared materials and geometry ---------- */
@@ -109,12 +134,13 @@ export function usePalette(key: string): void {
   LOOK.crates = p.off; LOOK.cratesOn = p.on; LOOK.onGlow = p.glow; paletteVersion++;
 }
 
-export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Material[] {
-  return M(['crate', c.k, c.s, on, paletteVersion].join(), () => {
-    const k = c.k || 0;
+export function crateMats(c: Pick<Crate, 'k' | 's' | 'rg'>, on: boolean): THREE.Material[] {
+  return M(['crate', c.k, c.s, on, !!c.rg, paletteVersion].join(), () => {
+    const k = c.k || 0, rg = !!c.rg;
+    const rough = (m: THREE.MeshStandardMaterial) => { if (rg) { m.bumpMap = ruggedBump(); m.bumpScale = 0.8; m.roughness = 0.75; } return m; };
     if (!on) {
       const [light, mid] = LOOK.crates[k];
-      const side = mat('#ffffff', { map: faceTex(mid) }), top = mat('#ffffff', { map: faceTex(light, c.s) });
+      const side = rough(mat('#ffffff', { map: faceTex(mid, null, rg) })), top = rough(mat('#ffffff', { map: faceTex(light, c.s, rg) }));
       return [side, side, top, side, side, side];
     }
     // on its pad a crate lights up (orange turns gold, the others keep their colour) and gets a halo in its colour;
@@ -122,7 +148,7 @@ export function crateMats(c: Pick<Crate, 'k' | 's'>, on: boolean): THREE.Materia
     const [light, mid] = LOOK.cratesOn[k], ei = LOOK.onGlow;
     const lum = (c: string) => { const v = new THREE.Color(c); return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b; };
     const halo: Glow = { c: mid, i: Math.min(6, LOOK.bloom.halo / lum(mid)) };
-    const side = glow(mat('#ffffff', { map: faceTex(mid), emissive: mid, ei }), halo), top = glow(mat('#ffffff', { map: faceTex(light, c.s), emissive: mid, ei }), halo);
+    const side = glow(rough(mat('#ffffff', { map: faceTex(mid, null, rg), emissive: mid, ei })), halo), top = glow(rough(mat('#ffffff', { map: faceTex(light, c.s, rg), emissive: mid, ei })), halo);
     return [side, side, top, side, side, side];
   });
 }
@@ -142,7 +168,15 @@ export function crateModel(c: Crate): THREE.Group {
   if (c.ramp) {
     const lo = c.ramp === 'lo', h0 = lo ? 0 : HU * .5, col = LOOK.crates[c.k || 0];
     const prof: [number, number][] = lo ? [[-.45, 0], [.45, 0], [.45, HU * .5]] : [[-.45, 0], [.45, 0], [.45, HU], [-.45, HU * .5]];
-    g.add(prism(prof, 0.9, M('rampcrate' + c.k, () => mat(col[1], { rough: 0.6 }))));
+    g.add(prism(prof, 0.9, M('rampcrate' + c.k + !!c.rg, () => { const m = mat(col[1], { rough: c.rg ? 0.75 : 0.6 }); if (c.rg) { m.bumpMap = ruggedBump(); m.bumpScale = 0.8; } return m; })));
+    if (c.rg) { // pads on each corner: four at the foot, and at the top of each end
+      const p = 0.45 - PAD / 2 + PAD_OUT, y0 = PAD / 2 - PAD_OUT, hN = lo ? HU * .5 : HU, hS = lo ? 0 : HU * .5;
+      for (const x of [-p, p]) {
+        for (const z of [-p, p]) g.add(cornerPad(x, y0, z));
+        g.add(cornerPad(x, hN - PAD / 2 + PAD_OUT, -p)); // the high (north) end
+        if (hS) g.add(cornerPad(x, hS - PAD / 2 + PAD_OUT, p));
+      }
+    }
     const ang = Math.atan2(HU * .5, 0.9), sm = M('rcstripe' + c.k, () => mat(col[0]));
     for (const a of [-.2, .2]) {
       const bar = mesh(new THREE.BoxGeometry(0.6, 0.02, 0.05), sm, false, false);
@@ -153,6 +187,10 @@ export function crateModel(c: Crate): THREE.Group {
   const s = 0.9, box = mesh(rbox(s, HU * s, s, LOOK.round), crateMats(c, false));
   box.position.y = HU / 2;
   g.add(box);
+  if (c.rg) { // dark padded corners, like a flight case
+    const p = s / 2 - PAD / 2 + PAD_OUT, y0 = HU / 2 - HU * s / 2 + PAD / 2 - PAD_OUT, y1 = HU / 2 + HU * s / 2 - PAD / 2 + PAD_OUT;
+    for (const x of [-p, p]) for (const z of [-p, p]) for (const y of [y0, y1]) g.add(cornerPad(x, y, z));
+  }
   g.userData.box = box;
   return g;
 }

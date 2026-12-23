@@ -5,7 +5,8 @@
 //
 // Cell codes: w wall · c crate · aR arrow crate · bR double-arrow crate · lR / hR movable ramp crate, lower / upper
 // piece · LR / HR fixed ramp, lower / upper half · p:<crate code> pad that needs that crate. R is a direction (0 N,
-// 1 E, 2 S, 3 W; for ramps, uphill); a crate's colour is an optional last digit (0 orange, 1 blue, 2 pink, 3 teal).
+// 1 E, 2 S, 3 W; for ramps, uphill); a crate's colour is an optional digit after that (0 orange, 1 blue, 2 pink, 3 teal);
+// a trailing r makes any box rugged (c1r, a13r, l2r): it can be put down from a height and drops onto what's below.
 // A pad sits on the walls of its cell, before any crates: ["w","p:a12","c"] is a pink arrow pad facing E on a wall,
 // with an orange crate on it. "solution" is a shortest known solution as actions FBLRGTUD (see rules.ts ACODE).
 //

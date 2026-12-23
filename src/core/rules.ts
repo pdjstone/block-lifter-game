@@ -3,7 +3,7 @@
 // (v1/test). Keep the two in step: a level must play and score the same in both.
 //
 // Directions: 0 N, 1 E, 2 S, 3 W. Heights are in blocks. A cell holds a stack, bottom first, of 'w' (wall) and
-// crate objects {id, s: symbol|null, r: rotation, ramp: 'lo'|'hi'|null, k: colour}. A box pulled out from under a
+// crate objects {id, s: symbol|null, r: rotation, ramp: 'lo'|'hi'|null, k: colour, rg?: rugged}. A box pulled out from under a
 // wall or fixed ramp leaves an empty slot 'e' (the terrain above stays put); only a box can go back into it. The bot
 // can drive into a gap of two empty slots, one above the other.
 
@@ -21,7 +21,8 @@ const FROM_CODE = Object.fromEntries(ACTIONS.map(a => [ACODE[a], a])) as Record<
 export type { Level, LevelV1 } from './format.ts';
 
 export type Sym = 'arrow' | 'bar';
-export interface Crate { id: number; s: Sym | null; r: number; ramp: 'lo' | 'hi' | null; k: number }
+/** rg: a rugged box (any kind) can be put down from a height: it drops onto whatever is below (Paul 2026-12-23) */
+export interface Crate { id: number; s: Sym | null; r: number; ramp: 'lo' | 'hi' | null; k: number; rg?: boolean }
 /** a fixed ramp half (lower L, upper H) facing uphill in direction R */
 export type FixedRamp = `${'L' | 'H'}${number}`;
 export type Item = 'w' | 'e' | FixedRamp | Crate;
@@ -52,20 +53,26 @@ export const parseSolution = (str: string): Action[] => [...str].map(c => {
 
 export const isCrate = (t: Item | undefined | null): t is Crate => typeof t === 'object' && t !== null;
 
-/** a cell code from the level format (see format.ts), except pads: w, LR, HR, c, cK, aR, aRK, bR, bRK, lR, hR */
+/** a cell code from the level format (see format.ts), except pads: w, LR, HR, c, cK, aR, aRK, bR, bRK, lR, hR, and
+ * any box code with a trailing r for rugged (c1r, a13r, l2r) */
 export function decodeCell(c: string, id: number): Item {
   if (c === 'w' || c === 'e') return c;
   if (/^[LH][0-3]$/.test(c)) return c as FixedRamp;
-  if (c[0] === 'c') return { id, s: null, r: 0, ramp: null, k: +(c[1] || 0) };
-  const s = ({ a: 'arrow', b: 'bar' } as Record<string, Sym>)[c[0]] || null;
-  const ramp = ({ l: 'lo', h: 'hi' } as Record<string, 'lo' | 'hi'>)[c[0]] || null;
-  return { id, s, r: +c[1], ramp, k: +(c[2] || 0) };
+  const rg = c.length > 1 && c.endsWith('r');
+  if (rg) c = c.slice(0, -1);
+  const t: Crate = c[0] === 'c' ? { id, s: null, r: 0, ramp: null, k: +(c[1] || 0) } : {
+    id, s: ({ a: 'arrow', b: 'bar' } as Record<string, Sym>)[c[0]] || null, r: +c[1],
+    ramp: ({ l: 'lo', h: 'hi' } as Record<string, 'lo' | 'hi'>)[c[0]] || null, k: +(c[2] || 0),
+  };
+  if (rg) t.rg = true;
+  return t;
 }
 export function encodeCell(t: Item): string {
   if (typeof t === 'string') return t;
-  if (t.ramp) return (t.ramp === 'lo' ? 'l' : 'h') + t.r;
+  const rg = t.rg ? 'r' : '';
+  if (t.ramp) return (t.ramp === 'lo' ? 'l' : 'h') + t.r + rg;
   const k = t.k ? String(t.k) : '';
-  return t.s === 'arrow' ? 'a' + t.r + k : t.s === 'bar' ? 'b' + t.r + k : 'c' + k;
+  return (t.s === 'arrow' ? 'a' + t.r + k : t.s === 'bar' ? 'b' + t.r + k : 'c' + k) + rg;
 }
 
 /** the rules for one level. Game.state is plain data (JSON-safe), so snapshots, undo and saving are copies of it. */
@@ -301,7 +308,7 @@ export class Game {
       const base = this.baseNow(), st = S.g[fy][fx], h = st.length, lvl = base + S.fork;
       if (S.held) {
         if (h < lvl && S.fork && h === lvl - 1) S.fork--; // put down lowers the load first when that lets it land
-        else if (h < lvl) return { why: 'too-high-to-drop', cells: [[fx, fy]] };
+        else if (h < lvl && !S.held.rg) return { why: 'too-high-to-drop', cells: [[fx, fy]] }; // a rugged box drops onto what's below
         st.push(S.held); S.held = null;
         return null;
       }

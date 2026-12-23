@@ -10,8 +10,13 @@ interface Known { file: string; best?: number; solutions: { moves: number; solut
 
 const proto = loadPrototype();
 const levelDir = new URL('../levels/', import.meta.url);
-const levels = readdirSync(levelDir).filter(f => /^level-\d+\.json$/.test(f)).sort()
-  .map(f => ({ file: f, L: JSON.parse(readFileSync(new URL(f, levelDir), 'utf8')) as Level & { id: string } }));
+const testDir = new URL('levels/', import.meta.url); // small levels for rules that no game level uses yet (rugged boxes)
+const levels = [
+  ...readdirSync(levelDir).filter(f => /^level-\d+\.json$/.test(f)).sort()
+    .map(f => ({ file: f, L: JSON.parse(readFileSync(new URL(f, levelDir), 'utf8')) as Level & { id: string } })),
+  ...readdirSync(testDir).filter(f => f.endsWith('.json')).sort()
+    .map(f => ({ file: 'test-' + f, L: JSON.parse(readFileSync(new URL(f, testDir), 'utf8')) as Level & { id: string } })),
+];
 const solutions: Record<string, Known> = JSON.parse(readFileSync(new URL('solutions.json', import.meta.url), 'utf8'));
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -83,6 +88,15 @@ for (const { file, L } of levels) {
     }
   }
   console.log(`${name}  ${steps} random actions (${refused} refused)  solutions: ${all.length ? all.map(s => s.moves + (s.proven ? ' proven' : '')).join(', ') : 'none'}  level best ${L.best ?? '-'}`);
+}
+// rugged boxes: the test level's solution drops its blue box from a wall; a plain box there can't be put down
+{
+  const R = levels.find(l => l.L.id === 't-rugged')!.L, plain = clone(R);
+  plain.cells['3,1'] = ['w', 'c1'];
+  const G = new Game(plain); proto.load(toV1(plain));
+  let refusedCore = false, refusedProto = false;
+  for (const a of parseSolution(R.solution!)) { if (!G.do(a).ok) refusedCore = true; if (proto.act(a)) refusedProto = true; if (refusedCore || refusedProto) break; }
+  if (!refusedCore || !refusedProto) fail('rugged', 'a plain box was dropped from a height', 'core', refusedCore, 'prototype', refusedProto);
 }
 console.log(fails ? `\n${fails} failures` : '\nAll checks passed.');
 process.exit(fails ? 1 : 0);
