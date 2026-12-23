@@ -250,5 +250,17 @@
     "proven": true
    }
   ]
+ },
+ "5ojyel7k": {
+  "file": "level-26",
+  "best": 126,
+  "solutions": [
+   {
+    "moves": 126,
+    "solution": "BBLFFGBBLBBLLGLFFGBBGRBBLFFLBBRFLGFFGLFFFRBBRGFFLFGBLFFRFFRFGBLFLBBBBLFFGBBRFFFFLFFFGBBRBBBGRBBLFFFLBBLFGBLFLBBBBLFGFFGBBBRFFFFRBLBBBLFFGRFFFLFLFFFGBBBLFFFRGRFFRBBBLGBRRGBBRGRBBRGRGBGRBBBLFFFLBBBBLFGRRGLLFGRFGBRFGBLGLBBLBBBBLBRGLFRFFFFLBBLFFG",
+    "source": "planned by hand as box moves, each step's moves found by plan.ts; not proven",
+    "proven": false
+   }
+  ]
  }
 }
