@@ -12,8 +12,8 @@ import { ARM_X, HU, BOT_STENCIL, LOOK, canvasTex, type Glow, crateModel, crateMa
 
 const EL = Math.PI / 6; // 30° camera elevation: 2:1 isometric
 const ease = (t: number) => (t < .5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
-export type Ease = 'inout' | 'in' | 'lin' | 'out';
-const EASE: Record<Ease, (t: number) => number> = { inout: ease, in: t => t * t, lin: t => t, out: t => 1 - (1 - t) ** 2 };
+export type Ease = 'inout' | 'in' | 'lin' | 'out' | 'raw';
+const EASE: Record<Ease, (t: number) => number> = { inout: ease, in: t => t * t, raw: (t: number) => t, lin: t => t, out: t => 1 - (1 - t) ** 2 };
 const rad = (d: number) => d * Math.PI / 180;
 export type Quality = 'high' | 'low';
 
@@ -432,13 +432,14 @@ export class View {
       if (c.rg && S.fork === P.fork && from - to > HU * 0.6) {
         // a rugged box dropped from a height: the arms just slide back from under it and it falls, with a little bounce
         this.relax = true; this.stowTo = 1;
-        const d = from - to, fall = Math.sqrt(2 * d / 9) * 1000, hold = 90, bounce = 160, total = hold + fall + bounce;
+        // (raw timing: free fall, y = ½gt², not eased, and not cut short when a held key is let go)
+        const G = 12, d = from - to, fall = Math.sqrt(2 * d / G) * 1000, hold = 110, bounce = 150, total = hold + fall + bounce;
         await this.tween(total, t => {
           const ms = t * total;
           if (ms < hold) m.position.y = from;
-          else if (ms < hold + fall) { const u = (ms - hold) / 1000; m.position.y = Math.max(to, from - 4.5 * u * u); }
-          else { const b = (ms - hold - fall) / bounce; m.position.y = to + 0.035 * Math.sin(b * Math.PI); }
-        }, { ease: 'lin' });
+          else if (ms < hold + fall) { const u = (ms - hold) / 1000; m.position.y = Math.max(to, from - G / 2 * u * u); }
+          else { const b = (ms - hold - fall) / bounce; m.position.y = to + 0.03 * Math.sin(b * Math.PI); }
+        }, { ease: 'raw' });
         m.position.y = to;
         this.lastDrop = c.id;
         this.refreshPads();
