@@ -68,7 +68,8 @@ function hud(): void {
   const yours = setLvl && !edited ? prog[LEVELS[idx].id || ''] : 0, doable = setLvl && !edited && LEVELS[idx].best;
   $('best').textContent = [doable ? 'doable in ' + doable : '', yours ? 'your best ' + yours : ''].filter(Boolean).join(' · ');
   $('win').hidden = !won;
-  $('solLink').style.display = $('solCopy').style.display = mode === 'mine' || edited || document.body.classList.contains('dev') ? '' : 'none'; // not for the game's own or shared levels, except in dev mode (Paul sends his solutions)
+  const beatBest = !!doable && won && game.state.moves < doable; // anyone who beats the known best can send it in (Paul 2026-12-23)
+  $('solLink').style.display = $('solCopy').style.display = mode === 'mine' || edited || beatBest || document.body.classList.contains('dev') ? '' : 'none'; // not for the game's own or shared levels, except in dev mode (Paul sends his solutions)
   $<HTMLButtonElement>('undo').disabled = won || !game.history.length;
   $('grab').firstElementChild!.textContent = game.state.held ? 'Put down' : 'Pick up';
   $('lift').firstElementChild!.textContent = game.state.fork ? 'Lower' : 'Raise';
