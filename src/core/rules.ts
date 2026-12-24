@@ -304,7 +304,8 @@ export class Game {
       }
       if (this.fixedRampAt(fx, fy)) return { why: S.held ? 'onto-ramp' : 'fixed-ramp', cells: [[fx, fy]] };
       if (S.held && this.rampAt(fx, fy)) return { why: 'onto-slope', cells: [[fx, fy]] };
-      if (!this.rampEndOK()) return { why: 'ramp-end', cells: [[fx, fy]] };
+      // from a ramp only at its ends, but a rugged box can also be dropped off its side (Paul 2026-12-24)
+      if (!this.rampEndOK() && !S.held?.rg) return { why: 'ramp-end', cells: [[fx, fy]] };
       const base = this.baseNow(), st = S.g[fy][fx], h = st.length, lvl = base + S.fork;
       if (S.held) {
         if (h < lvl && S.fork && h === lvl - 1) S.fork--; // put down lowers the load first when that lets it land

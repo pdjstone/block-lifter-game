@@ -89,14 +89,15 @@ for (const { file, L } of levels) {
   }
   console.log(`${name}  ${steps} random actions (${refused} refused)  solutions: ${all.length ? all.map(s => s.moves + (s.proven ? ' proven' : '')).join(', ') : 'none'}  level best ${L.best ?? '-'}`);
 }
-// rugged boxes: the test level's solution drops its blue box from a wall; a plain box there can't be put down
-{
-  const R = levels.find(l => l.L.id === 't-rugged')!.L, plain = clone(R);
-  plain.cells['3,1'] = ['w', 'c1'];
+// rugged boxes: the test levels' solutions drop a blue box from a wall, and off the side of a ramp; a plain box
+// there can't be put down
+for (const [id, cell] of [['t-rugged', '3,1'], ['t-rugged-ramp', '3,1']]) {
+  const R = levels.find(l => l.L.id === id)!.L, plain = clone(R);
+  plain.cells[cell] = ['w', 'c1'];
   const G = new Game(plain); proto.load(toV1(plain));
   let refusedCore = false, refusedProto = false;
   for (const a of parseSolution(R.solution!)) { if (!G.do(a).ok) refusedCore = true; if (proto.act(a)) refusedProto = true; if (refusedCore || refusedProto) break; }
-  if (!refusedCore || !refusedProto) fail('rugged', 'a plain box was dropped from a height', 'core', refusedCore, 'prototype', refusedProto);
+  if (!refusedCore || !refusedProto) fail(id, 'a plain box was dropped from a height', 'core', refusedCore, 'prototype', refusedProto);
 }
 console.log(fails ? `\n${fails} failures` : '\nAll checks passed.');
 process.exit(fails ? 1 : 0);

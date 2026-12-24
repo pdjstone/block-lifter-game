@@ -171,7 +171,7 @@ function act(a){
     if(!inb(fx,fy))return{why:S.held?"Can't put it down off the edge":'Nothing in front',cells:[]};
     if(RAMP[fy][fx])return{why:S.held?"Can't put crates on a ramp":'Fixed ramps can\'t be lifted',cells:[[fx,fy]]};
     if(S.held&&rampAt(fx,fy))return{why:"Can't stack on a sloped top",cells:[[fx,fy]]};
-    if(!rampEndOK())return{why:S.held?'On a ramp, put down only from the top facing up or the bottom facing down':'On a ramp, pick up only from the top facing up or the bottom facing down',cells:[[fx,fy]]};
+    if(!rampEndOK()&&!(S.held&&S.held.rg))return{why:S.held?'On a ramp, put down only from the top facing up or the bottom facing down':'On a ramp, pick up only from the top facing up or the bottom facing down',cells:[[fx,fy]]};
     const base=baseNow(),st=S.g[fy][fx],h=st.length,lvl=base+S.fork;
     if(S.held){
       if(h<lvl&&S.fork&&h===lvl-1)S.fork--; // put down lowers the load first when that lets it land

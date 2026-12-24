@@ -32,7 +32,7 @@ Agreed rules for the prototype (December 2026).
 
 ## Rugged boxes
 - Any box (plain, arrow, double arrow, any colour, and the ramp pieces) can be rugged: dark padded corners and a textured flight-case surface (Paul, 2026-12-23).
-- A rugged box can be put down onto a stack lower than the load: it drops onto whatever is below, as one put-down move. Everything else about it is the same; pads take rugged and plain boxes alike.
+- A rugged box can be put down onto a stack lower than the load: it drops onto whatever is below, as one put-down move. It can also be dropped off the side of a ramp (the bot on the ramp facing across it), not only from the ramp's ends (Paul, 2026-12-24). Everything else about it is the same; pads take rugged and plain boxes alike.
 
 ## Movable ramp crates (experimental)
 - Two pieces: a lower wedge (0→½) and an upper piece (½→1). Uphill direction = crate rotation.
