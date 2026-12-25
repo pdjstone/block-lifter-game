@@ -402,6 +402,7 @@ function setMode(m: Mode): void {
   mode = m;
   setReplaying(false); watchLabel(false);
   document.body.classList.toggle('editing', m === 'edit');
+  view.noBlink = m === 'edit';
   document.body.classList.toggle('mine', m === 'mine');
   document.body.classList.toggle('shared', m === 'shared');
   paintable();

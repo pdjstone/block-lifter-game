@@ -146,6 +146,8 @@ export class View {
   lift = 0;
   /** after a put-down the arms drift back to riding height */
   relax = false;
+  /** no blinking (while the level is being edited) */
+  noBlink = false;
   /** the arms: 0 slid out in front (carrying), 1 stowed along the bot's sides; eases towards stowTo each frame */
   stow = 1;
   stowTo = 1;
@@ -740,10 +742,10 @@ export class View {
     B.body.position.y = 0.012 * Math.sin(now / 1000 * 2.4);
     B.head.rotation.y = shake;
     // the occasional blink: every 4.2s, sometimes with one eye a little ahead of the other
-    const shut = (now % 4200) > 4050, cyc = Math.floor(now / 4200), r = Math.sin(cyc * 78.233) * 43758.5453 % 1;
+    const shut = !this.noBlink && (now % 4200) > 4050, cyc = Math.floor(now / 4200), r = Math.sin(cyc * 78.233) * 43758.5453 % 1;
     const lag = Math.abs(r) > 0.5 ? Math.sign(r) * 45 : 0;
     const lid = (t: number) => { const d = Math.abs(t - 4060); return d < 75 ? 0.06 + d / 75 * 0.94 : 1; };
-    const tc = now % 4200;
+    const tc = this.noBlink ? 0 : now % 4200;
     B.eyes.scale.y = shut ? 0.15 : 1;
     const squint = 1 - 0.62 * fistAmount(pumpP) - 0.3 * fistAmount(danceP); // the fist pump's determined squint, the dances' happy one (no blinking meanwhile)
     B.setEyes(Math.min(squint < 1 ? 1 : lid(tc - Math.max(0, lag)), 1 - 0.45 * narrow, squint), Math.min(squint < 1 ? 1 : lid(tc + Math.min(0, lag)), 1 - 0.45 * narrow, squint));
