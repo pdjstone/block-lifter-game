@@ -82,10 +82,16 @@ async function act(a: Input, auto = false, autoEase?: Ease): Promise<void> {
   if (won) return; // level complete: no more moves, and no undo either
   if (busy) { if (a !== hold) queued = a; return; } // a held move goes next anyway
   if (a === 'undo') {
+    const lastAct = game.actions[game.actions.length - 1], after = game.state;
     if (!game.undo()) return;
     won = false; hud();
     busy = true;
-    try { await view.jump(); } finally { busy = false; }
+    try {
+      // undoing a rugged box dropped from a height plays the drop backwards
+      const S = game.state, c = S.held, fx = S.x + DX[S.d], fy = S.y + DY[S.d];
+      const layer = c && c.rg && lastAct === 'grab' && !after.held ? after.g[fy]?.[fx]?.findIndex(t => typeof t === 'object' && t.id === c.id) ?? -1 : -1;
+      if (!(c && layer >= 0 && after.fork === S.fork && await view.undoDrop(c, fx, fy, layer))) await view.jump();
+    } finally { busy = false; }
     return next();
   }
   const r = game.do(a);

@@ -479,6 +479,31 @@ export class View {
     await this.tween(TIMING.undo, t => { v.x = f.x + (S.x - f.x) * t; v.y = f.y + (S.y - f.y) * t; v.ang = f.ang + (S.ang - f.ang) * t; v.fork = f.fork + (S.fork - f.fork) * t; });
   }
 
+  /** undoing a rugged box's drop from a height: the drop in reverse. The box rises from where it landed, slowing as if
+   * thrown up (the fall's free fall run backwards), then the arms slide back out under it. Returns false (and does
+   * nothing) when it wasn't a drop from a height, for jump() to handle. */
+  async undoDrop(c: Crate, x: number, y: number, layer: number): Promise<boolean> {
+    const hy = this.armBase(true) - this.world.position.y + 0.04, ly = layer * HU, d = hy - ly; // (+ the carried box's riding lift)
+    if (d < HU * 0.6) return false;
+    const cut = this.tweens; this.tweens = []; this.lift = 0;
+    for (const tw of cut) tw.res();
+    this.clearBursts();
+    this.sync(); // everything as it is now, the box on the forks
+    const m = this.crates.get(c.id)!;
+    this.placeCrate(c, x, y, layer); // back where it landed, for the rise
+    this.stow = this.stowTo = 1; this.relax = true;
+    const G = 20, rise = Math.sqrt(2 * d / G) * 1000, pause = 60;
+    await this.tween(rise + pause, t => {
+      const u = Math.max(0, (t * (rise + pause) - pause)) / 1000, T = rise / 1000;
+      m.position.y = ly + d - G / 2 * (T - Math.min(u, T)) ** 2;
+    }, { ease: 'raw' });
+    this.holdCrate(c);
+    this.relax = false; this.stowTo = 0; // and the arms slide back out under it
+    this.refreshPads();
+    await new Promise(r => setTimeout(r, 140));
+    return true;
+  }
+
   /** a refused action: the cells that block it flash red, and the bot jolts, wobbles, shakes its head or judders its forks */
   refuse(a: Action, r: Refusal): void {
     const S = this.g.state, now = performance.now();
